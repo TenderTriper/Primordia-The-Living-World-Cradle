@@ -1,6 +1,6 @@
 # HMS Guide
 
-**RPG Companion HMS Edition 2.9 beta** and **HMS Reporter beta 1.7**
+**Primordia — The Living World Cradle** 2.9 beta (formerly RPG Companion HMS Edition) and **HMS Reporter beta 1.7**
 
 This guide explains how an HMS game works, how to set it up, and what every part does.
 Read **Start here** first. Use the other parts when you need them.
@@ -15,7 +15,7 @@ An HMS game has three parts. Each part has one job.
 | --- | --- | --- |
 | **The bot** | The character card and its lorebooks: Re:Zero, Mushoku Tensei, Classroom of the Elite, Overlord, Harry Potter, SCP-4666, Undertale, Dark Souls or Skyrim | The world and its rules. It writes the **WORLD STATE HUD** at the top of every reply. |
 | **HMS Reporter beta** | A preset: the prompt Lumiverse sends | How the story under the HUD is written: style, voices, length, thinking. |
-| **RPG Companion HMS Edition 2.9 beta** | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |
+| **Primordia — The Living World Cradle** 2.9 beta | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |
 
 ### Who is in charge
 
@@ -97,7 +97,7 @@ If you have the original RPG Companion extension, disable or remove it. Both wou
 
 ### Step 4: Open the panel
 
-Open a chat with an HMS bot. Then open the **RPG Companion (HMS)** tab in the side drawer.
+Open a chat with an HMS bot. Then open the **Primordia** tab (labelled **RPG**) in the side drawer.
 
 ### Step 5: Use your world's preset
 
@@ -212,7 +212,7 @@ The card puts the bot's Continuer line first, as the bot asks.
 
 ### Buttons in the chat input bar
 
-**Refresh side panel**, **Open RPG Companion**, **Start or resume a fight**, and **Move the world**.
+**Refresh side panel**, **Open Primordia**, **Start or resume a fight**, and **Move the world**.
 
 ---
 
@@ -642,8 +642,8 @@ The world's own rules still decide what you can learn. The list only reads the l
 - The cards under each reply can wear the same looks: Settings → Chat display → **Card colours**. A look has a shape too: the SCP report is square, Tidepool is round.
 - Under a reply, each person has a card and their thought sits in a **thought cloud**. In **Minds**, each feeling that moved is a small pill with its name: green is good news, red is bad news.
 - **Easy reading** also changes the cards in the chat: more space, no slanted type.
-- **Perch** is the mascot: a small fish in a top hat. He has left the top bar. He opens the guide, and he is the round button that brings the wide window back.
-- **Move Perch**: drag the round button anywhere on the screen. He stays there, even after a reload or a smaller window. The arrow keys move him too (Shift for big steps). Settings → Look → **The round button on the screen**: **Wide window only**, or **Always** (then he also opens the drawer, the floating window or the own window). **Put it back in the corner** resets him. Pick **Never** to hide him: then open the panel from its drawer tab (new in 2.8).
+- **Perch** is the mascot: a small fish in a top hat. He has left the top bar. He opens the guide. The round button that brings the wide window back carries the Primordia seal.
+- **Move the round button**: drag it anywhere on the screen. It stays there, even after a reload or a smaller window. The arrow keys move it too (Shift for big steps). Settings → Look → **The round button on the screen**: **Wide window only**, or **Always** (then it also opens the drawer, the floating window or the own window). **Put it back in the corner** resets it. Pick **Never** to hide it: then open the panel from its drawer tab (new in 2.8).
 - **On a phone** (new in 2.8): the wide window fills the screen, its menu shows icons only, and every page and Settings stack in one column.
 
 ### Skills & traits
@@ -872,7 +872,7 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | **Story extras** | Extras from the original RPG Companion: immersive HTML, dialogue colouring, deception tags, the omniscience filter, choose your own adventure (off in HMS chats), song suggestions. |
 | **Tracker field presets** | Save and load whole tracker setups, mostly for classic chats. Link one to a character. |
 | **Custom prompts** | The words each feature sends, editable. Empty uses the built-in words. The switches for them are in Story extras. |
-| **Help & bug report** | **Open the guide**, and **Copy bug report** for Discord. No chat text unless you tick the box. |
+| **Help & bug report** | **Open the guide**, and **Generate report** then **Copy** for Discord. No chat text unless you tick the box. |
 | **Reset** | Clear this chat's trackers, or reset all settings. |
 
 **Together or Separate?** Together (the default) gets the side-panel data in the same reply: one call. Separate makes a second call after each reply. Use Separate only if your model keeps forgetting the hidden block.
@@ -932,7 +932,7 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | A starred person never seems to move. | Their last line may have no end time. Wait six replies, or set the HUD clock forward: the story is asked again. |
 | The floor plan shows the wrong room. | Check the HUD's place line names the floor, like "(Second Floor)". Two rooms with one name are told apart by it. |
 | A contract the story ended is still told. | In **Letters**, open it and press **Mark this contract as ended**. |
-| Something else. | Settings → **Help & bug report** → **Copy bug report**, and paste it in the Discord. |
+| Something else. | Settings → **Help & bug report** → **Generate report**, then **Copy**, and paste it in the Discord. |
 
 ### What it costs
 
@@ -987,7 +987,7 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | **Lorebook** | The bot's world entries. A keyword in the chat loads an entry. |
 | **Memory Cortex** | Lumiverse's memory of people, places and their links. |
 | **Preset** | The prompt recipe Lumiverse sends to the model. Here: HMS Reporter beta. |
-| **Extension** | An add-on for Lumiverse. Here: RPG Companion HMS Edition. |
+| **Extension** | An add-on for Lumiverse. Here: Primordia (formerly RPG Companion HMS Edition). |
 | **Together / Separate** | Whether the side-panel data comes in the same reply, or from a second call. |
 | **Settled reply** | A reply you have answered. It can no longer be swiped away. |
 | **Minds** | How people feel, think and act, from FrankenSIM. The extension keeps the numbers. |
@@ -1021,7 +1021,7 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 
 ## 13. Credits
 
-**RPG Companion HMS Edition** and **HMS Reporter** are made by **Perch**, also known as **TenderTriper**.
+**Primordia** (formerly RPG Companion HMS Edition) and **HMS Reporter** are made by **Perch**, also known as **TenderTriper**.
 Perch is a creator on Janitor AI and runs a Discord server called **The Appa Stand**. Come say hi, share your games, and bring your bug reports there.
 
 - Janitor AI profile: [TenderTriper](https://janitorai.com/profiles/cc9e471a-d758-4147-8cd9-be31afa1995a_profile-of-tender-triper)

@@ -6,6 +6,96 @@
     const pEsc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const PLAN_U = 8;                       // drawing units per metre
     const pNice = (id) => String(id || '').replace(/_/g, ' ').replace(/\b\p{L}/gu, c => c.toUpperCase());
+    // Names on a plan are wrapped, never cut (C3); a name that does not fit its room gets a number and goes whole in the key under the plan (M6).
+    // A wide letter (CJK, kana, Hangul, fullwidth forms, emoji) is about 1 em, so it counts 1.8 Latin letters; letters are whole graphemes.
+    const PLAN_WIDE = 1.8;
+    const PLAN_WIDE_RE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦️‍]|[\u{1F000}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+    let planSeg = null;
+    function planClusters(s) {
+        s = String(s || '');
+        try {
+            if (planSeg === null) planSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : false;
+            if (planSeg) return [...planSeg.segment(s)].map(x => x.segment);
+        } catch { planSeg = false; }
+        return [...s];
+    }
+    function planWidth(s) { let w = 0; for (const c of planClusters(s)) w += PLAN_WIDE_RE.test(c) ? PLAN_WIDE : 1; return w; }
+    // The name's lines (broken at spaces, and between wide letters) of at most `cols` Latin letters' width; null when it needs more than
+    // `max` lines or one unit is wider than a line.
+    function planWrapFit(name, cols, max) {
+        const lines = []; let cur = '', cw = 0;
+        for (const word of String(name || '').split(/\s+/).filter(Boolean)) {
+            const units = []; let run = '';
+            for (const c of planClusters(word)) { if (PLAN_WIDE_RE.test(c)) { if (run) units.push(run); run = ''; units.push(c); } else run += c; }
+            if (run) units.push(run);
+            units.forEach((u, i) => {
+                const uw = planWidth(u), gap = i === 0 && cur ? 1 : 0;
+                if (cur && cw + gap + uw > cols) { lines.push(cur); cur = ''; cw = 0; } else if (gap) { cur += ' '; cw += 1; }
+                cur += u; cw += uw;
+            });
+        }
+        if (cur) lines.push(cur);
+        return lines.length && lines.length <= max && lines.every(l => planWidth(l) <= cols + 1e-9) ? lines : null;
+    }
+    // How the floor plan labels a room: its name on up to three lines at its own font size, or null (a number). A pure function of the room.
+    function planFloorLabel(r) {
+        const [a, b, c, d] = r.box, w = (c - a) * PLAN_U, hh = (d - b) * PLAN_U;
+        const fs = Math.max(6, Math.min(13, (w / Math.max(4, r.name.length)) * 1.7, hh / 2.4)), lh = fs * 1.15, yRel = Math.min(hh / 2 + fs * 0.35, fs * 1.25 + 2);
+        const lines = w > 26 && hh > 12 ? planWrapFit(r.name, Math.max(1, Math.floor((w - 4) / (fs * 0.55))), 3) : null;
+        return lines && yRel + (lines.length - 1) * lh <= hh - 2 ? { lines, fs, lh, yRel } : null;
+    }
+    // How the 3D view labels a room: its name on up to three lines inside the room's drawn floor (the label is centred, at 7.5 px, and every
+    // line has to stay inside the floor's outline at its own height), or null (a number). A pure function of the room.
+    const PLAN_ISO_U = 5.2, PLAN_ISO_C = Math.cos(Math.PI / 6);
+    function planIsoLabel(r) {
+        const [a, b, c, d] = r.box, u = PLAN_ISO_U, C = PLAN_ISO_C;
+        const poly = [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => [(x - y) * C * u, (x + y) * 0.5 * u]);
+        const cx = (poly[0][0] + poly[2][0]) / 2, cy = (poly[0][1] + poly[2][1]) / 2;
+        const ends = (y) => {                       // where the outline is at height y
+            let lo = Infinity, hi = -Infinity;
+            for (let i = 0; i < 4; i++) {
+                const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % 4];
+                if (y < Math.min(y1, y2) || y > Math.max(y1, y2)) continue;
+                if (y1 === y2) { lo = Math.min(lo, x1, x2); hi = Math.max(hi, x1, x2); continue; }
+                const x = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
+                lo = Math.min(lo, x); hi = Math.max(hi, x);
+            }
+            return [lo, hi];
+        };
+        for (let n = 1; n <= 3; n++) {
+            let room = Infinity;
+            for (const y of [cy + 3 - (n - 1) * 4 - 6, cy + 3 + (n - 1) * 4 + 2]) { const [lo, hi] = ends(y); room = Math.min(room, cx - lo, hi - cx); }
+            const cols = (2 * room - 3) / (7.5 * 0.55);
+            const lines = cols >= 1 ? planWrapFit(r.name, cols, n) : null;
+            if (lines) return lines;
+        }
+        return null;
+    }
+    // The numbers of one building (a map): every name that needs one in any of its drawings, the floor plan of each floor, the 3D view and the
+    // doors of the room you are in, in the plan's own order (floor by floor, room by room), counted 1..n. It depends on the plan alone, so
+    // the same plan has the same numbers in every view, in every chat and in whatever order it is looked at; a drawing's key lists only the
+    // numbers it uses.
+    function planNumbers(P, map) {
+        const names = [];
+        const need = (n) => { n = String(n); if (!names.includes(n)) names.push(n); };
+        const zs = [...new Set(planRoomsOf(P, map).filter(r => r.box).map(r => r.z))].sort((p, q) => p - q);
+        for (const z of zs) for (const r of planRoomsOf(P, map, z)) if (r.box && (!planFloorLabel(r) || !planIsoLabel(r))) need(r.name);
+        const here = P.here && P.here.map === map ? P.rooms.find(r => r.id === P.here.id && r.map === map) : null;
+        for (const d of (here && here.doors) || []) { const n = planNameOf(P, d.to); if (['N', 'S', 'E', 'W'].includes(d.dir) && !planWrapFit(n, 18, 3)) need(n); }
+        return new Map(names.map((n, i) => [n, i + 1]));
+    }
+    // a name's number, noted in `keys` (what this drawing numbered; its key lists only those)
+    function planKeyNo(keys, name, nums) {
+        const n = String(name);
+        let no = nums.get(n);
+        if (!no) { no = nums.size + 1; nums.set(n, no); }
+        if (!keys.some(k => k.no === no)) keys.push({ no, name: n });
+        return no;
+    }
+    // the key under a plan: "1 Upper Corridor", one line each, in number order
+    function planKeyEl(keys) {
+        return keys.length ? h('ul', { class: 'rpgc-plan-names', 'aria-label': 'Names of the numbered rooms' }, [...keys].sort((a, b) => a.no - b.no).map(k => h('li', null, h('b', null, String(k.no)), ' ' + k.name))) : null;
+    }
     function planRoomsOf(P, map, z) { return P.rooms.filter(r => r.map === map && (z === undefined || r.z === z)); }
     function planNameOf(P, id) { const r = P.rooms.find(x => x.id === id); return r ? r.name : (id === 'outside' ? 'Outside' : pNice(id)); }
     function planWhoDot(p, x, y, u) {
@@ -69,7 +159,7 @@
         return `<g class="pth">${o}</g>`;
     }
     /** One room by itself, from its size: its doors on their walls and the people in it. */
-    function planRoomSvg(P, r) {
+    function planRoomSvg(P, r, keys = []) {
         const W = r.box ? r.box[2] - r.box[0] : r.w, L = r.box ? r.box[3] - r.box[1] : r.l;
         if (!(W > 0 && L > 0)) return '';
         const u = Math.max(4, Math.min(16, 220 / Math.max(W, L))), pad = 14;
@@ -80,7 +170,7 @@
         for (let i = 1; i < L; i++) s += `<path class="pg${i % 5 ? '' : ' b'}" d="M${pad} ${pad + i * u}h${W * u}"/>`;
         s += planThingsSvg(r.things, pad, pad, u, W, L);
         s += `<rect class="pwall" x="${pad}" y="${pad}" width="${W * u}" height="${L * u}" rx="2"/>`;
-        const side = {};
+        const side = {}, nums = planNumbers(P, r.map);
         for (const d of r.doors || []) {
             if (!['N', 'S', 'E', 'W'].includes(d.dir)) continue;
             side[d.dir] = (side[d.dir] || 0) + 1;
@@ -93,13 +183,16 @@
             const dl = Math.min(u * 1.2, 14);
             s += `<g class="pdoor"><title>${pEsc(`${d.dir} → ${planNameOf(P, d.to)}`)}</title><path d="${along ? `M${x - dl / 2} ${y}h${dl}` : `M${x} ${y - dl / 2}v${dl}`}"/></g>`;
             const tx = along ? x : (d.dir === 'E' ? x - 3 : x + 3), ty = along ? (d.dir === 'N' ? y + 10 : y - 4) : y + 3;
-            s += `<text class="pdt" x="${tx}" y="${ty}" text-anchor="${along ? 'middle' : d.dir === 'E' ? 'end' : 'start'}">${pEsc(planNameOf(P, d.to)).slice(0, 18)}</text>`;
+            // the room behind the door: its name on up to three lines, or a number when it needs more (the name is then in the key)
+            const dn = planNameOf(P, d.to), dlines = planWrapFit(dn, 18, 3) || [String(planKeyNo(keys, dn, nums))], lh = 9;
+            const ty0 = along ? (d.dir === 'N' ? ty : ty - (dlines.length - 1) * lh) : ty - (dlines.length - 1) * lh / 2;
+            s += `<text class="pdt" x="${tx}" y="${ty0}" text-anchor="${along ? 'middle' : d.dir === 'E' ? 'end' : 'start'}">${dlines.length > 1 ? dlines.map((ln, k) => `<tspan x="${tx}" dy="${k ? lh : 0}">${pEsc(ln)}</tspan>`).join('') : pEsc(dlines[0])}</text>`;
         }
         for (const p of r.who || []) if (p.x !== null && p.y !== null && p.x !== undefined) s += planWhoDot(p, pad + Math.max(0.5, Math.min(W - 0.5, p.x)) * u, pad + Math.max(0.5, Math.min(L - 0.5, p.y)) * u, u);
         return s + '</svg>';
     }
     /** A floor: every room with a box, the doors, the ways between rooms (the "roads"), the way out, the people. */
-    function planFloorSvg(P, map, z, sel) {
+    function planFloorSvg(P, map, z, sel, keys = []) {
         const rooms = planRoomsOf(P, map, z).filter(r => r.box);
         if (!rooms.length) return '';
         let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -112,7 +205,7 @@
         for (let gx = Math.ceil(x1 / 5) * 5; gx <= x2; gx += 5) s += `<path class="${gx % 10 ? '' : 'b'}" d="M${X(gx)} 0V${vh.toFixed(0)}"/>`;
         for (let gy = Math.ceil(y1 / 5) * 5; gy <= y2; gy += 5) s += `<path class="${gy % 10 ? '' : 'b'}" d="M0 ${Y(gy)}H${vw.toFixed(0)}"/>`;
         s += '</g>';
-        const hereId = P.here && P.here.map === map ? P.here.id : null;
+        const hereId = P.here && P.here.map === map ? P.here.id : null, nums = planNumbers(P, map);
         const ctr = (r) => [(r.box[0] + r.box[2]) / 2, (r.box[1] + r.box[3]) / 2];
         const byId = new Map(rooms.map(r => [r.id, r]));
         // the ways between rooms: centre, door, centre
@@ -130,9 +223,16 @@
         for (const r of rooms) {
             const [a, b, c, d] = r.box, w = (c - a) * u, hh = (d - b) * u;
             const cls = ['proom', r.entered ? 'in' : 'seen', r.id === hereId ? 'here' : '', r.id === sel ? 'sel' : ''].filter(Boolean).join(' ');
-            const fs = Math.max(6, Math.min(13, (w / Math.max(4, r.name.length)) * 1.7, hh / 2.4));
-            // the name near the top of the room, so the people standing in it do not cover it
-            const label = w > 26 && hh > 12 ? `<text x="${X((a + c) / 2)}" y="${(Number(Y(b)) + Math.min(hh / 2 + fs * 0.35, fs * 1.25 + 2)).toFixed(1)}" font-size="${fs.toFixed(1)}">${pEsc(r.name.length * fs * 0.55 > w - 4 ? r.name.slice(0, Math.max(3, Math.floor((w - 4) / (fs * 0.55)) - 1)) + '…' : r.name)}</text>` : '';
+            // The name near the top of the room, so the people standing in it do not cover it. It wraps onto up to three lines at its font size;
+            // a room too small for that shows a number, and its whole name is in the key under the plan.
+            const top = Number(Y(b)), cx = X((a + c) / 2), L = planFloorLabel(r);
+            let label;
+            if (L) {
+                label = `<text x="${cx}" y="${(top + L.yRel).toFixed(1)}" font-size="${L.fs.toFixed(1)}">${L.lines.length > 1 ? L.lines.map((ln, k) => `<tspan x="${cx}" dy="${k ? L.lh.toFixed(1) : 0}">${pEsc(ln)}</tspan>`).join('') : pEsc(L.lines[0])}</text>`;
+            } else {
+                const no = String(planKeyNo(keys, r.name, nums)), nfs = Math.max(5, Math.min(10, hh * 0.8, w / (no.length * 0.62)));
+                label = `<text x="${cx}" y="${(top + hh / 2 + nfs * 0.35).toFixed(1)}" font-size="${nfs.toFixed(1)}">${no}</text>`;
+            }
             const vert = (r.doors || []).filter(x => x.dir === 'Up' || x.dir === 'Down').map(x => x.dir === 'Up' ? '▲' : '▼');
             s += `<g class="${cls}" data-room="${pEsc(r.id)}" tabindex="0" role="button" aria-label="${pEsc(r.name)}${r.id === hereId ? ', you are here' : ''}"><title>${pEsc(r.name)}${r.has ? ' — ' + pEsc(r.has) : ''}</title><rect x="${X(a)}" y="${Y(b)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="2"/>${label}${vert.length ? `<text class="pstair" x="${(Number(X(c)) - 3).toFixed(1)}" y="${(Number(Y(b)) + 9).toFixed(1)}" text-anchor="end">${[...new Set(vert)].join('')}</text>` : ''}</g>`;
         }
@@ -157,7 +257,7 @@
         return s + '</svg>';
     }
     /** The floors of a building as an isometric cutaway: low front walls, so you see into every room. */
-    function planIsoSvg(P, map, zSel, sel) {
+    function planIsoSvg(P, map, zSel, sel, keys = []) {
         const all = planRoomsOf(P, map).filter(r => r.box);
         if (!all.length) return '';
         const zs = [...new Set(all.map(r => r.z))].sort((a, b) => a - b).slice(-5);
@@ -176,7 +276,7 @@
         const pad = 16, ox = -mnX + pad, oy = -mnY + pad;
         const P2 = (x, y, hh) => { const [a, b] = iso(x, y, hh); return `${(a + ox).toFixed(1)},${(b + oy).toFixed(1)}`; };
         const hereId = P.here && P.here.map === map ? P.here.id : null;
-        const labels = {};
+        const labels = {}, nums = planNumbers(P, map);
         let s = `<svg viewBox="0 0 ${(mxX - mnX + pad * 2).toFixed(0)} ${(mxY - mnY + pad * 2).toFixed(0)}" class="planiso" role="group" aria-label="The floors in 3D">`;
         for (const z of zs) {
             const b0 = base[z];
@@ -204,12 +304,12 @@
                     const me = /^(you|me)$/i.test(p.name);
                     s += `<g class="pw${me ? ' me' : ''}"><title>${pEsc(p.name)}</title><path d="M${(px + ox).toFixed(1)} ${(py + oy + 5).toFixed(1)}v-6"/><circle cx="${(px + ox).toFixed(1)}" cy="${(py + oy - 2).toFixed(1)}" r="2.6"/></g>`;
                 }
-                // the room's name is drawn after every room, so a room in front never covers it; a long name wraps onto lines instead of being cut
-                if ((c - a) * (d - b) >= 60) {
+                // the room's name is drawn after every room, so a room in front never covers it; a name wraps onto up to three lines instead
+                // of being cut, and one that needs more shows a number (the whole name is in the key under the plan): the same rule as the
+                // floor plan, whatever the room's area
+                {
                     const [tx, ty] = iso((a + c) / 2, (b + d) / 2, b0);
-                    const lines = []; let cur = '';
-                    for (const w of String(r.name).split(/\s+/).filter(Boolean)) { if (cur && (cur + ' ' + w).length > 13) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }
-                    if (cur) lines.push(cur);
+                    const lines = planIsoLabel(r) || [String(planKeyNo(keys, r.name, nums))];
                     const y0 = ty + oy + 3 - (lines.length - 1) * 4;
                     (labels[z] = labels[z] || []).push(`<text x="${(tx + ox).toFixed(1)}" y="${y0.toFixed(1)}">${lines.map((ln, k) => `<tspan x="${(tx + ox).toFixed(1)}" dy="${k ? 8 : 0}">${pEsc(ln)}</tspan>`).join('')}</text>`);
                 }
@@ -269,8 +369,8 @@
         if (view === 'room') {
             if (!here) out.push(h('p', { class: 'rpgc-note' }, P.lost ? `You are at ${P.lost}: not on the plan yet${P.owner === 'bot' ? '' : '. The story draws it on the next reply'}.` : P.place ? `The HUD says ${P.place}. The plan has no room by that name yet${P.owner === 'bot' ? '' : '; the model adds it when it is next asked'}.` : 'No room yet.'));
             else {
-                const pic = planRoomSvg(P, here);
-                if (pic) { const box = h('div', { class: 'rpgc-plan' }); box.innerHTML = pic; out.push(box); }
+                const keys = [], pic = planRoomSvg(P, here, keys);
+                if (pic) { const box = h('div', { class: 'rpgc-plan' }); box.innerHTML = pic; out.push(box, planKeyEl(keys)); }
                 out.push(planDetail(P, here));
             }
         } else if (F) {
@@ -278,10 +378,11 @@
             const fsel = floors.filter(f => f.map === F.map).length > 1 || P.maps.length > 1
                 ? h('div', { class: 'rpgc-row rpgc-filters', role: 'group', 'aria-label': 'Floor' }, floors.map(f => h('button', { class: 'rpgc-btn' + (f.key === fk ? ' primary' : ''), 'aria-pressed': f.key === fk ? 'true' : 'false', onclick: () => { state.planFloor = f.key; state.planSel = null; render(); } }, f.label))) : null;
             const box = h('div', { class: 'rpgc-plan' + (view === '3d' ? ' iso' : ''), onclick: pick, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } } });
-            box.innerHTML = view === '3d' ? planIsoSvg(P, F.map, F.z, sel) : planFloorSvg(P, F.map, F.z, sel);
+            const keys = [];
+            box.innerHTML = view === '3d' ? planIsoSvg(P, F.map, F.z, sel, keys) : planFloorSvg(P, F.map, F.z, sel, keys);
             if (!box.innerHTML) box.appendChild(h('p', { class: 'rpgc-note' }, 'No room on this floor has a size yet.'));
             const unplaced = planRoomsOf(P, F.map, F.z).filter(r => !r.box);
-            out.push(fsel, box,
+            out.push(fsel, box, planKeyEl(keys),
                 h('div', { class: 'rpgc-plan-key rpgc-note' }, h('span', { class: 'k in' }), 'entered ', h('span', { class: 'k seen' }), 'seen ', h('span', { class: 'k here' }), 'you are here ',
                     view === 'plan' ? [h('span', { class: 'k way' }), 'way between rooms ', h('span', { class: 'k exit' }), 'way out'] : h('span', null, '↕ stairs between floors')),
                 sel ? planDetail(P, P.rooms.find(r => r.id === sel && r.map === F.map)) : null,
@@ -315,15 +416,13 @@
         const focus = focusId != null ? idx.get(focusId) : null;
         if (!focus) return section('atlas', 'Atlas', state.open, `${info.count} places`, trail);
         const selId = state.atlasSel != null && idx.has(state.atlasSel) ? state.atlasSel : (hereId != null && focus.children.includes(hereId) ? hereId : focus.id);
-        // a tile's tooltip stays short (the old lengths); the full text is in the detail below
-        const clipTip = (t, n) => (t && t.length > n ? t.slice(0, t.lastIndexOf(' ', n)) + '\u2026' : t || '');
         const tile = (id) => {
             const n = idx.get(id);
             if (!n) return null;
             const kids = n.children.filter(c => idx.has(c)).length;
             const sv = n.surv && SURV[n.surv.level];
             const cls = ['rpgc-atlas-tile', n.generic ? 'generic' : '', n.stub ? 'stub' : '', id === hereId ? 'here' : onPath.has(id) ? 'onpath' : '', id === selId ? 'sel' : ''].filter(Boolean).join(' ');
-            return h('button', { class: cls, title: clipTip((focus.notes && focus.notes[id]) || n.summary || n.name, (focus.notes && focus.notes[id]) ? 90 : 260),
+            return h('button', { class: cls, title: (focus.notes && focus.notes[id]) || n.summary || n.name,
                 onclick: () => { state.atlasSel = id; if (n.children.length) state.atlasFocus = id; render(); } },
                 sv ? h('span', { class: 'bar', style: `background:${sv[0]}` }) : null,
                 h('span', { class: 'nm' }, id === hereId ? '\uD83D\uDCCD ' : '', n.name),
@@ -344,26 +443,15 @@
         const floors = ordered.length > 1 || (ordered[0] && ordered[0].label);
         const body = ordered.map(g => h('div', { class: 'rpgc-atlas-floor' }, floors ? h('span', { class: 'lbl' }, g.label || 'On this level') : null, h('div', { class: 'rpgc-atlas-grid' }, g.ids.map(tile))));
         const sel = idx.get(selId) || focus;
-        // Long book text shows a short preview and "More"; "More" opens the whole text in a box that scrolls.
-        // What is open is kept while the same place stays selected (in the same chat and book version).
-        const moreKey = `${state.chatId}|${A.version}|${sel.id}`;
-        if (!state.atlasMore || state.atlasMore.key !== moreKey) state.atlasMore = { key: moreKey, open: new Set() };
-        const fold = (tag, id, text, max, head = [], lead = '') => {
-            const full = String(text || '');
-            if (full.length <= max) return h(tag, null, ...head, lead + full);
-            const open = state.atlasMore.open.has(id);
-            const cut = full.lastIndexOf(' ', max);
-            const btn = h('button', { class: 'rpgc-mini rpgc-atlas-more', 'aria-expanded': open ? 'true' : 'false', onclick: () => { if (open) state.atlasMore.open.delete(id); else state.atlasMore.open.add(id); render(); } }, open ? 'Less' : 'More');
-            const shown = open ? h('div', { class: 'rpgc-atlas-full', tabindex: '0' }, full) : full.slice(0, cut > 0 ? cut : max) + '\u2026';
-            if (tag === 'li') return h('li', null, ...head, lead, shown, btn);
-            return h('div', { class: 'rpgc-atlas-fold' }, open ? shown : h(tag, null, shown), btn);
-        };
+        // The book's text is always whole (C1). It wraps: a short text as a line of the detail, a longer one in its own box, which scrolls
+        // when it is taller than about 60% of the screen. `max` is the length from which a text gets the box.
+        const full = (text, max) => !text ? null : String(text).length <= max ? h('p', null, String(text)) : h('div', { class: 'rpgc-atlas-full', tabindex: '0' }, String(text));
         const det = h('div', { class: 'rpgc-atlas-det' },
             h('div', { class: 'rpgc-atlas-head' }, h('b', null, sel.name), sel.kind ? h('span', { class: 'rpgc-chip' }, `Tier ${sel.tier} \u00B7 ${sel.kind.toLowerCase()}`) : null, sel.level ? h('span', { class: 'rpgc-chip' }, sel.level) : null, survBadge(sel.surv)),
-            sel.summary ? fold('p', 'summary', sel.summary, 260) : null,
-            sel.surv && sel.surv.text ? [h('span', { class: 'k' }, 'Surveillance'), fold('p', 'surv', sel.surv.text, 320)] : null,
-            Object.entries(sel.meta || {}).map(([k, v]) => [h('span', { class: 'k' }, k.charAt(0) + k.slice(1).toLowerCase()), fold('p', 'meta:' + k, v, 220)]),
-            sel.anchors && sel.anchors.length ? [h('span', { class: 'k' }, 'Scene anchors'), h('ul', { style: 'margin:2px 0 0 16px;padding:0' }, sel.anchors.map((a, i) => a.note ? fold('li', 'anchor:' + i, a.note, 90, [h('b', null, a.name)], ' \u2014 ') : h('li', null, h('b', null, a.name), '')))] : null,
+            sel.summary ? full(sel.summary, 260) : null,
+            sel.surv && sel.surv.text ? [h('span', { class: 'k' }, 'Surveillance'), full(sel.surv.text, 320)] : null,
+            Object.entries(sel.meta || {}).map(([k, v]) => [h('span', { class: 'k' }, k.charAt(0) + k.slice(1).toLowerCase()), full(v, 220)]),
+            sel.anchors && sel.anchors.length ? [h('span', { class: 'k' }, 'Scene anchors'), h('ul', { style: 'margin:2px 0 0 16px;padding:0' }, sel.anchors.map(a => a.note ? h('li', null, h('b', null, a.name), ' \u2014 ' + a.note) : h('li', null, h('b', null, a.name), '')))] : null,
             sel.linked && sel.linked.length ? [h('span', { class: 'k' }, 'Linked'), h('p', null, sel.linked.join(' \u00B7 '))] : null,
             sel.stub ? h('p', { class: 'rpgc-note' }, 'Listed in the book without an entry of its own.') : null,
             A.maps && A.maps[sel.id] ? [h('button', { class: 'rpgc-btn', style: 'margin-top:6px', onclick: () => viewBanked(A.maps[sel.id]) }, state.mapView && state.mapView.key === A.maps[sel.id] ? 'Hide the saved map' : '\uD83D\uDDFA\uFE0F Saved map'),

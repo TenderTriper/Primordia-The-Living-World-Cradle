@@ -19,5 +19,5 @@ if not pat.search(fe):
 # ensure_ascii keeps the file plain ASCII; </ is split so the text can never close a script tag
 blob = json.dumps(guide, ensure_ascii=True).replace("</", "<\\/")
 fe = pat.sub(lambda _: f"/* GUIDE:BEGIN */ {blob} /* GUIDE:END */", fe, count=1)
-fe_path.write_text(fe, encoding="utf-8")
+fe_path.write_text(fe, encoding="utf-8", newline="\n")   # LF on every OS, as the repo keeps it (Python 3.10+)
 print(f"GUIDE.md ({len(guide)} characters) is now inside src/frontend/015-guide-text.js; run node scripts/build.mjs")

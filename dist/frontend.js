@@ -237,6 +237,10 @@ const CSS = `${TOKENS_CSS}
   transform: rotate(-90deg); transition: transform var(--hud-fast); }
 .rpgc .rpgc-sec[open] > summary::before { transform: none; }
 .rpgc .rpgc-sec[open] > summary { border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+/* the title keeps its line beside the marker (and a Settings icon): never wider than what the line has left, so a long title
+   wraps there instead of dropping below the marker (QA-2) */
+.rpgc .rpgc-sec > summary > .rpgc-sec-title { min-width: 0; max-width: calc(100% - 10px - var(--hud-s3)); overflow-wrap: break-word; }
+.rpgc .rpgc-sec > summary > .rpgc-sico + .rpgc-sec-title { max-width: calc(100% - 10px - 28px - 2 * var(--hud-s3)); }
 /* the summary's extra wraps under the title when it does not fit (no ellipsis) */
 .rpgc .rpgc-sec > summary .rpgc-sum-extra { margin-left: auto; font-size: var(--hud-fs-m); font-weight: var(--hud-w-regular); color: var(--hud-text-2); text-align: right; min-width: 0; overflow-wrap: break-word; }
 .rpgc .rpgc-sec.alarm > summary .rpgc-sum-extra { color: var(--hud-danger-text); }
@@ -261,36 +265,34 @@ const CSS = `${TOKENS_CSS}
 .rpgc .rpgc-body > details:is(.rpgc-subdet, [data-open-key]):not(.rpgc-sec) > :not(summary) { margin-left: var(--hud-s3); margin-right: var(--hud-s3); }
 .rpgc .rpgc-body > details:is(.rpgc-subdet, [data-open-key]):not(.rpgc-sec) > :last-child:not(summary) { margin-bottom: var(--hud-s3); }
 .rpgc .rpgc-body > details:is(.rpgc-subdet, [data-open-key]):not(.rpgc-sec) > :nth-child(2) { margin-top: var(--hud-s2); }
-/* every fold that is not a card: a small chevron instead of the browser's marker */
+/* every fold that is not a card: a small chevron instead of the browser's marker (Chromium draws it as ::marker, WebKit as
+   ::-webkit-details-marker); the chevron is an inline block, so it turns in a summary that is not a flex row too (QA-2) */
+.rpgc details:not(.rpgc-sec) > summary { list-style: none; }
 .rpgc details:not(.rpgc-sec) > summary::-webkit-details-marker { display: none; }
-.rpgc details:not(.rpgc-sec):not(.rpgc-spell) > summary::before { content: ''; flex: none; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--hud-text-2);
+.rpgc details:not(.rpgc-sec):not(.rpgc-spell) > summary::before { content: ''; display: inline-block; vertical-align: middle; flex: none; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--hud-text-2);
   transform: rotate(-90deg); transition: transform var(--hud-fast); margin-right: 2px; }
 .rpgc details:not(.rpgc-sec):not(.rpgc-spell)[open] > summary::before { transform: none; }
 .rpgc-edit { border-radius: 4px; padding: 0 2px; min-width: 1ch; display: inline-block; white-space: pre-wrap; word-break: break-word; }
 .rpgc-edit:hover { background: var(--hud-field); }
 .rpgc-edit:empty::before { content: attr(data-ph); color: var(--hud-text-3); font-size: var(--hud-fs-s); font-style: normal; }
-.rpgc-who { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.rpgc-who { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hud-s2); font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
 .rpgc-who .rpgc-mood { font-size: 20px; }
-.rpgc-who .rpgc-lvl { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--lumiverse-text-muted, #999); display: flex; gap: 4px; align-items: center; }
-.rpgc-stat { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; gap: 8px; align-items: center; }
+.rpgc-who .rpgc-lvl { margin-left: auto; font-size: var(--hud-fs-s); font-weight: var(--hud-w-regular); color: var(--hud-text-2); display: flex; gap: var(--hud-s1); align-items: center; }
+.rpgc-stat { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; gap: var(--hud-s2); align-items: center; }
 .rpgc .rpgc-stat-name { color: var(--hud-text-2); font-size: var(--hud-fs-s); min-width: 0; white-space: normal; overflow-wrap: break-word; }   /* no truncation: it wraps (was ellipsis) */
 .rpgc .rpgc-bar { position: relative; height: 12px; border-radius: 0; overflow: visible; background: linear-gradient(var(--hud-track), var(--hud-track)) center / 100% var(--hud-meter) no-repeat; }
 .rpgc .rpgc-bar > i { position: relative; display: block; height: var(--hud-meter); margin-top: calc((12px - var(--hud-meter)) / 2); border-radius: 2px; background: var(--hud-accent);
   box-shadow: 0 0 8px var(--hud-glow); transition: width .35s ease, background-color .35s ease; }
 .rpgc .rpgc-bar > i::after { content: ''; position: absolute; right: calc(var(--hud-dot) / -2); top: 50%; width: var(--hud-dot); height: var(--hud-dot); margin-top: calc(var(--hud-dot) / -2);
   border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--bar-c, var(--hud-accent)), 0 0 10px var(--bar-c, var(--hud-glow)); }
-.rpgc-stat-val { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 42px; text-align: right; }
-.rpgc-kv { display: grid; grid-template-columns: fit-content(32%) minmax(0, 1fr); gap: 4px 8px; }
-.rpgc-kv > .k { color: var(--lumiverse-text-muted, #aaa); font-size: 12px; padding-top: 1px; }
-.rpgc-attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
-.rpgc-attr { border: 1px solid var(--lumiverse-border, #333); border-radius: 6px; padding: 4px 6px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.rpgc-attr b { font-size: 11px; color: var(--lumiverse-text-muted, #aaa); font-weight: 600; }
-.rpgc-attr span { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rpgc-stat-val { font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-s); color: var(--hud-text); min-width: 42px; text-align: right; }
+.rpgc-kv { display: grid; grid-template-columns: fit-content(32%) minmax(0, 1fr); gap: var(--hud-s1) var(--hud-s2); }
+.rpgc-kv > .k { color: var(--hud-text-2); font-size: var(--hud-fs-s); padding-top: 1px; overflow-wrap: break-word; }
 /* the small text button, also on a surface outside the panel root (the floating panel's bar); the token scope of 005 */
 :is(.rpgc, .rpgc-wide-box, .rpgc-wide-back, .rpgc-float, .rpgc-launch, .rpgc-longhint) .rpgc-mini { appearance: none; border: 0; background: none; cursor: pointer; font: inherit; line-height: 1; color: var(--hud-text-2); font-size: var(--hud-fs-m); padding: 0 var(--hud-s1); border-radius: 4px; }
 :is(.rpgc, .rpgc-wide-box, .rpgc-wide-back, .rpgc-float, .rpgc-launch, .rpgc-longhint) .rpgc-mini:hover { color: var(--hud-text); }
 :is(.rpgc, .rpgc-wide-box, .rpgc-wide-back, .rpgc-float, .rpgc-launch, .rpgc-longhint) .rpgc-mini.on { color: var(--hud-accent-text); border: 0; }
-.rpgc-dice { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rpgc-dice { display: flex; gap: var(--hud-s2); align-items: center; flex-wrap: wrap; }
 .rpgc-dice input { width: 52px; }
 .rpgc :is(input[type=text], input[type=search], input[type=number], select, textarea) { max-width: 100%; font: inherit; font-size: var(--hud-fs-m); color: var(--hud-text);
   border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background-color: var(--hud-field); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .3); }
@@ -305,10 +307,10 @@ const CSS = `${TOKENS_CSS}
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23b7c6d5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-position: right 12px center; background-size: 12px 8px; background-repeat: no-repeat; }
 .rpgc textarea { width: 100%; min-height: 7.5em; resize: vertical; padding: var(--hud-s2) var(--hud-s3); line-height: var(--hud-lh); }   /* a long placeholder (the fight setup) shows whole */
-.rpgc-scene { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.rpgc-scene .cell { display: flex; flex-direction: column; gap: 1px; }
+.rpgc-scene { display: grid; grid-template-columns: 1fr 1fr; gap: var(--hud-s2); }
+.rpgc-scene .cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow-wrap: break-word; }
 .rpgc-scene .cell.wide { grid-column: 1 / -1; }
-.rpgc-scene .lbl { font-size: 11px; color: var(--lumiverse-text-dim, #888); }
+.rpgc-scene .lbl { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 .rpgc-scene .weather { font-size: 18px; }
 .rpgc-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
 .rpgc-list li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
@@ -322,16 +324,16 @@ const CSS = `${TOKENS_CSS}
 /* UI-5: a field that shares a row with a button is never narrower than its placeholder needs (the longest of these is about 24 characters,
    about 15em with the field's 10px padding): it takes the room, and when the row is too narrow the button wraps below it instead of the field shrinking
    until its placeholder is cut ("Add a party memb"). The floors are in em, so they follow the text size (14px, and 16px on touch screens). */
-.rpgc-char { border-top: 1px solid var(--lumiverse-border, #333); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.rpgc-char { border-top: var(--hud-bw) solid var(--hud-line); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; }
 .rpgc-char:first-child { border-top: 0; padding-top: 0; }
-.rpgc-char-head { display: flex; align-items: center; gap: 7px; }
+.rpgc-char-head { display: flex; align-items: center; gap: var(--hud-s2); }
 .rpgc-char-head .emo { font-size: 22px; }
-.rpgc-char-head .name { font-weight: 600; font-size: 14px; }
-.rpgc-rel { margin-left: auto; font-size: 12px; color: var(--lumiverse-text-muted, #aaa); display: flex; align-items: center; gap: 3px; }
-.rpgc-thought { font-style: italic; border-left: 2px solid var(--hud-accent, #7aa2f7); padding: 2px 0 2px 8px; color: var(--lumiverse-text, #ddd); }
+.rpgc-char-head .name { font-weight: var(--hud-w-bold); font-size: var(--hud-fs-l); }
+.rpgc-rel { margin-left: auto; font-size: var(--hud-fs-s); color: var(--hud-text-2); display: flex; align-items: center; gap: 3px; }
+.rpgc-thought { font-style: italic; border-left: 2px solid var(--hud-accent); padding: 2px 0 2px var(--hud-s2); color: var(--hud-text); }
 .rpgc-tabs { display: flex; gap: var(--hud-s2); flex-wrap: wrap; }
 .rpgc .rpgc-tabs .rpgc-btn.on { border-color: var(--hud-accent); color: var(--hud-accent-text); background: var(--hud-accent-soft); }
-.rpgc-loc { font-size: 12px; font-weight: 600; margin-top: 4px; display: flex; gap: 6px; align-items: center; }
+.rpgc-loc { font-size: var(--hud-fs-s); font-weight: var(--hud-w-bold); margin-top: var(--hud-s1); display: flex; gap: var(--hud-s2); align-items: center; flex-wrap: wrap; }
 .rpgc-quest-main { font-weight: 600; }
 .rpgc-set { display: flex; flex-direction: column; gap: var(--hud-s2); }
 .rpgc-row { display: flex; align-items: center; gap: var(--hud-s2); flex-wrap: wrap; }
@@ -343,9 +345,9 @@ const CSS = `${TOKENS_CSS}
 /* the exception: a person's bond field shows the current bond as its hint (data, often longer than any field), so it keeps its "Set" on its line (UI-4 group J) */
 .rpgc-person .rpgc-row > input[type=text]:has(+ button) { flex: 1 1 8em; min-width: 0; }
 label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
-.rpgc-cfg-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rpgc-cfg-item { display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: center; }
 .rpgc-cfg-item input[type=text] { flex: 1 1 16em; min-width: min(100%, 16em); }   /* UI-5 floor; the ✕ wraps under the field on a narrow phone (task 64, MOB-17 with the Glass HUD type) */
-.rpgc-cfg-item input.num { width: 64px; flex: none; }
+.rpgc-cfg-item input.num { width: 72px; flex: none; padding: 0 var(--hud-s1); text-align: center; }
 .rpgc h4, .rpgc h5 { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); color: var(--hud-text); }
 .rpgc input[type=color] { width: 34px; height: 22px; padding: 0 2px; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: none; cursor: pointer; }
 .rpgc input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; flex: none; margin: 0 var(--hud-s1) 0 0; border: 1.5px solid var(--hud-line-field); border-radius: 5px;
@@ -377,91 +379,99 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-lock:hover { opacity: 1; }
 .rpgc-lock.on { color: var(--hud-accent, #7aa2f7); opacity: 1; }
 .rpgc-story { display: flex; gap: 6px; flex-wrap: wrap; }
-.rpgc-imm { border: 1px solid var(--lumiverse-border, #333); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-.rpgc-imm.live { border-color: color-mix(in srgb, #d9534f 45%, var(--lumiverse-border, #333)); }
+.rpgc-imm { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3); display: flex; flex-direction: column; gap: 6px;
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-imm.live { border-color: color-mix(in srgb, var(--hud-danger) 60%, var(--hud-line)); box-shadow: 0 0 16px -8px var(--hud-danger); }
 .rpgc-imm-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.rpgc-imm-head b { flex: 1; }
-.rpgc-imm-env { font-size: 12px; font-style: italic; color: var(--lumiverse-text-muted, #999); }
-.rpgc-imm-side { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-muted, #999); margin-top: 4px; }
-.rpgc-imm-c { display: flex; flex-direction: column; gap: 3px; padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--lumiverse-text, #ddd) 10%, transparent); }
-.rpgc-imm-c.down { opacity: .5; }
+.rpgc-imm-head b { flex: 1 1 8em; min-width: 0; font-size: var(--hud-fs-l); overflow-wrap: break-word; }
+.rpgc-imm-env { font-size: var(--hud-fs-s); font-style: italic; color: var(--hud-text-2); }
+.rpgc-imm-side { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); text-transform: uppercase; letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); margin-top: var(--hud-s1); }
+.rpgc-imm-c { display: flex; flex-direction: column; gap: 3px; padding: var(--hud-s2) 0; border-top: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-imm-c.down { opacity: .6; }
 .rpgc-imm-name { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
-.rpgc-imm-name span.tag { font-size: 10px; border: 1px solid var(--lumiverse-border, #444); border-radius: 99px; padding: 0 6px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-imm-name span.tag.down { border-color: #d9534f; color: #d9534f; }
-.rpgc-imm-note { font-size: 11px; color: var(--lumiverse-text-muted, #999); }
-.rpgc-imm-pool { display: grid; grid-template-columns: 58px 1fr auto; gap: 6px; align-items: center; font-size: 12px; }
-.rpgc-imm-pool .val { font-variant-numeric: tabular-nums; white-space: nowrap; background: none; border: 0; color: inherit; font: inherit; padding: 0; cursor: pointer; }
-.rpgc-imm-pool .val[disabled] { cursor: default; }
-.rpgc-imm-pool .band { grid-column: 2 / 4; font-size: 11px; color: var(--lumiverse-text-muted, #999); margin-top: -2px; }
-.rpgc-imm-src { font-size: 9px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 4px; opacity: .8; }
-.rpgc-imm-chg { font-size: 11px; color: var(--lumiverse-text-muted, #999); }
-.rpgc-imm-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.rpgc-imm-chips span { font-size: 10px; border: 1px solid var(--lumiverse-border, #444); border-radius: 99px; padding: 0 6px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-imm-fx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 1px; }
-.rpgc-imm-fx span { font-size: 11px; border-radius: 4px; padding: 0 6px; background: color-mix(in srgb, #e0a93b 16%, transparent); }
-.rpgc-imm-fx span.new { box-shadow: inset 0 0 0 1px color-mix(in srgb, #e0a93b 70%, transparent); }
-.rpgc-imm-did { font-size: 11px; font-style: italic; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-imm-tell { font-size: 11px; color: #e0a93b; }
-.rpgc-imm-intel { display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
-.rpgc-imm-intel button { text-align: left; background: none; border: 1px dashed var(--lumiverse-border, #555); border-radius: 4px; color: inherit; font: inherit; padding: 1px 6px; cursor: pointer; }
+.rpgc-imm-name b { font-size: var(--hud-fs-m); overflow-wrap: break-word; min-width: 0; }
+.rpgc-imm-name span.tag { font-size: var(--hud-fs-xs); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-pill); padding: 0 var(--hud-s2); color: var(--hud-text-2); }
+.rpgc-imm-name span.tag.down { border-color: var(--hud-danger); color: var(--hud-danger-text); background: var(--hud-danger-soft); }
+.rpgc-imm-note { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-imm-pool { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--hud-s2); align-items: center; font-size: var(--hud-fs-m); }
+.rpgc-imm-pool > span:first-child { min-width: 0; overflow-wrap: break-word; }
+.rpgc-imm-pool .val { font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-m); text-align: right; background: none; border: 0; color: var(--hud-text); padding: 0; cursor: pointer; }
+.rpgc-imm-pool .val[disabled] { cursor: default; color: var(--hud-text); opacity: 1; }
+.rpgc-imm-pool .band { grid-column: 2 / 4; font-size: var(--hud-fs-s); color: var(--hud-text-2); margin-top: -2px; }
+.rpgc-imm-src { font-size: var(--hud-fs-xs); border: var(--hud-bw) solid currentColor; border-radius: 3px; padding: 0 4px; margin-left: var(--hud-s1); color: var(--hud-text-2); }
+.rpgc-imm-chg { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-imm-chips { display: flex; flex-wrap: wrap; gap: var(--hud-s1); }
+.rpgc-imm-chips span { font-size: var(--hud-fs-xs); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-pill); padding: 0 var(--hud-s2); color: var(--hud-text-2); }
+.rpgc-imm-fx { display: flex; flex-wrap: wrap; gap: var(--hud-s1); margin-top: 1px; }
+.rpgc-imm-fx span { font-size: var(--hud-fs-s); border-radius: var(--hud-r-pill); padding: 0 var(--hud-s2); background: var(--hud-warn-soft); color: var(--hud-warn-text); }
+.rpgc-imm-fx span.new { box-shadow: inset 0 0 0 1px var(--hud-warn); }
+.rpgc-imm-did { font-size: var(--hud-fs-s); font-style: italic; color: var(--hud-text-2); }
+.rpgc-imm-tell { font-size: var(--hud-fs-xs); color: var(--hud-warn-text); }
+.rpgc-imm-intel { display: flex; flex-direction: column; gap: var(--hud-s1); font-size: var(--hud-fs-s); }
+.rpgc-imm-intel button { text-align: left; background: color-mix(in srgb, var(--hud-accent) 6%, transparent); border: var(--hud-bw) dashed var(--hud-line-field); border-radius: var(--hud-r-ctl); color: var(--hud-text); font: inherit; font-size: var(--hud-fs-s); padding: 2px var(--hud-s2); cursor: pointer; }
+.rpgc-imm-intel button.on { border-style: solid; border-color: var(--hud-accent); color: var(--hud-accent-text); background: var(--hud-accent-soft); box-shadow: 0 0 8px -3px var(--hud-glow); }
+.rpgc-imm-intel em { font-style: normal; color: var(--hud-text-2); }
 .rpgc-imm-intel button.on, .rpgc-mini.on { border: 1px solid #5b8def; color: #8fb0f5; }
-.rpgc-imm-intel button:focus-visible, .rpgc-imm-pool .val:focus-visible { outline: 2px solid #5b8def; outline-offset: 1px; }
-.rpgc-imm-flag { font-size: 11px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 3px 6px; border-radius: 6px; background: color-mix(in srgb, #5b8def 14%, transparent); }
-.rpgc-imm-dice { font-size: 11px; font-variant-numeric: tabular-nums; }
-.rpgc-imm-log summary { font-size: 11px; cursor: pointer; color: var(--lumiverse-text-muted, #999); }
-.rpgc-imm-log ol { margin: 4px 0 0 18px; padding: 0; font-size: 11px; display: flex; flex-direction: column; gap: 2px; }
-.rpgc-imm-pool .val.editing input { width: 76px; font: inherit; }
-.rpgc-chooser { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.rpgc-imm-intel button:focus-visible, .rpgc-imm-pool .val:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 1px; }
+.rpgc-imm-flag { font-size: var(--hud-fs-s); display: flex; gap: var(--hud-s2); align-items: center; flex-wrap: wrap; padding: var(--hud-s1) var(--hud-s2); border-radius: var(--hud-r-ctl); background: var(--hud-accent-soft); }
+.rpgc-imm-dice { font-size: var(--hud-fs-s); font-variant-numeric: tabular-nums; color: var(--hud-text-2); }
+.rpgc-imm-log summary { font-size: var(--hud-fs-s); cursor: pointer; color: var(--hud-text-2); }
+.rpgc-imm-log ol { margin: var(--hud-s1) 0 0 18px; padding: 0; font-size: var(--hud-fs-s); display: flex; flex-direction: column; gap: 2px; }
+.rpgc-imm-pool .val.editing input { width: 88px; padding: 0 var(--hud-s1); text-align: center; }
+.rpgc-chooser { display: flex; flex-direction: column; gap: var(--hud-s3); padding: var(--hud-s3); }
 .rpgc select option, .rpgc select optgroup { background-color: var(--hud-bg-2); color: var(--hud-text); }
 .rpgc .rpgc-top .rpgc-panelsel { max-width: 100%; }
-.rpgc-dnd-roller { display: flex; flex-direction: column; gap: 4px; }
-.rpgc-dnd-roll { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rpgc-dnd-roller { display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc-dnd-roll { display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: center; }
 .rpgc-dnd-roll select { max-width: 100%; }
-.rpgc-dnd-num { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; }
+.rpgc-dnd-num { display: inline-flex; align-items: center; gap: var(--hud-s1); font-size: var(--hud-fs-s); color: var(--hud-text-2); }
 .rpgc-dnd-num input, .rpgc-dnd-roll .rpgc-dice input { width: 56px; }
 /* number fields keep room for their digits with the shared 10px field padding (glass.css; task 64, by main's ruling) */
 .rpgc :is(.rpgc-dnd-num input, input.rpgc-dnd-num, .rpgc-dice input) { padding: 0 4px; min-width: 64px; text-align: center; }
-.rpgc-dnd-result { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-variant-numeric: tabular-nums; font-size: 12px; }
-.rpgc-dnd-result b { font-size: 18px; }
-.rpgc-dnd-abils { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
-.rpgc-dnd-abil { border: 1px solid var(--lumiverse-border, #333); border-radius: 6px; padding: 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rpgc-dnd-result { display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: baseline; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-m); }
+.rpgc-dnd-result b { font-size: 20px; }
+.rpgc-dnd-abils { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 86px), 1fr)); gap: var(--hud-s2); }
+.rpgc-dnd-abil { border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); padding: var(--hud-s1) var(--hud-s2); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .rpgc-dnd-abil.hud { border-style: dashed; }
-.rpgc-dnd-abil .ab { font-size: 11px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-dnd-abil .mod { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rpgc-dnd-abil .score { display: flex; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.rpgc-dnd-abil label { font-size: 10px; display: flex; gap: 3px; align-items: center; }
-.rpgc-dnd-skillbox > summary { font-size: 12px; cursor: pointer; }
-.rpgc-dnd-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 2px 10px; font-size: 12px; margin-top: 4px; }
-.rpgc-dnd-skill { display: flex; align-items: center; gap: 6px; }
-.rpgc-dnd-skill .nm { flex: 1; }
-.rpgc-dnd-skill .nm .ab { font-size: 10px; color: var(--lumiverse-text-muted, #999); }
-.rpgc-dnd-skill .md { width: 28px; text-align: right; font-variant-numeric: tabular-nums; }
-.rpgc-dnd-skill button { min-width: 48px; font-size: 10px; }
-.rpgc-dnd-skill button.p1 { border-color: #5b8def; }
-.rpgc-dnd-skill button.p2 { border-color: #e0a93b; }
-.rpgc-psub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--lumiverse-text, #ddd) 12%, transparent); }
-.rpgc-psub .gt { font-size: 11px; font-weight: 600; color: var(--lumiverse-text-muted, #aaa); margin-right: auto; }
-.rpgc-pcard.sub, .rpgc-char.sub { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
-.rpgc-chapter { border: 1px solid var(--lumiverse-border, #333); border-radius: 6px; padding: 4px 8px; }
-.rpgc-chapter > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
-.rpgc-chapter.loop { border-left: 3px solid #9b6bd6; }
-.rpgc-chapter.arc { border-left: 3px solid #5b8def; }
-.rpgc-chapter.day { border-left: 3px solid #e0a93b; }
-.rpgc-chapter.unsummarised > summary b { opacity: .75; }
-.rpgc-chsum { white-space: pre-wrap; font-size: 12px; line-height: 1.5; margin: 6px 0; }
-.rpgc-knowledge ul, .rpgc-chapter ul { margin: 4px 0 4px 18px; padding: 0; font-size: 12px; }
-.rpgc-knowledge li { display: flex; gap: 6px; align-items: baseline; }
-.rpgc-wgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
-.rpgc-wstat { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 6px; border: 1px solid var(--lumiverse-border, #333); border-radius: 6px; }
-.rpgc-wstat b { font-size: 18px; font-variant-numeric: tabular-nums; }
-.rpgc-wstat span { font-size: 10px; color: var(--lumiverse-text-muted, #aaa); text-transform: none; }
+.rpgc-dnd-abil .ab { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); }
+.rpgc-dnd-abil .mod { font-family: var(--hud-mono); font-size: 18px; font-weight: var(--hud-w-bold); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-dnd-abil .score { display: flex; align-items: center; gap: var(--hud-s1); font-size: var(--hud-fs-s); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-dnd-abil label { font-size: var(--hud-fs-xs); display: flex; gap: var(--hud-s1); align-items: center; color: var(--hud-text-2); }
+.rpgc-dnd-skillbox > summary { font-size: var(--hud-fs-m); cursor: pointer; }
+.rpgc-dnd-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: var(--hud-s1) var(--hud-s3); font-size: var(--hud-fs-m); margin-top: var(--hud-s1); }
+.rpgc-dnd-skill { display: flex; align-items: center; gap: var(--hud-s2); }
+.rpgc-dnd-skill .nm { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.rpgc-dnd-skill .nm .ab { font-size: var(--hud-fs-xs); color: var(--hud-text-2); }
+.rpgc-dnd-skill .md { min-width: 32px; text-align: right; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-dnd-skill button { min-width: 48px; font-size: var(--hud-fs-xs); }
+.rpgc-dnd-skill button.p1 { border-color: var(--hud-accent); }
+.rpgc-dnd-skill button.p2 { border-color: var(--hud-warn); }
+.rpgc-psub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; padding-top: 5px; border-top: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-psub .gt { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); margin-right: auto; }
+.rpgc-pcard.sub { margin: 0; }   /* the party card inside a person's card stays its own inset panel with its accent edge (R2 people-2) */
+.rpgc-char.sub { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
+.rpgc-chapter { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); padding: var(--hud-s2) var(--hud-s3); }
+.rpgc-chapter > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: baseline; }
+.rpgc-chapter.loop { border-left: 3px solid var(--hud-accent-2); }
+.rpgc-chapter.arc { border-left: 3px solid var(--hud-accent); }
+.rpgc-chapter.day { border-left: 3px solid var(--hud-warn); }
+.rpgc-chapter.unsummarised > summary b { color: var(--hud-text-2); }
+.rpgc-chsum { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--hud-fs-m); line-height: 1.5; margin: var(--hud-s2) 0; }
+.rpgc-knowledge ul, .rpgc-chapter ul { margin: var(--hud-s1) 0 var(--hud-s1) 18px; padding: 0; font-size: var(--hud-fs-m); }
+.rpgc-knowledge li { display: flex; gap: var(--hud-s2); align-items: baseline; }
+.rpgc-wgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr)); gap: var(--hud-s2); }
+.rpgc-wstat { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s2);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-wstat b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--hud-text); }
+.rpgc-wstat span { font-size: var(--hud-fs-s); color: var(--hud-text-2); text-transform: none; overflow-wrap: break-word; }
 .rpgc .rpgc-wrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); }
 .rpgc .rpgc-wrow .lbl { min-width: 88px; color: var(--hud-text-2); }
 .rpgc .rpgc-wrow .val { color: var(--hud-text); font-size: var(--hud-fs-s); font-variant-numeric: tabular-nums; }
 .rpgc-wrow > .rpgc-bar { flex: 1; min-width: 80px; }
 .rpgc .rpgc-wrow.mine .lbl { color: var(--hud-text); font-weight: 600; }
-.rpgc-wability { border-left: 2px solid color-mix(in srgb, var(--lumiverse-text, #ddd) 20%, transparent); padding-left: 8px; }
-.rpgc-wlore { margin: 2px 0 0; font-size: 11px; }
+.rpgc-wability { border-left: 2px solid var(--hud-line-field); padding-left: var(--hud-s2); }
+.rpgc-wlore { margin: 2px 0 0; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
 .rpgc .rpgc-wlist { margin: 4px 0 0 18px; padding: 0; font-size: var(--hud-fs-m); display: flex; flex-direction: column; gap: var(--hud-s1); }
 .rpgc-wlist li.followed { opacity: .75; } .rpgc-wlist li.ignored { opacity: .6; text-decoration: line-through; }
 .rpgc :is(.rpgc-ladder, .rpgc-pips) { display: inline-flex; gap: 3px; }
@@ -470,218 +480,252 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc .rpgc-ladder > i.on.top, .rpgc .rpgc-ladder.party > i.on.hot { background: var(--hud-danger); box-shadow: 0 0 6px color-mix(in srgb, var(--hud-danger) 60%, transparent); }
 .rpgc .rpgc-ladder.rec > i.on, .rpgc .rpgc-ladder.party > i.on.good { background: var(--hud-ok); }
 .rpgc-karma { position: relative; flex: 1; min-width: 100px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7a1f2b, #555 50%, #d8c27a); }
-.rpgc-karma i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--lumiverse-text, #fff); border-radius: 1px; }
-.rpgc-decree { border: 1px solid var(--lumiverse-border, #444); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; }
-.rpgc-decree.urgent { border-color: #d9534f; }
-.rpgc-checklist { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 2px; }
-.rpgc-checklist li.met { opacity: .7; } .rpgc-checklist li.active { font-weight: 600; }
-.rpgc-hud-block.pointer { opacity: .7; font-style: italic; }
+.rpgc-karma i { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--hud-text); border-radius: 1px; }
+.rpgc-decree { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); display: flex; flex-direction: column; gap: var(--hud-s1); }
+.rpgc-decree.urgent { border-color: var(--hud-danger); box-shadow: 0 0 12px -6px var(--hud-danger); }
+.rpgc-checklist { list-style: none; margin: 0; padding: 0; font-size: var(--hud-fs-s); display: flex; flex-direction: column; gap: 2px; }
+.rpgc-checklist li.met { color: var(--hud-text-2); } .rpgc-checklist li.active { font-weight: var(--hud-w-bold); }
+.rpgc-hud-block.pointer { color: var(--hud-text-2); font-style: italic; }
 .rpgc-soul { font-size: 16px; line-height: 1; }
 .rpgc-savestar { color: #ffe600; }
 .rpgc-ember { color: #e07b39; }
-.rpgc-wstat.ready b { color: var(--hud-accent, #7aa2f7); }
-.rpgc-plotnow { font-size: 13px; line-height: 1.45; margin: 2px 0 6px; }
-.rpgc-threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.rpgc-threads li.resolved { opacity: .7; }
-.rpgc-checklist li.failed { opacity: .6; text-decoration: line-through; }
-.rpgc-checklist.mine li { display: flex; align-items: center; gap: 6px; }
-.rpgc-imm-name .tag.mercy { background: color-mix(in srgb, #ffe600 30%, transparent); color: inherit; }
-.rpgc-imm-name .tag.spared { background: color-mix(in srgb, #ffe600 55%, transparent); color: #000; }
-.rpgc-injuries { display: flex; flex-direction: column; gap: 6px; }
-.rpgc-injury { border-left: 3px solid color-mix(in srgb, var(--lumiverse-text, #ddd) 25%, transparent); padding-left: 8px; }
-.rpgc-injury.moderate { border-left-color: #d9b44f; } .rpgc-injury.severe { border-left-color: #d9964f; } .rpgc-injury.critical { border-left-color: #d9534f; }
+.rpgc-wstat.ready b { color: var(--hud-accent-text); }
+.rpgc-plotnow { font-size: var(--hud-fs-m); line-height: var(--hud-lh); margin: 2px 0 var(--hud-s2); }
+.rpgc-threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--hud-s1); font-size: var(--hud-fs-s); }
+.rpgc-threads li.resolved { color: var(--hud-text-2); }
+.rpgc-checklist li.failed { color: var(--hud-text-3); text-decoration: line-through; }
+.rpgc-checklist.mine li { display: flex; align-items: center; gap: var(--hud-s2); }
+.rpgc-imm-name .tag.mercy { border-color: var(--hud-warn); color: var(--hud-warn-text); }
+.rpgc-imm-name .tag.spared { border-color: var(--hud-warn); background: var(--hud-warn-soft); color: var(--hud-warn-text); font-weight: var(--hud-w-bold); }
+.rpgc-injuries { display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc .rpgc-injury { display: flex; flex-direction: column; gap: var(--hud-s1); border: var(--hud-bw) solid var(--hud-line); border-left: 3px solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); padding: var(--hud-s2) var(--hud-s3); }
+.rpgc .rpgc-injury.moderate { border-left-color: var(--hud-warn); } .rpgc .rpgc-injury.severe { border-left-color: color-mix(in srgb, var(--hud-warn) 45%, var(--hud-danger)); } .rpgc .rpgc-injury.critical { border-left-color: var(--hud-danger); }
 .rpgc-injury.scar { opacity: .75; } .rpgc-chip.perm { background: color-mix(in srgb, var(--hud-text) 18%, transparent); }
-.rpgc-injury.treated { opacity: .8; }
+.rpgc .rpgc-injury.treated { border-left-color: var(--hud-ok); }
 .rpgc-chip.crit { font-weight: 700; }
-.rpgc-tells { font-style: italic; }
-.rpgc-diag { font-family: ui-monospace, monospace; font-size: 11px; word-break: break-word; }
+.rpgc-tells { font-style: italic; color: var(--hud-text-2); }
+.rpgc-diag { font-family: var(--hud-mono); font-size: var(--hud-fs-xs); word-break: break-word; }
 .rpgc-arc0 { position: relative; height: 8px; border-radius: 4px; margin: 6px 0; background: linear-gradient(90deg, #3a5a8a, #6b2a3a 50%, #2a2a2a); }
-.rpgc-arc0 i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--lumiverse-text, #fff); }
+.rpgc-arc0 i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--hud-text); }
 .rpgc-arc0 .mark { position: absolute; top: 0; width: 1px; height: 8px; background: rgba(255,255,255,.55); }
 .rpgc-wlist li.past { opacity: .6; }
 .rpgc .rpgc-wrow.legendary .lbl { color: var(--hud-warn-text); }
 .rpgc-spells > summary { cursor: pointer; list-style: none; }
 .rpgc-spells > summary::-webkit-details-marker { display: none; }
-.rpgc-spells .next { opacity: .7; }
-.rpgc-chapter.month { border-left: 3px solid #6bbf8a; }
-.rpgc-btn.rpgc-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; white-space: normal; }
-.rpgc-btn.rpgc-choice span { font-size: 12px; opacity: .8; font-weight: normal; }
+.rpgc-spells .next { color: var(--hud-text-2); }
+.rpgc-chapter.month { border-left: 3px solid var(--hud-ok); }
+.rpgc .rpgc-btn.rpgc-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 64px; padding: var(--hud-s3) var(--hud-s4); white-space: normal;
+  border-color: var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc .rpgc-btn.rpgc-choice b { font-size: var(--hud-fs-l); }
+.rpgc .rpgc-btn.rpgc-choice span { font-size: var(--hud-fs-m); color: var(--hud-text-2); font-weight: var(--hud-w-regular); }
 .rpgc-story .rpgc-btn { flex: 1 1 auto; }
-.rpgc-enc { padding: 4px 2px 8px; }
-.rpgc-enc-stage { border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
-.rpgc-enc-env { font-size: 12px; color: var(--lumiverse-text-muted, #aaa); font-style: italic; }
-.rpgc-enc-side h4 { margin: 0 0 4px; }
-.rpgc-enc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.rpgc-fighter { border: 1px solid var(--lumiverse-border, #333); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; background: var(--lumiverse-fill-subtle, rgba(0,0,0,.15)); }
-.rpgc-fighter.down { opacity: .45; }
-.rpgc-fighter-head { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.rpgc-enc { padding: var(--hud-s3); }
+.rpgc-enc-stage { border-radius: var(--hud-r-panel); padding: 0; display: flex; flex-direction: column; gap: var(--hud-s3); }
+.rpgc-enc-env { font-size: var(--hud-fs-s); color: var(--hud-text-2); font-style: italic; }
+.rpgc-enc-side h4 { margin: 0 0 var(--hud-s1); }
+.rpgc-enc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--hud-s2); }
+.rpgc-fighter { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s2) var(--hud-s3); display: flex; flex-direction: column; gap: var(--hud-s1);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); min-width: 0; }
+.rpgc-fighter.down { opacity: .6; }
+.rpgc-fighter-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hud-s2); font-weight: var(--hud-w-bold); min-width: 0; overflow-wrap: break-word; }
 .rpgc-fighter-head .sprite { font-size: 20px; line-height: 1; }
-.rpgc-fighter-head .you { margin-left: auto; font-size: 10px; font-weight: 600; color: var(--hud-accent, #7aa2f7); text-transform: uppercase; letter-spacing: .05em; }
-.rpgc-fighter .hp { font-size: 11px; color: var(--lumiverse-text-muted, #aaa); font-variant-numeric: tabular-nums; }
-.rpgc-fighter .desc { font-size: 11px; color: var(--lumiverse-text-dim, #888); }
+.rpgc-fighter-head .you { margin-left: auto; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); color: var(--hud-accent-text); text-transform: uppercase; letter-spacing: var(--hud-caps-track); }
+.rpgc-fighter .hp { font-size: var(--hud-fs-s); color: var(--hud-text-2); font-variant-numeric: tabular-nums; }
+.rpgc-fighter .desc { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
 .rpgc-chips { display: flex; flex-wrap: wrap; gap: 3px; }
-.rpgc-map { --rh-bg: color-mix(in srgb, var(--lumiverse-text, #ddd) 7%, transparent); --rh-fg: var(--lumiverse-text, #ddd); --rh-mute: var(--lumiverse-text-muted, #999); --rh-acc: var(--hud-accent, #7aa2f7); --rh-line: var(--lumiverse-border, #444);
-    --rh-soft: color-mix(in srgb, var(--lumiverse-text, #ddd) 6%, transparent); text-align: center; overflow-x: auto; }
+/* ── Maps in the panel (D17): the drawing is the chat map's, which carries the world's chat palette in --rh-* variables on the box.
+   In the panel they take the theme's tokens instead, so a map is never light pink on the dark panel. The box is an inset panel. ── */
+.rpgc-map { --rh-bg: var(--hud-field) !important; --rh-fg: var(--hud-text) !important; --rh-mute: var(--hud-text-2) !important; --rh-acc: var(--hud-accent) !important;
+    --rh-line: color-mix(in srgb, var(--hud-accent) 25%, transparent) !important; --rh-soft: color-mix(in srgb, var(--hud-accent) 7%, transparent) !important;
+    --rh-band: var(--hud-glass-2) !important; --rh-band-fg: var(--hud-text) !important; font-family: var(--hud-font) !important;
+    background: var(--rh-bg); color: var(--rh-fg); border: var(--hud-bw) solid var(--rh-line); border-radius: var(--hud-r-panel); padding: 6px 4px; text-align: center; overflow-x: auto; }
 .rpgc-map svg { max-width: 100%; height: auto; }
 .rpgc-map-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
-/* ── Atlas: the location book as a map ── */
+/* ── Atlas: the location book as a map (R1 Atlas, R2-atlas-full) ── */
 /* the trail flows like a line of text with a hanging indent: wrapped lines start under the first step, not under the 📍 (UI4-2) */
-.rpgc-atlas-trail { display: block; padding-left: 1.5em; text-indent: -1.5em; font-size: 12px; line-height: 1.75; margin-bottom: 6px; }
+.rpgc-atlas-trail { display: block; padding-left: 1.5em; text-indent: -1.5em; font-size: var(--hud-fs-m); line-height: 1.75; margin-bottom: 6px; color: var(--hud-text-2); }
 .rpgc-atlas-trail > * { text-indent: 0; }
-.rpgc-atlas-trail button { background: none; border: 0; padding: 1px 3px; margin: 0 1px; border-radius: 4px; color: var(--lumiverse-text-muted, #999); cursor: pointer; font: inherit; line-height: 1.4; }
-.rpgc-atlas-trail button:hover { background: var(--lumiverse-fill-subtle, rgba(127,127,127,.1)); color: var(--lumiverse-text, #ddd); }
-.rpgc-atlas-trail button.here { color: var(--lumiverse-text, #ddd); font-weight: 700; }
-.rpgc-atlas-trail .sep { opacity: .5; margin: 0 2px; }
-.rpgc-atlas-focus { border: 1px solid var(--lumiverse-border, #444); border-radius: 10px; padding: 8px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 3%, transparent); }
-.rpgc-atlas-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
-.rpgc-atlas-head b { font-size: 14px; }
-.rpgc-atlas-floor { margin-top: 8px; }
-.rpgc-atlas-floor > .lbl { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--lumiverse-text-muted, #999); margin: 0 0 4px 2px; }
-.rpgc-atlas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 5px; }
-.rpgc-atlas-tile { position: relative; text-align: center; min-height: 48px; padding: 6px 7px 6px 9px; border-radius: 8px; border: 1px solid var(--lumiverse-border, #444); background: color-mix(in srgb, var(--lumiverse-text, #ddd) 5%, transparent); color: var(--lumiverse-text, #ddd); cursor: pointer; font: inherit; font-size: 12px; line-height: 1.25; display: flex; flex-direction: column; gap: 3px; justify-content: center; align-items: center; }
-.rpgc-atlas-tile:hover { border-color: var(--hud-accent, #7aa2f7); }
-.rpgc-atlas-tile .nm { font-weight: 600; }
-.rpgc-plan { margin: 4px 0; border: 1px solid var(--lumiverse-border, #3334); border-radius: 10px; padding: 4px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 4%, transparent); }
+.rpgc-atlas-trail button { background: none; border: 0; padding: 1px 3px; margin: 0 1px; border-radius: 4px; color: var(--hud-text-2); cursor: pointer; font: inherit; line-height: 1.4; }
+.rpgc-atlas-trail button:hover { background: color-mix(in srgb, var(--hud-text) 9%, transparent); color: var(--hud-text); }
+.rpgc-atlas-trail button.here { color: var(--hud-text); font-weight: var(--hud-w-bold); }
+.rpgc-atlas-trail .sep { color: var(--hud-text-3); margin: 0 2px; }
+.rpgc-atlas-focus { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3);
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-atlas-head { display: flex; align-items: center; gap: var(--hud-s2); flex-wrap: wrap; margin-bottom: var(--hud-s1); }
+.rpgc-atlas-head b { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); color: var(--hud-text); overflow-wrap: anywhere; }
+/* "↑ Up" and "Where am I?": a bordered control as tall as a button */
+.rpgc-atlas-head .rpgc-mini { min-height: var(--hud-ctl-h); padding: 0 var(--hud-s3); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass); color: var(--hud-text); }
+.rpgc-atlas-floor { margin-top: var(--hud-s2); }
+.rpgc-atlas-floor > .lbl { display: block; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); margin: 0 0 var(--hud-s1) 2px; }
+.rpgc-atlas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); gap: var(--hud-s2); }
+.rpgc-atlas-tile { position: relative; text-align: center; min-height: 64px; min-width: 0; padding: var(--hud-s2); border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-line);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--hud-accent) 7%, transparent), transparent), var(--hud-glass); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--hud-accent) 22%, transparent);
+    color: var(--hud-text); cursor: pointer; font: inherit; font-size: var(--hud-fs-m); line-height: var(--hud-lh-tight); display: flex; flex-direction: column; gap: 3px; justify-content: center; align-items: center; overflow-wrap: anywhere; }
+.rpgc-atlas-tile:hover { border-color: var(--hud-accent-line); }
+.rpgc-atlas-tile .nm { font-weight: var(--hud-w-bold); }
+.rpgc-plan { margin: var(--hud-s1) 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s2);
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 .rpgc-plan svg { display: block; width: 100%; height: auto; max-height: 460px; }
-.rpgc-plan .pfl { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 7%, transparent); }
-.rpgc-plan .pt > * { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 22%, transparent); stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 55%, transparent); stroke-width: .8; }
-.rpgc-plan .pt .dk { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 38%, transparent); stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 60%, transparent); }
-.rpgc-plan .pt text { fill: var(--lumiverse-text, #ddd); stroke: none; font: 7px system-ui, sans-serif; text-anchor: middle; }
+.rpgc-plan .pfl { fill: color-mix(in srgb, var(--hud-text) 6%, transparent); }
+.rpgc-plan .pt > * { fill: color-mix(in srgb, var(--hud-text) 16%, transparent); stroke: color-mix(in srgb, var(--hud-text) 55%, transparent); stroke-width: .8; }
+.rpgc-plan .pt .dk { fill: color-mix(in srgb, var(--hud-text) 30%, transparent); stroke: color-mix(in srgb, var(--hud-text) 60%, transparent); }
+.rpgc-plan .pt text { fill: var(--hud-text); stroke: none; font: 7px var(--hud-font); text-anchor: middle; }
 .rpgc-plan .pt.k-window path { stroke: #8fd3ff; stroke-width: 3.2; fill: none; stroke-linecap: butt; }
 .rpgc-plan .pt.k-water > rect { fill: rgba(70, 150, 230, .45); stroke: rgba(120, 190, 255, .8); } .rpgc-plan .pt .wave { fill: none; stroke: rgba(220, 240, 255, .8); }
 .rpgc-plan .pt.k-plant > circle { fill: rgba(80, 170, 90, .55); stroke: rgba(120, 210, 130, .8); } .rpgc-plan .pt.k-light > circle { fill: rgba(255, 210, 90, .7); stroke: none; }
-.rpgc-plan .pt .fire { fill: #ff8a3d; stroke: none; } .rpgc-plan .pt.k-rug > rect { fill: rgba(176, 106, 160, .22); stroke-dasharray: 3 2; } .rpgc-plan .pt.k-pillar > circle { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 55%, transparent); }
-.rpgc-plan .pt.k-stairs > rect { fill: color-mix(in srgb, var(--hud-accent, #7aa2f7) 22%, transparent); stroke: var(--hud-accent, #7aa2f7); }
-.rpgc-plan .p3 { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 24%, transparent); stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 50%, transparent); stroke-width: .5; pointer-events: none; }
-.rpgc-plan .p3.k-water { fill: rgba(70, 150, 230, .5); } .rpgc-plan .p3.k-plant { fill: rgba(80, 170, 90, .6); } .rpgc-plan .p3.k-stairs { fill: color-mix(in srgb, var(--hud-accent, #7aa2f7) 35%, transparent); } .rpgc-plan .p3.k-pillar { stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 70%, transparent); stroke-width: 2.2; }
-.rpgc-plan .pg, .rpgc-plan .pgrid path { stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 10%, transparent); stroke-width: .6; }
-.rpgc-plan .pg.b, .rpgc-plan .pgrid path.b { stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 20%, transparent); }
-.rpgc-plan .pwall { fill: none; stroke: var(--lumiverse-text, #ddd); stroke-opacity: .7; stroke-width: 2.4; }
-.rpgc-plan .pdoor, .rpgc-plan .pdoor path { stroke: var(--hud-accent, #7aa2f7); stroke-width: 3.4; stroke-linecap: round; fill: none; }
-.rpgc-plan .pdt { fill: var(--lumiverse-text-muted, #999); font: 8px system-ui, sans-serif; }
-.rpgc-plan .proom rect { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 9%, transparent); stroke: var(--lumiverse-text, #ddd); stroke-opacity: .55; stroke-width: 1.4; }
-.rpgc-plan .proom.seen rect { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 3%, transparent); stroke-dasharray: 4 3; stroke-opacity: .4; }
-.rpgc-plan .proom.here rect { fill: color-mix(in srgb, #e8b030 20%, transparent); stroke: #e8b030; stroke-opacity: 1; stroke-width: 2; }
-.rpgc-plan .proom.sel rect { stroke: var(--hud-accent, #7aa2f7); stroke-opacity: 1; stroke-width: 2.4; }
+.rpgc-plan .pt .fire { fill: #ff8a3d; stroke: none; } .rpgc-plan .pt.k-rug > rect { fill: rgba(176, 106, 160, .22); stroke-dasharray: 3 2; } .rpgc-plan .pt.k-pillar > circle { fill: color-mix(in srgb, var(--hud-text) 55%, transparent); }
+.rpgc-plan .pt.k-stairs > rect { fill: color-mix(in srgb, var(--hud-accent) 22%, transparent); stroke: var(--hud-accent); }
+.rpgc-plan .p3 { fill: color-mix(in srgb, var(--hud-text) 24%, transparent); stroke: color-mix(in srgb, var(--hud-text) 50%, transparent); stroke-width: .5; pointer-events: none; }
+.rpgc-plan .p3.k-water { fill: rgba(70, 150, 230, .5); } .rpgc-plan .p3.k-plant { fill: rgba(80, 170, 90, .6); } .rpgc-plan .p3.k-stairs { fill: color-mix(in srgb, var(--hud-accent) 35%, transparent); } .rpgc-plan .p3.k-pillar { stroke: color-mix(in srgb, var(--hud-text) 70%, transparent); stroke-width: 2.2; }
+.rpgc-plan .pg, .rpgc-plan .pgrid path { stroke: color-mix(in srgb, var(--hud-accent) 22%, transparent); stroke-width: .6; }
+.rpgc-plan .pg.b, .rpgc-plan .pgrid path.b { stroke: color-mix(in srgb, var(--hud-accent) 40%, transparent); }
+.rpgc-plan .pwall { fill: none; stroke: color-mix(in srgb, var(--hud-text) 80%, var(--hud-accent)); stroke-width: 2.4; }
+.rpgc-plan .pdoor, .rpgc-plan .pdoor path { stroke: var(--hud-accent); stroke-width: 3.4; stroke-linecap: round; fill: none; }
+.rpgc-plan .pdt { fill: var(--hud-text-2); font: 8px var(--hud-font); }
+/* a room of the floor plan: a thin outline in the accent (glowing where you are or have chosen), dashed while only seen or heard of */
+.rpgc-plan .proom rect { fill: color-mix(in srgb, var(--hud-accent) 8%, transparent); stroke: var(--hud-accent-line); stroke-width: 1.2; }
+.rpgc-plan .proom.seen rect { fill: color-mix(in srgb, var(--hud-accent) 3%, transparent); stroke: var(--hud-line-field); stroke-dasharray: 4 3; }
+.rpgc-plan .proom.here rect { fill: var(--hud-accent-soft); stroke: var(--hud-accent); stroke-width: 2; filter: drop-shadow(0 0 3px var(--hud-glow)); }
+.rpgc-plan .proom.sel rect { stroke: var(--hud-accent-text); stroke-width: 2.4; filter: drop-shadow(0 0 3px var(--hud-glow)); }
 .rpgc-plan .proom, .rpgc-plan .pr3 { cursor: pointer; outline: none; }
-.rpgc-plan .proom:focus-visible rect { stroke: var(--hud-accent, #7aa2f7); stroke-width: 3; }
-.rpgc-plan .proom text, .rpgc-plan .pr3 text { fill: var(--lumiverse-text, #ddd); text-anchor: middle; font-family: system-ui, sans-serif; font-weight: 600; pointer-events: none; }
-.rpgc-plan .pr3 text { font-size: 7.5px; paint-order: stroke; stroke: var(--lumiverse-bg, #111); stroke-width: 2.4px; }
-.rpgc-plan .pstair { font-size: 8px; fill: var(--hud-accent, #7aa2f7); }
-.rpgc-plan .pway { fill: none; stroke: var(--hud-accent, #7aa2f7); stroke-opacity: .55; stroke-width: 1.3; stroke-dasharray: 3 3; pointer-events: none; }
-.rpgc-plan .pexit { fill: #3fae6a; stroke: var(--lumiverse-bg, #111); stroke-width: 1.2; }
-.rpgc-plan .pw circle { fill: #9a9ab0; stroke: var(--lumiverse-bg, #111); stroke-width: 1.4; }
+.rpgc-plan .proom:focus-visible rect { stroke: var(--hud-accent-text); stroke-width: 3; }
+.rpgc-plan .proom text, .rpgc-plan .pr3 text { fill: var(--hud-text); text-anchor: middle; font-family: var(--hud-font); font-weight: var(--hud-w-bold); pointer-events: none; }
+.rpgc-plan .pr3 text { font-size: 7.5px; paint-order: stroke; stroke: var(--hud-field); stroke-width: 2.4px; }
+.rpgc-plan .pstair { font-size: 8px; fill: var(--hud-accent-text); }
+.rpgc-plan .pway { fill: none; stroke: var(--hud-accent); stroke-opacity: .55; stroke-width: 1.3; stroke-dasharray: 3 3; pointer-events: none; }
+.rpgc-plan .pexit { fill: #3fae6a; stroke: var(--hud-field); stroke-width: 1.2; }
+.rpgc-plan .pw circle { fill: #9a9ab0; stroke: var(--hud-field); stroke-width: 1.4; }
 .rpgc-plan .pw.me circle { fill: #e8b030; }
 .rpgc-plan .pw path { stroke: #9a9ab0; stroke-width: 1.4; }
 .rpgc-plan .pw.me path { stroke: #e8b030; }
-.rpgc-plan .pw text { fill: #fff; text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; pointer-events: none; }
+.rpgc-plan .pw text { fill: #fff; text-anchor: middle; font-weight: var(--hud-w-heavy); font-family: var(--hud-font); pointer-events: none; }
 .rpgc-plan .pflr { opacity: .38; } .rpgc-plan .pflr.cur { opacity: 1; }
-.rpgc-plan .pr3 .fl { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 12%, var(--lumiverse-bg, #111)); stroke: var(--lumiverse-text, #ddd); stroke-opacity: .5; stroke-width: .8; }
-.rpgc-plan .pr3.seen .fl { stroke-dasharray: 3 2; fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 5%, var(--lumiverse-bg, #111)); }
-.rpgc-plan .pr3 .bw { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 22%, var(--lumiverse-bg, #111)); stroke: var(--lumiverse-text, #ddd); stroke-opacity: .35; stroke-width: .6; }
-.rpgc-plan .pr3 .bw2 { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 16%, var(--lumiverse-bg, #111)); stroke: var(--lumiverse-text, #ddd); stroke-opacity: .35; stroke-width: .6; }
-.rpgc-plan .pr3 .fw, .rpgc-plan .pr3 .fw2 { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 30%, var(--lumiverse-bg, #111)); stroke: none; }
-.rpgc-plan .pr3.here .fl { fill: color-mix(in srgb, #e8b030 35%, var(--lumiverse-bg, #111)); stroke: #e8b030; stroke-opacity: 1; }
-.rpgc-plan .pr3.sel .fl { stroke: var(--hud-accent, #7aa2f7); stroke-opacity: 1; stroke-width: 1.6; }
-.rpgc-plan .pup { fill: none; stroke: var(--hud-accent, #7aa2f7); stroke-width: 1.2; stroke-dasharray: 2 2; }
+.rpgc-plan .pr3 .fl { fill: color-mix(in srgb, var(--hud-text) 12%, var(--hud-field)); stroke: var(--hud-text); stroke-opacity: .5; stroke-width: .8; }
+.rpgc-plan .pr3.seen .fl { stroke-dasharray: 3 2; fill: color-mix(in srgb, var(--hud-text) 5%, var(--hud-field)); }
+.rpgc-plan .pr3 .bw { fill: color-mix(in srgb, var(--hud-text) 22%, var(--hud-field)); stroke: var(--hud-text); stroke-opacity: .35; stroke-width: .6; }
+.rpgc-plan .pr3 .bw2 { fill: color-mix(in srgb, var(--hud-text) 16%, var(--hud-field)); stroke: var(--hud-text); stroke-opacity: .35; stroke-width: .6; }
+.rpgc-plan .pr3 .fw, .rpgc-plan .pr3 .fw2 { fill: color-mix(in srgb, var(--hud-text) 30%, var(--hud-field)); stroke: none; }
+.rpgc-plan .pr3.here .fl { fill: color-mix(in srgb, var(--hud-accent) 35%, var(--hud-field)); stroke: var(--hud-accent); stroke-opacity: 1; }
+.rpgc-plan .pr3.sel .fl { stroke: var(--hud-accent-text); stroke-opacity: 1; stroke-width: 1.6; }
+.rpgc-plan .pup { fill: none; stroke: var(--hud-accent); stroke-width: 1.2; stroke-dasharray: 2 2; }
 .rpgc-plan-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 4px; }
-.rpgc-plan-key .k { display: inline-block; width: 12px; height: 8px; border-radius: 2px; border: 1.4px solid var(--lumiverse-text, #ddd); }
-.rpgc-plan-key .k.seen { border-style: dashed; opacity: .6; } .rpgc-plan-key .k.here { border-color: #e8b030; background: color-mix(in srgb, #e8b030 25%, transparent); }
-.rpgc-plan-key .k.way { border: none; border-top: 1.6px dashed var(--hud-accent, #7aa2f7); height: 0; } .rpgc-plan-key .k.exit { width: 8px; height: 8px; transform: rotate(45deg); background: #3fae6a; border: none; }
-.rpgc-plan-det { margin-top: 4px; } .rpgc-plan-det .k, .rpgc-plan-doors .k { font-size: 11px; opacity: .7; margin-right: 4px; }
+.rpgc-plan-key .k { display: inline-block; width: 12px; height: 8px; border-radius: 2px; border: 1.4px solid var(--hud-accent-line); }
+.rpgc-plan-key .k.seen { border-style: dashed; border-color: var(--hud-line-field); } .rpgc-plan-key .k.here { border-color: var(--hud-accent); background: var(--hud-accent-soft); }
+.rpgc-plan-key .k.way { border: none; border-top: 1.6px dashed var(--hud-accent); height: 0; } .rpgc-plan-key .k.exit { width: 8px; height: 8px; transform: rotate(45deg); background: #3fae6a; border: none; }
+/* the key under a plan for the rooms too small for their name: "1 Upper Corridor" (M6) */
+.rpgc-plan-names { list-style: none; margin: var(--hud-s1) 0; padding: var(--hud-s2) var(--hud-s3); display: flex; flex-direction: column; gap: 2px; font-size: var(--hud-fs-m); color: var(--hud-text);
+    border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); }
+.rpgc-plan-names li { overflow-wrap: anywhere; }
+.rpgc-plan-names b { color: var(--hud-accent-text); font-family: var(--hud-mono); font-variant-numeric: tabular-nums; margin-right: var(--hud-s1); }
+.rpgc-plan-det { margin-top: 4px; }
+.rpgc-plan-det .k, .rpgc-plan-doors .k { font-size: var(--hud-fs-xs); color: var(--hud-text-2); margin-right: 4px; }
 .rpgc-plan-doors { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 .rpgc-plan-door { cursor: pointer; }
-.rpgc-credit { font-size: 11px; opacity: .7; }
-.rpgc-npcbody { margin-top: 4px; } .rpgc-npcbody summary { cursor: pointer; font-size: 12px; }
+.rpgc-credit { color: var(--hud-text-3); }
+.rpgc-npcbody { margin-top: 4px; } .rpgc-npcbody summary { cursor: pointer; font-size: var(--hud-fs-m); }
 /* a person's body chart beside its list; the list under the chart in a narrow card (UI-4 group C) */
 .rpgc-npcbodyrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: start; margin-top: 4px; } .rpgc-npcbodyrow > * { min-width: 0; overflow-wrap: break-word; }
 .rpgc-npcbodyrow ul { margin: 2px 0 4px 16px; padding: 0; font-size: 12px; }
 @container (max-width: 300px) { .rpgc-npcbodyrow { grid-template-columns: minmax(0, 1fr); } }
-.rpgc-npcmap svg { width: 110px; height: auto; display: block; } .rpgc-npcbody .cause { font-weight: 600; margin: 0 0 4px; } .rpgc-hlgone.mini { font-size: 10.5px; padding: 3px 6px; margin-bottom: 3px; }
-.hlmap .hz.gone path, .hlmap .hz.gone ellipse, .hlmap .hz.gone rect { fill: transparent !important; stroke: #e0443e; stroke-width: 1.4; stroke-dasharray: 3 3; }
-.rpgc-picrow { gap: 8px; flex-wrap: wrap; align-items: flex-end; } .rpgc-picsel { display: flex; flex-direction: column; gap: 2px; } .rpgc-picsel small { opacity: .7; }
-.rpgc-pictext { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; margin: 6px 0; }
-.rpgc-abilkind { margin: 8px 0 2px; padding-bottom: 2px; border-bottom: 1px solid var(--lumiverse-border, #3334); } .rpgc-abilkind small { opacity: .7; }
-.rpgc-imm-cmp { margin: 6px 0; } .rpgc-imm-cmp table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.rpgc-imm-cmp th, .rpgc-imm-cmp td { padding: 2px 6px; text-align: center; border-bottom: 1px solid var(--lumiverse-border, #3334); } .rpgc-imm-cmp tbody th { text-align: left; font-weight: 500; opacity: .8; }
-.rpgc-imm-cmp th.me { color: #e8b030; } .rpgc-imm-cmp td.lead { font-weight: 700; } .rpgc-imm-cmp td.unk { opacity: .5; }
+.rpgc-npcmap svg { width: 110px; height: auto; display: block; } .rpgc-npcbody .cause { font-weight: 600; margin: 0 0 4px; } .rpgc .rpgc-hlgone.mini { font-size: var(--hud-fs-s); padding: var(--hud-s1) var(--hud-s2); margin-bottom: var(--hud-s1); }
+.rpgc-picrow { gap: var(--hud-s2); flex-wrap: wrap; align-items: flex-end; } .rpgc-picsel { display: flex; flex-direction: column; gap: 2px; } .rpgc-picsel small { color: var(--hud-text-2); }
+.rpgc-pictext { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--hud-fs-m); margin: var(--hud-s2) 0; }
+.rpgc-abilkind { margin: var(--hud-s2) 0 var(--hud-s1); padding-bottom: var(--hud-s1); border-bottom: var(--hud-bw) solid var(--hud-line-soft); } .rpgc-abilkind small { color: var(--hud-text-2); }
+.rpgc-imm-cmp { margin: var(--hud-s2) 0; } .rpgc-imm-cmp table { width: 100%; border-collapse: collapse; font-size: var(--hud-fs-xs); }
+.rpgc-imm-cmp th, .rpgc-imm-cmp td { padding: 2px 6px; text-align: center; border-bottom: var(--hud-bw) solid var(--hud-line-soft); overflow-wrap: break-word; } .rpgc-imm-cmp tbody th { text-align: left; font-weight: var(--hud-w-medium); color: var(--hud-text-2); }
+.rpgc-imm-cmp th.me { color: var(--hud-accent-text); } .rpgc-imm-cmp td.lead { font-weight: var(--hud-w-bold); color: var(--hud-text); } .rpgc-imm-cmp td.unk { color: var(--hud-text-3); }
 .rpgc-dnd-num { width: 48px; font: inherit; text-align: center; }
 .rpgc-npcst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; } .rpgc-npcst small { opacity: .75; } .rpgc-npcst select { font: inherit; font-size: 12px; }
-.rpgc-npcst .st-body { border-color: #e0902f; } .rpgc-npcst .st-free { border-color: #7aa2f7; } .rpgc-npcst .st-mind { border-color: #b07ae0; }
+.rpgc-npcst .st-body { border-color: var(--hud-warn); } .rpgc-npcst .st-free { border-color: var(--hud-accent); } .rpgc-npcst .st-mind { border-color: #b07ae0; }
 .rpgc-person.dead { opacity: .88; } .rpgc-person.dead > .head { filter: grayscale(.85); opacity: .7; }
-.rpgc-invgroup h5 { margin: 6px 0 2px; } .rpgc-invmoney { margin-bottom: 4px; }
-.rpgc-vitality { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 10px; border-radius: 9px; margin: 0 0 6px; border: 1px solid var(--lumiverse-border, #3334); }
-.rpgc-vitality .steps { display: inline-flex; gap: 2px; } .rpgc-vitality .steps i { width: 10px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 15%, transparent); }
-.rpgc-vitality.v1 .steps i.on { background: #e6c13a; } .rpgc-vitality.v2 .steps i.on { background: #e0902f; } .rpgc-vitality.v3 .steps i.on, .rpgc-vitality.v4 .steps i.on { background: #e0443e; }
-.rpgc-vitality.v3, .rpgc-vitality.v4 { border-color: #e0443e; background: color-mix(in srgb, #e0443e 12%, transparent); }
-.rpgc-vitality .clock { font-weight: 600; color: #e0443e; } .rpgc-vitality small { flex-basis: 100%; opacity: .8; }
-.rpgc-hlgone { margin: 0 0 6px; padding: 6px 10px; border-radius: 9px; border: 2px solid #e0443e; font-weight: 700; letter-spacing: .02em; font-size: 12px; }
+.rpgc-invgroup h5 { margin: var(--hud-s1) 0 0; } .rpgc-invmoney { margin-bottom: var(--hud-s1); }
+/* the hurt strip (R2 body-a "Hurt"): a lit panel, four pips, the word; the two worst ranks go red */
+.rpgc .rpgc-vitality { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s1) var(--hud-s3); padding: var(--hud-s2) var(--hud-s3); border-radius: var(--hud-r-panel); margin: 0; border: var(--hud-bw) solid var(--hud-accent-line);
+  background: color-mix(in srgb, var(--hud-accent) 8%, var(--hud-glass-2)); box-shadow: 0 0 14px -6px var(--hud-glow); font-size: var(--hud-fs-m); }
+.rpgc .rpgc-vitality b { font-size: var(--hud-fs-l); }
+.rpgc .rpgc-vitality .steps { display: inline-flex; gap: 3px; } .rpgc .rpgc-vitality .steps i { width: var(--hud-pip-w); height: var(--hud-pip-h); border-radius: 3px; background: color-mix(in srgb, var(--hud-text) 16%, transparent); box-shadow: none; }
+.rpgc .rpgc-vitality.v1 .steps i.on, .rpgc .rpgc-vitality.v2 .steps i.on { background: var(--hud-warn); box-shadow: 0 0 6px color-mix(in srgb, var(--hud-warn) 60%, transparent); }
+.rpgc .rpgc-vitality.v3 .steps i.on, .rpgc .rpgc-vitality.v4 .steps i.on { background: var(--hud-danger); box-shadow: 0 0 6px color-mix(in srgb, var(--hud-danger) 60%, transparent); }
+.rpgc .rpgc-vitality.v3, .rpgc .rpgc-vitality.v4 { border-color: var(--hud-danger); background: var(--hud-danger-soft); box-shadow: 0 0 14px -6px var(--hud-danger); }
+.rpgc .rpgc-vitality .clock { font-weight: var(--hud-w-medium); color: var(--hud-danger-text); } .rpgc .rpgc-vitality small { flex-basis: 100%; color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+.rpgc .rpgc-hlgone { margin: 0; padding: var(--hud-s2) var(--hud-s3); border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-danger); background: var(--hud-danger-soft); color: var(--hud-danger-text);
+  box-shadow: 0 0 14px -6px var(--hud-danger); font-weight: var(--hud-w-bold); font-size: var(--hud-fs-m); }
 /* the hand fixes of a wound take a line of their own under it, left-aligned (UI4-12) */
-.rpgc-hlfix { display: flex; flex: 1 1 100%; gap: 4px; flex-wrap: wrap; align-items: center; }
-.rpgc-hlfix:empty { display: none; } .rpgc-hlfix select { font: inherit; font-size: 11px; }
-.rpgc-hlmap .arteries path.art { fill: none; stroke: #c0392b; stroke-width: 1.4; stroke-linecap: round; opacity: .55; pointer-events: stroke; }
-.rpgc-hlmap .arteries path.art.hot { stroke: #ff3b30; stroke-width: 2.6; opacity: 1; animation: rpgc-pulse 0.9s ease-in-out infinite; }
+.rpgc-hlfix { display: flex; flex: 1 1 100%; gap: var(--hud-s1) var(--hud-s2); flex-wrap: wrap; align-items: center; }
+.rpgc-hlfix:empty { display: none; } .rpgc-hlfix select { font: inherit; font-size: var(--hud-fs-s); }
+/* the arteries on the zone figure (kept, decision 2026-11-23): thin red lines while the setting is on; an opened artery pulses. A press on
+   a line goes through to the zone under it. */
+.rpgc-hlmap .arteries path.art { fill: none; stroke: var(--hud-danger); stroke-width: 1.2; stroke-linecap: round; opacity: .55; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rpgc-hlmap .arteries path.art.hot { stroke-width: 2.6; opacity: 1; animation: rpgc-pulse 0.9s ease-in-out infinite; }
 @keyframes rpgc-pulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .rpgc-hlmap .arteries path.art.hot { animation: none; } }
-.rpgc-settabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 10px; }
-.rpgc-settab { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--lumiverse-border, #3334); background: transparent; color: inherit; cursor: pointer; }
-.rpgc-settab.on { background: var(--hud-accent, #7aa2f7); border-color: var(--hud-accent, #7aa2f7); color: var(--lumiverse-bg, #111); font-weight: 600; }
-.rpgc-atlas-tile .sub { font-size: 10.5px; color: var(--lumiverse-text-muted, #999); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.rpgc-settabs { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin: 2px 0 10px; }
+.rpgc-settab { font: inherit; font-size: var(--hud-fs-m); min-height: 40px; padding: 0 var(--hud-s4); border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field); background: color-mix(in srgb, var(--hud-accent) 6%, var(--hud-glass)); color: var(--hud-text); cursor: pointer; }
+.rpgc-settab.on { background: var(--hud-strong); border-color: var(--hud-accent); color: var(--hud-on-strong); font-weight: var(--hud-w-bold); box-shadow: 0 0 14px -2px var(--hud-glow); }
+.rpgc-atlas-tile .sub { font-size: var(--hud-fs-s); color: var(--hud-text-2); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .rpgc-atlas-tile .bar { position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; }
 .rpgc-atlas-tile.generic { border-style: dashed; }
-.rpgc-atlas-tile.stub { border-style: dotted; opacity: .65; }
-.rpgc-atlas-tile.here { border-color: #e8b030; box-shadow: 0 0 0 1px #e8b030 inset; }
-.rpgc-atlas-tile.onpath { border-color: color-mix(in srgb, #e8b030 55%, var(--lumiverse-border, #444)); }
-.rpgc-atlas-tile.sel { outline: 2px solid var(--hud-accent, #7aa2f7); outline-offset: 1px; }
-.rpgc-atlas-det { margin-top: 8px; border-top: 1px dashed var(--lumiverse-border, #444); padding-top: 6px; font-size: 12px; }
+.rpgc-atlas-tile.stub { border-style: dotted; color: var(--hud-text-2); }
+.rpgc-atlas-tile.here, .rpgc-atlas-tile.sel { border-color: var(--hud-accent); box-shadow: 0 0 0 1px var(--hud-accent) inset, 0 0 14px -3px var(--hud-glow); background: var(--hud-accent-soft); }   /* the accent is a border and a shadow, so A's keyboard focus ring (:focus-visible) still shows on these tiles */
+.rpgc-atlas-tile.onpath { border-color: var(--hud-accent-line); }
+.rpgc-atlas-det { margin-top: var(--hud-s3); border-top: var(--hud-bw) solid var(--hud-line-soft); padding-top: var(--hud-s3); font-size: var(--hud-fs-m); }
 .rpgc-atlas-det p { margin: 3px 0; white-space: pre-line; }
-.rpgc-atlas-det .rpgc-atlas-more { display: block; padding: 2px 3px; color: var(--hud-accent, #7aa2f7); }
-.rpgc-atlas-det .rpgc-atlas-full { max-height: calc(var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1))) * .6); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; white-space: pre-line; margin: 3px 0; padding: 4px 6px; border: 1px solid var(--lumiverse-border, #444); border-radius: 6px; }
-.rpgc-atlas-det .k { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lumiverse-text-muted, #999); display: block; margin-top: 6px; }
+/* the book's place text is always whole (C1): it wraps, and a text taller than about 60% of the screen scrolls inside its own box */
+.rpgc-atlas-det .rpgc-atlas-full { max-height: calc(var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1))) * .6); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; white-space: pre-line; overflow-wrap: anywhere; text-align: left; margin: var(--hud-s1) 0; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-field); }
+.rpgc-atlas-det .k { display: block; margin-top: var(--hud-s2); font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 /* ── New game: the bot's catalog ── */
-.rpgc-ng-pages { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
-.rpgc-ng-pages .rpgc-btn { font-size: 11px; padding: 2px 8px; }
-.rpgc-ng-sec { margin-top: 6px; }
-.rpgc-ng-sec > .lbl { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lumiverse-text-muted, #999); margin: 6px 0 3px 2px; }
-.rpgc-ng-item { display: block; width: 100%; text-align: left; border: 1px solid var(--lumiverse-border, #444); border-radius: 8px; padding: 5px 8px; margin: 3px 0; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 4%, transparent); color: var(--lumiverse-text, #ddd); font: inherit; font-size: 12px; cursor: pointer; line-height: 1.35; }
-.rpgc-ng-item:hover { border-color: var(--hud-accent, #7aa2f7); }
-.rpgc-ng-item.on { border-color: var(--hud-accent, #7aa2f7); box-shadow: 0 0 0 1px var(--hud-accent, #7aa2f7) inset; }
-.rpgc-ng-item .c { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11.5px; font-weight: 600; }
-.rpgc-ng-item .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; padding: 0 5px; border-radius: 99px; border: 1px solid currentColor; opacity: .75; }
-.rpgc-ng-item .d { display: block; color: var(--lumiverse-text-muted, #999); font-size: 11.5px; margin-top: 2px; }
-.rpgc-ng-cmd { width: 100%; box-sizing: border-box; min-height: 64px; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; }
-.rpgc-ng-warn { color: #e0902f; font-size: 12px; margin: 3px 0; }
+.rpgc-ng-pages { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin: var(--hud-s2) 0; }
+.rpgc-ng-pages .rpgc-btn { font-size: var(--hud-fs-s); padding: 0 var(--hud-s3); }
+.rpgc-ng-sec { margin-top: var(--hud-s2); }
+.rpgc-ng-sec > .lbl { display: block; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); margin: var(--hud-s2) 0 var(--hud-s1) 2px; }
+.rpgc-ng-item { display: block; width: 100%; text-align: left; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); padding: var(--hud-s2) var(--hud-s3); margin: var(--hud-s1) 0; color: var(--hud-text); font: inherit; font-size: var(--hud-fs-m); cursor: pointer; line-height: 1.35; overflow-wrap: anywhere; }
+.rpgc-ng-item:hover { border-color: var(--hud-accent-line); border-top-color: transparent; }
+.rpgc-ng-item.on { border-color: var(--hud-accent); border-top-color: transparent; box-shadow: inset 0 0 0 1px var(--hud-accent), 0 0 12px -4px var(--hud-glow); }
+.rpgc-ng-item .c { font-family: var(--hud-mono); font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); }
+.rpgc-ng-item .k { font-size: var(--hud-fs-xs); text-transform: uppercase; letter-spacing: var(--hud-caps-track); margin-right: var(--hud-s2); padding: 0 var(--hud-s2); border-radius: var(--hud-r-pill); border: var(--hud-bw) solid currentColor; color: var(--hud-text-2); }
+.rpgc-ng-item .d { display: block; color: var(--hud-text-2); font-size: var(--hud-fs-s); margin-top: 2px; }
+.rpgc-ng-cmd { width: 100%; box-sizing: border-box; min-height: 64px; font-family: var(--hud-mono); font-size: var(--hud-fs-s); }
+.rpgc-ng-warn { color: var(--hud-warn-text); font-size: var(--hud-fs-m); margin: var(--hud-s1) 0; }
 /* ── OOC guide ── */
-.rpgc-ooc-q { font-weight: 600; margin-top: 8px; }
-.rpgc-ooc-a { white-space: pre-wrap; border-left: 3px solid var(--hud-accent, #7aa2f7); padding: 4px 8px; margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 4%, transparent); border-radius: 0 8px 8px 0; }
+.rpgc-ooc-q { font-weight: var(--hud-w-bold); margin-top: var(--hud-s2); }
+.rpgc-ooc-a { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--hud-accent); padding: var(--hud-s2) var(--hud-s3); margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-m); line-height: var(--hud-lh); background: var(--hud-glass-2); border-radius: 0 var(--hud-r-ctl) var(--hud-r-ctl) 0; }
 /* ── Chronicle: the story's timeline ── */
-.rpgc-chron-add { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
-.rpgc-chron-add input { flex: 1 1 13em; min-width: min(100%, 13em); }
-.rpgc-chron-loop { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #e8b030; margin: 10px 0 2px; display: flex; align-items: center; gap: 6px; }
-.rpgc-chron-loop::after { content: ''; flex: 1; border-top: 1px solid color-mix(in srgb, #e8b030 45%, transparent); }
-.rpgc-chron-day { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--lumiverse-text-muted, #999); margin: 8px 0 2px 2px; }
-.rpgc-chron-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-.rpgc-chron-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 6px; align-items: start; padding: 5px 6px; border-radius: 8px; border: 1px solid transparent; font-size: 12.5px; line-height: 1.4; }
-.rpgc-chron-item:hover { background: var(--lumiverse-fill-subtle, rgba(127,127,127,.08)); }
-.rpgc-chron-item .ic { text-align: center; font-size: 13px; line-height: 1.35; }
+.rpgc-chron-add { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin: var(--hud-s2) 0; }
+/* the field never goes under 15em (its whole placeholder with the 10px padding, UI-5; contract b4); a narrower row wraps the button under it */
+.rpgc-chron-add input { flex: 1 1 15em; min-width: min(100%, 15em); }
+/* the button that goes with the field (R2 chronicle-1 "Add"): the lit one, as the other add rows */
+.rpgc .rpgc-chron-add > input[type=text] ~ .rpgc-btn:not(.primary) { min-height: var(--hud-ctl-h); padding: 0 var(--hud-s4); border: var(--hud-bw) solid var(--hud-accent); border-radius: var(--hud-r-ctl); color: var(--hud-text); font-weight: var(--hud-w-bold);
+  background: color-mix(in srgb, var(--hud-accent) 26%, var(--hud-glass)); box-shadow: 0 0 12px -3px var(--hud-glow), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-chron-add > input[type=text] ~ .rpgc-btn:not(.primary) { background: var(--hud-strong); color: var(--hud-on-strong); border-color: var(--hud-strong); }
+.rpgc-chron-loop { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); font-size: var(--hud-fs-s); color: var(--hud-warn-text); margin: var(--hud-s3) 0 var(--hud-s1); display: flex; align-items: center; gap: var(--hud-s2); }
+.rpgc-chron-loop::after { content: ''; flex: 1; border-top: var(--hud-bw) solid color-mix(in srgb, var(--hud-warn) 55%, transparent); }
+.rpgc-chron-day { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); margin: var(--hud-s2) 0 var(--hud-s1) 2px; }
+.rpgc-chron-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc-chron-item { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: var(--hud-s1) var(--hud-s2); align-items: start; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); font-size: var(--hud-fs-m); line-height: 1.4; }
+.rpgc-chron-item:hover { background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, color-mix(in srgb, var(--hud-accent) 6%, var(--hud-glass-2)); }
+.rpgc-chron-item .ic { text-align: center; font-size: var(--hud-fs-m); line-height: 1.35; }
 .rpgc-chron-item .tx { min-width: 0; overflow-wrap: break-word; }
-/* a narrow card gives the text the whole width and puts ⏳ ☆ ✕ on the line under it (UI4-5) */
-@container (max-width: 440px) { .rpgc-chron-item { grid-template-columns: 22px minmax(0, 1fr); } .rpgc-chron-item .act { grid-column: 2; justify-self: start; } }
-.rpgc-chron-item .tm { color: var(--lumiverse-text-muted, #999); font-size: 11px; margin-right: 5px; font-variant-numeric: tabular-nums; }
-.rpgc-chron-item .who { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
-.rpgc-chron-item .act { display: flex; gap: 1px; align-items: center; white-space: nowrap; }
-.rpgc-chron-item .st { font-size: 11px; width: 16px; text-align: center; }
-.rpgc-chron-item .st.sent { color: #7fc99a; }
-.rpgc-chron-item .st.wait { color: var(--lumiverse-text-muted, #999); }
-.rpgc-chron-item.moment, .rpgc-chron-item.note { border-color: color-mix(in srgb, #e8b030 35%, transparent); background: color-mix(in srgb, #e8b030 6%, transparent); }
-.rpgc-chron-item.moment .ic, .rpgc-chron-item.star .ic { color: #e8b030; }
-.rpgc-chron-item.big .tx { font-weight: 600; }
+/* a narrow card gives the text the whole width and puts ⏳ ☆ ✕ on a row under it, ruled off (UI4-5; R2 chronicle-1) */
+@container (max-width: 440px) { .rpgc-chron-item { grid-template-columns: 24px minmax(0, 1fr); }
+  .rpgc-chron-item .act { grid-column: 1 / -1; margin: var(--hud-s1) calc(var(--hud-s3) * -1) 0; padding: var(--hud-s1) var(--hud-s3) 0 calc(var(--hud-s3) + 30px); border-top: var(--hud-bw) solid var(--hud-line-soft); gap: var(--hud-s4); justify-self: stretch; } }
+.rpgc-chron-item .tm { color: var(--hud-text-2); font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-s); margin-right: var(--hud-s1); }
+.rpgc-chron-item .who { display: flex; flex-wrap: wrap; gap: var(--hud-s1); margin-top: var(--hud-s1); font-weight: var(--hud-w-regular); }
+.rpgc-chron-item .act { display: flex; flex-wrap: wrap; gap: 1px; align-items: center; }
+.rpgc-chron-item .st { font-size: var(--hud-fs-s); width: 16px; text-align: center; }
+.rpgc-chron-item .st.sent { color: var(--hud-ok-text); }
+.rpgc-chron-item .st.wait { color: var(--hud-text-2); }
+.rpgc-chron-item.moment, .rpgc-chron-item.note { border-color: color-mix(in srgb, var(--hud-warn) 45%, var(--hud-line)); border-top-color: transparent; }
+.rpgc-chron-item.moment .ic, .rpgc-chron-item.star .ic { color: var(--hud-warn-text); }
+.rpgc-chron-item.big .tx { font-weight: var(--hud-w-bold); }
 .rpgc-chron-item.hidden { opacity: .5; }
 .rpgc-chron-item.hidden .tx { text-decoration: line-through; }
-.rpgc-chron-cortex { margin-top: 10px; border-top: 1px dashed var(--lumiverse-border, #444); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
-.rpgc-chron-cortex .on { color: #7fc99a; font-weight: 600; }
-.rpgc-chron-cortex .off { color: #e88683; font-weight: 600; }
-.rpgc-survbadge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.rpgc-chron-cortex { margin-top: var(--hud-s3); border-top: var(--hud-bw) dashed var(--hud-line-soft); padding-top: var(--hud-s2); display: flex; flex-direction: column; gap: var(--hud-s2); font-size: var(--hud-fs-m); }
+.rpgc-chron-cortex .on { color: var(--hud-ok-text); font-weight: var(--hud-w-bold); }
+.rpgc-chron-cortex .off { color: var(--hud-danger-text); font-weight: var(--hud-w-bold); }
+.rpgc-survbadge { display: inline-flex; align-items: center; gap: 4px; font-size: var(--hud-fs-xs); padding: 0 var(--hud-s2); border-radius: 999px; border: var(--hud-bw) solid currentColor; text-align: left; overflow-wrap: anywhere; }
 /* a chip is one pill: it never splits across two lines (UI-4 group D); a long one wraps inside itself */
 .rpgc .rpgc-chip { display: inline-block; max-width: 100%; vertical-align: baseline; font-size: calc(var(--hud-fs-m) - 1px); line-height: 1.35; padding: 2px 10px; border: var(--hud-bw) solid var(--hud-line-field);
   border-radius: var(--hud-r-pill); color: var(--hud-text); background: color-mix(in srgb, var(--hud-accent) 6%, transparent); overflow-wrap: break-word; }
@@ -692,134 +736,149 @@ button.rpgc-chip { appearance: none; font-family: inherit; cursor: pointer; }
 .rpgc :is(.rpgc-chip.hot, .rpgc-chip.carrier, .rpgc-chip.standing.neg, .rpgc-chip.threat.stronger, .rpgc-chip.threat.overwhelming, .rpgc-chip.intel.resist) { border-color: var(--hud-danger); color: var(--hud-danger-text); background: var(--hud-danger-soft); }
 .rpgc :is(.rpgc-chip.warm, .rpgc-chip.levelup, .rpgc-chip.threat.even, .rpgc-chip.snext, .rpgc-chip.gopen, .rpgc-chip.legendary) { border-color: var(--hud-warn); color: var(--hud-warn-text); background: var(--hud-warn-soft); }
 .rpgc :is(.rpgc-chip.ok, .rpgc-chip.here, .rpgc-chip.minor, .rpgc-chip.sknown, .rpgc-chip.standing.pos, .rpgc-chip.threat.trivial, .rpgc-chip.threat.weaker, .rpgc-chip.intel.weakness) { border-color: var(--hud-ok); color: var(--hud-ok-text); background: var(--hud-ok-soft); }
-.rpgc-enc-log { max-height: 220px; overflow-y: auto; border: 1px solid var(--lumiverse-border, #333); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.rpgc-enc-log .player { color: var(--hud-accent, #7aa2f7); font-weight: 600; }
-.rpgc-enc-log .enemy { color: #e88683; }
-.rpgc-enc-log .party { color: #7fc99a; }
-.rpgc-enc-log .system { color: var(--lumiverse-text-muted, #aaa); font-style: italic; }
-.rpgc-enc-actions { display: flex; flex-wrap: wrap; gap: 5px; }
-.rpgc-enc-actions .lbl { width: 100%; font-size: 11px; color: var(--lumiverse-text-dim, #888); margin-top: 2px; }
-.rpgc-enc-result { font-size: 18px; font-weight: 700; text-align: center; padding: 8px 0 2px; }
-.rpgc-hud { display: flex; flex-direction: column; gap: 5px; }
+.rpgc-enc-log { max-height: 220px; overflow-y: auto; border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-field); padding: var(--hud-s2) var(--hud-s3); display: flex; flex-direction: column; gap: var(--hud-s1); font-size: var(--hud-fs-m); overflow-wrap: break-word; }
+.rpgc-enc-log .player { color: var(--hud-accent-text); font-weight: var(--hud-w-bold); }
+.rpgc-enc-log .enemy { color: var(--hud-danger-text); }
+.rpgc-enc-log .party { color: var(--hud-ok-text); }
+.rpgc-enc-log .system { color: var(--hud-text-2); font-style: italic; }
+.rpgc-enc-actions { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-enc-actions .lbl { width: 100%; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); text-transform: uppercase; letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); margin-top: 2px; }
+.rpgc-enc-result { font-size: 22px; font-weight: var(--hud-w-bold); text-align: center; padding: var(--hud-s2) 0 2px; color: var(--hud-text); }
+.rpgc-hud { display: flex; flex-direction: column; gap: var(--hud-s1); padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
 /* the 📌 sits on the first line's baseline, not above it (UI4-45) */
-.rpgc-hud-row { display: flex; align-items: baseline; gap: 6px; }
+.rpgc-hud-row { display: flex; align-items: baseline; gap: var(--hud-s2); padding: 2px 0; }
 .rpgc-hud-row .body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 3px 10px; }
-.rpgc-hud-row.pinned { background: color-mix(in srgb, var(--hud-accent, #7aa2f7) 9%, transparent); border-radius: 6px; }
+.rpgc-hud-row.pinned { background: var(--hud-accent-soft); border-radius: var(--hud-r-ctl); }
 .rpgc-hud-f { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; }
 /* a field's name keeps its line; the value wraps instead (UI4-46) */
-.rpgc-hud-f .l { font-size: 11px; color: var(--lumiverse-text-dim, #888); flex: none; }
-.rpgc-hud-f .v { word-break: break-word; min-width: 0; }
+.rpgc-hud-f .l { font-size: var(--hud-fs-s); color: var(--hud-text-2); flex: none; }
+.rpgc-hud-f .v { color: var(--hud-text); word-break: break-word; min-width: 0; }
 .rpgc-hud-f.frac { flex: 1 1 100%; display: grid; grid-template-columns: minmax(40px, auto) 1fr auto; align-items: center; gap: 8px; }
-.rpgc-hud-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 12px; }
-.rpgc-hud-path .seg { padding: 1px 6px; border-radius: 5px; background: var(--lumiverse-fill, rgba(127,127,127,.12)); }
-.rpgc-hud-path .seg:last-child { font-weight: 600; }
-.rpgc-hud-path .sep { color: var(--lumiverse-text-dim, #777); font-size: 10px; }
-.rpgc-hud-mod { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--lumiverse-border, #444); word-break: break-word; }
+.rpgc-hud-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--hud-s1); font-size: var(--hud-fs-xs); }
+.rpgc-hud-path .seg { padding: 1px var(--hud-s2); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: color-mix(in srgb, var(--hud-accent) 6%, transparent); overflow-wrap: anywhere; }
+.rpgc-hud-path .seg:last-child { font-weight: var(--hud-w-bold); border-color: transparent; background: none; }
+.rpgc-hud-path .sep { color: var(--hud-text-3); font-size: var(--hud-fs-xs); }
+.rpgc-hud-mod { display: inline-block; font-size: var(--hud-fs-s); padding: 2px var(--hud-s2); border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-line-field); word-break: break-word; }
 .rpgc-hud-arc { font-weight: 600; }
-.rpgc-pin { appearance: none; border: 0; background: none; padding: 1px 2px; cursor: pointer; color: var(--lumiverse-text-dim, #777); opacity: .5; line-height: 1; flex: none; }
-.rpgc-pin:hover { opacity: 1; }
-.rpgc-pin.on { color: var(--hud-accent, #7aa2f7); opacity: 1; }
-.rpgc-guard { display: flex; flex-direction: column; gap: 5px; }
-.rpgc-guard .line { font-family: var(--lumiverse-font-mono, ui-monospace, monospace); font-size: 11px; word-break: break-word; flex: 1 1 14em; min-width: 0; }
+.rpgc-pin { appearance: none; border: 0; background: none; padding: 1px 2px; cursor: pointer; color: var(--hud-text-3); line-height: 1; flex: none; }
+.rpgc-pin:hover { color: var(--hud-text); }
+.rpgc-pin.on { color: var(--hud-accent-text); }
+.rpgc-guard { display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc-guard .line { font-family: var(--hud-mono); font-size: var(--hud-fs-s); color: var(--hud-text); word-break: break-word; flex: 1 1 14em; min-width: 0; }
 /* a HUD line too narrow beside its chip and button takes a line of its own (UI4-26) */
 .rpgc-guard .item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rpgc-enc-log .roll { color: #c9a227; font-variant-numeric: tabular-nums; }
-.rpgc-quest { display: flex; align-items: center; gap: 6px; }
+.rpgc-enc-log .roll { color: var(--hud-warn-text); font-variant-numeric: tabular-nums; }
+.rpgc-quest { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hud-s2); }
 .rpgc-quest .grow { flex: 1; min-width: 0; }
-.rpgc-quest .st { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 99px; border: 1px solid var(--lumiverse-border, #444); cursor: pointer; }
-.rpgc-quest .st.open { color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-quest .st.live { color: var(--hud-accent, #7aa2f7); border-color: var(--hud-accent, #7aa2f7); }
-.rpgc-quest .st.closing { color: #c9a227; border-color: #c9a227; }
-.rpgc-quest .st.done { opacity: .5; text-decoration: line-through; }
-.rpgc-quest .hud { font-size: 10px; color: var(--lumiverse-text-dim, #777); }
-.rpgc-song { display: flex; align-items: center; gap: 8px; border: 1px solid var(--lumiverse-border, #333); border-radius: 8px; padding: 6px 8px; }
+.rpgc-quest .st { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); text-transform: uppercase; letter-spacing: var(--hud-caps-track); padding: 1px var(--hud-s2); border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field); cursor: pointer; }
+.rpgc-quest .st.open { color: var(--hud-text-2); }
+.rpgc-quest .st.live { color: var(--hud-accent-text); border-color: var(--hud-accent); }
+.rpgc-quest .st.closing { color: var(--hud-warn-text); border-color: var(--hud-warn); }
+.rpgc-quest .st.done { color: var(--hud-text-3); text-decoration: line-through; }
+.rpgc-quest .hud { font-size: var(--hud-fs-xs); color: var(--hud-text-2); }
+.rpgc-song { display: flex; align-items: center; gap: var(--hud-s2); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s2) var(--hud-s3);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 .rpgc-song .note { font-size: 18px; }
 .rpgc-song .info { flex: 1; min-width: 0; }
-.rpgc-song .info .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rpgc-song .info .a { font-size: 12px; color: var(--lumiverse-text-muted, #aaa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpgc-song .info .t { font-weight: var(--hud-w-bold); white-space: normal; overflow-wrap: break-word; }
+.rpgc-song .info .a { font-size: var(--hud-fs-s); color: var(--hud-text-2); white-space: normal; overflow-wrap: break-word; }
 .rpgc-avatar { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; background: var(--hud-field); }
 .rpgc-char-head .rpgc-avatar-wrap { position: relative; flex: none; }
-.rpgc-avatar-btn { appearance: none; border: 1px solid var(--lumiverse-border, #444); background: var(--lumiverse-fill-subtle, transparent); color: var(--lumiverse-text-muted, #aaa); border-radius: 6px; padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer; }
-.rpgc-avatar-btn:hover { color: var(--lumiverse-text, #fff); border-color: var(--lumiverse-border-hover, #666); }
+.rpgc-avatar-btn { appearance: none; border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-glass-2); color: var(--hud-text-2); border-radius: var(--hud-r-ctl); padding: 2px var(--hud-s2); font: inherit; font-size: var(--hud-fs-s); cursor: pointer; }
+.rpgc-avatar-btn:hover { color: var(--hud-text); border-color: var(--hud-accent-line); }
 .rpgc-avatar-acts { display: inline-flex; gap: 4px; align-items: center; }
 /* ── HMS systems ── */
 .rpgc .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.rpgc-danger { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 7px 10px; border-radius: var(--lumiverse-radius, 8px); border: 1px solid #c0504d; background: color-mix(in srgb, #c0504d 14%, transparent); color: #f0a09d; font-size: 12px; }
-.rpgc-danger strong { color: #ff8c87; text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.rpgc .rpgc-danger { display: flex; gap: var(--hud-s2); align-items: baseline; flex-wrap: wrap; padding: var(--hud-s2) var(--hud-s3); border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid color-mix(in srgb, var(--hud-danger) 75%, transparent);
+  background: var(--hud-danger-soft); color: var(--hud-danger-text); box-shadow: 0 0 14px -6px var(--hud-danger); font-size: var(--hud-fs-m); }
+.rpgc .rpgc-danger strong { color: var(--hud-danger-text); text-transform: uppercase; letter-spacing: var(--hud-caps-track); font-size: var(--hud-fs-xs); }
 .rpgc-cards { display: flex; flex-direction: column; gap: 5px; }
-.rpgc-subhead { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--lumiverse-text-muted, #999); }
-.rpgc-vital { display: flex; flex-direction: column; gap: 3px; margin-bottom: 6px; }
-.rpgc-vital .head { display: flex; align-items: baseline; gap: 6px; font-size: 12px; }
-.rpgc-vital .lbl { font-weight: 600; }
-.rpgc-vital .num { color: var(--lumiverse-text-muted, #aaa); font-variant-numeric: tabular-nums; }
-.rpgc-vital .stage { margin-left: auto; color: var(--lumiverse-text-muted, #aaa); font-size: 11px; }
-.rpgc-vital .delta { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; padding: 0 5px; border-radius: 99px; }
-.rpgc-vital .delta.down { color: #ff8c87; background: color-mix(in srgb, #c0504d 16%, transparent); }
-.rpgc-vital .delta.up { color: #8fd18f; background: color-mix(in srgb, #4caf50 16%, transparent); }
+.rpgc-subhead { margin: var(--hud-s3) 0 2px; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); text-transform: uppercase; letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); }
+.rpgc-vital { display: flex; flex-direction: column; gap: var(--hud-s1); margin-bottom: var(--hud-s2); }
+.rpgc-vital .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--hud-s3); font-size: var(--hud-fs-m); }
+.rpgc-vital .lbl { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-vital .num { color: var(--hud-text); font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-vital .stage { margin-left: auto; color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+.rpgc-vital .delta { margin-left: auto; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-s); padding: 0 var(--hud-s2); border-radius: var(--hud-r-pill); }
+.rpgc-vital .delta.down { color: var(--hud-danger-text); background: var(--hud-danger-soft); }
+.rpgc-vital .delta.up { color: var(--hud-ok-text); background: var(--hud-ok-soft); }
+/* R1 You: Adjust and its four steps, boxed; in a narrow card the label takes its own line (§b3) */
+.rpgc .rpgc-vital .rpgc-row { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: var(--hud-s2); align-items: center; margin-top: var(--hud-s2); }
+.rpgc .rpgc-vital .rpgc-row > .rpgc-note:first-child { font-variant: small-caps; font-size: var(--hud-fs-m); letter-spacing: .1em; font-weight: var(--hud-w-heavy); color: var(--hud-text); }
+.rpgc .rpgc-vital .rpgc-row > .rpgc-mini { min-height: var(--hud-ctl-h); min-width: 0; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); color: var(--hud-text); font-family: var(--hud-mono);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud-accent) 12%, transparent), transparent), var(--hud-glass-2); }
+@container (max-width: 320px) { .rpgc .rpgc-vital .rpgc-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rpgc .rpgc-vital .rpgc-row > .rpgc-note:first-child { grid-column: 1 / -1; } }
 .rpgc .rpgc-lvbar > i.ok { background: var(--hud-accent); }
 .rpgc .rpgc-lvbar > i.low { background: var(--hud-warn); --bar-c: var(--hud-warn); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-warn) 55%, transparent); }
 .rpgc .rpgc-lvbar > i.critical { background: var(--hud-danger); --bar-c: var(--hud-danger); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-danger) 55%, transparent); animation: rpgc-pulse 1.6s ease-in-out infinite; }
 @keyframes rpgc-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .rpgc .rpgc-lvbar > i.critical { animation: none; } }
 .rpgc-wound, .rpgc-cond, .rpgc-qcard { border: 1px solid var(--hud-line); border-left-width: 3px; border-radius: 6px; padding: 5px 8px; }
-.rpgc-wound .head, .rpgc-cond .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rpgc .rpgc-wound, .rpgc .rpgc-cond { border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); padding: var(--hud-s2) var(--hud-s3); }
+.rpgc-wound .head, .rpgc-cond .head { display: flex; align-items: center; gap: var(--hud-s1) var(--hud-s2); flex-wrap: wrap; }
+.rpgc .rpgc-wound .name, .rpgc .rpgc-cond .name { font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); color: var(--hud-text); overflow-wrap: break-word; }
 .rpgc-wound .name, .rpgc-cond .name, .rpgc-qcard .name { font-weight: 600; font-size: 12px; }
-.rpgc-wound .meta, .rpgc-cond .meta { font-size: 11px; color: var(--lumiverse-text-muted, #999); margin-top: 1px; }
-.rpgc-wound .tag { margin-left: auto; font-size: 11px; padding: 0 6px; border-radius: 99px; border: 1px solid currentColor; }
-.rpgc-wound.raw { border-left-color: #d9534f; } .rpgc-wound .tag.raw { color: #ff8c87; }
-.rpgc-wound.treated { border-left-color: #d8a33a; } .rpgc-wound .tag.treated { color: #e5c55a; }
-.rpgc-wound.healed { border-left-color: #5fae6e; } .rpgc-wound .tag.healed { color: #8fd18f; }
-.rpgc-wound.permanent { border-left-color: #8a7fb8; } .rpgc-wound .tag.permanent { color: #b7aee0; }
-.rpgc-wound.cosmetic, .rpgc-wound.other { border-left-color: var(--lumiverse-border-hover, #666); }
-.rpgc-wound.warn .warn { color: #ff8c87; }
-.rpgc-cond { border-left-color: #d8a33a; }
-.rpgc-cond.rec { border-left-color: #5fae6e; }
-.rpgc-cond.critical { border-left-color: #d9534f; background: color-mix(in srgb, #c0504d 8%, transparent); }
-.rpgc-cond .trend { margin-left: auto; font-size: 11px; }
-.rpgc-cond .trend.up { color: #ff8c87; } .rpgc-cond .trend.down { color: #8fd18f; } .rpgc-cond .trend.new { color: var(--hud-accent, #7aa2f7); }
-.rpgc-mind-scale { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
-.rpgc-mind-step { appearance: none; font: inherit; font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--lumiverse-border, #444); background: none; color: var(--lumiverse-text-muted, #aaa); cursor: pointer; }
-.rpgc-mind-step.on { background: var(--hud-accent, #7aa2f7); color: var(--hud-on-strong, #111); border-color: transparent; }
-.rpgc-mind-step.hot.on { background: #d9534f; color: #fff; }
-.rpgc-surv { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 4px; flex-wrap: wrap; }
-.rpgc-surv .lbl { min-width: 60px; font-weight: 600; }
-.rpgc-surv .num, .rpgc-surv .own { color: var(--lumiverse-text-muted, #aaa); font-size: 11px; }
-.rpgc-surv.hot .num { color: #ff8c87; }
-.rpgc-surv-acts { margin-top: 6px; }
-.rpgc-abil { margin-bottom: 6px; }
-.rpgc-abil h4 { margin: 0 0 3px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--lumiverse-text-muted, #999); }
+.rpgc-wound .meta, .rpgc-cond .meta { font-size: var(--hud-fs-s); color: var(--hud-text-2); margin-top: 1px; }
+.rpgc .rpgc-wound .tag { margin-left: auto; font-size: var(--hud-fs-s); line-height: 1.35; padding: 2px 10px; border-radius: var(--hud-r-pill); border: var(--hud-bw) solid currentColor; overflow-wrap: break-word; }
+.rpgc .rpgc-wound.raw { border-left-color: var(--hud-danger); } .rpgc .rpgc-wound .tag.raw { color: var(--hud-danger-text); background: var(--hud-danger-soft); }
+.rpgc .rpgc-wound.treated { border-left-color: var(--hud-warn); } .rpgc .rpgc-wound .tag.treated { color: var(--hud-warn-text); background: var(--hud-warn-soft); }
+.rpgc .rpgc-wound.healed { border-left-color: var(--hud-ok); } .rpgc .rpgc-wound .tag.healed { color: var(--hud-ok-text); background: var(--hud-ok-soft); }
+.rpgc .rpgc-wound.permanent { border-left-color: var(--hud-accent-2); } .rpgc .rpgc-wound .tag.permanent { color: var(--hud-accent-text); background: var(--hud-accent-soft); }
+.rpgc .rpgc-wound.cosmetic, .rpgc .rpgc-wound.other { border-left-color: var(--hud-line-field); }
+.rpgc-wound.warn .warn { color: var(--hud-danger-text); }
+.rpgc .rpgc-cond { border-left-color: var(--hud-warn); }
+.rpgc .rpgc-cond.rec { border-left-color: var(--hud-ok); }
+.rpgc .rpgc-cond.critical { border-left-color: var(--hud-danger); background: color-mix(in srgb, var(--hud-danger) 10%, var(--hud-glass-2)); }
+.rpgc-cond .trend { margin-left: auto; font-size: var(--hud-fs-s); }
+.rpgc-cond .trend.up { color: var(--hud-danger-text); } .rpgc-cond .trend.down { color: var(--hud-ok-text); } .rpgc-cond .trend.new { color: var(--hud-accent-text); }
+/* the state-of-mind steps: chips that are buttons (b2); the chosen one is selected, the two worst go red */
+.rpgc-mind-scale { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin-top: var(--hud-s2); }
+.rpgc .rpgc-mind-step { appearance: none; font: inherit; font-size: calc(var(--hud-fs-m) - 1px); line-height: 1.35; padding: 2px 10px; border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field);
+  background: color-mix(in srgb, var(--hud-accent) 6%, transparent); color: var(--hud-text); cursor: pointer; overflow-wrap: break-word; }
+.rpgc .rpgc-mind-step.on { border-color: var(--hud-accent); color: var(--hud-accent-text); background: var(--hud-accent-soft); box-shadow: 0 0 8px -3px var(--hud-glow); }
+.rpgc .rpgc-mind-step.hot.on { border-color: var(--hud-danger); color: var(--hud-danger-text); background: var(--hud-danger-soft); box-shadow: 0 0 8px -3px var(--hud-danger); }
+@media (pointer: coarse) { .rpgc .rpgc-mind-step { min-height: 44px; } }
+.rpgc-surv { display: flex; align-items: center; gap: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); margin-bottom: var(--hud-s1); flex-wrap: wrap; }
+.rpgc .rpgc-surv .lbl { min-width: 64px; font-weight: var(--hud-w-bold); color: var(--hud-text); }
+.rpgc-surv .num, .rpgc-surv .own { color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+.rpgc-surv.hot .num { color: var(--hud-danger-text); }
+.rpgc-surv-acts { margin-top: var(--hud-s2); }
+.rpgc-abil { margin-bottom: var(--hud-s1); }
+.rpgc-abil h4 { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 .rpgc-chip.abil .lv, .rpgc-chip.abil .st { color: var(--hud-text-2); }
 .rpgc-chip.mind { border-color: #8a7fb8; color: #b7aee0; }
 .rpgc-chip.carrier { flex: none; }
-.rpgc-guard .item.carrier .line { color: #ff8c87; }
-.rpgc-hud-block { font-family: var(--lumiverse-font-mono, ui-monospace, monospace); font-size: 11px; padding: 5px 8px; margin: 3px 0; border-radius: 6px; border: 1px dashed var(--lumiverse-border, #444); white-space: pre-wrap; word-break: break-word; }
+.rpgc-guard .item.carrier .line { color: var(--hud-danger-text); }
+.rpgc-hud-block { font-family: var(--hud-mono); font-size: var(--hud-fs-s); padding: var(--hud-s1) var(--hud-s2); margin: 3px 0; border-radius: var(--hud-r-ctl); border: 1px dashed var(--hud-line-field); white-space: pre-wrap; word-break: break-word; }
 .rpgc-hud-block .row:first-child { font-weight: 600; }
-.rpgc-hud-path .seg.fold { background: none; border: 1px dashed var(--lumiverse-border, #444); color: var(--lumiverse-text-muted, #999); font-style: italic; }
-.rpgc-qcard { display: flex; align-items: center; gap: 6px; border-left-color: var(--hud-accent, #7aa2f7); }
-.rpgc-qcard.closing { border-left-color: #d8a33a; }
-.rpgc-qcard.done { border-left-color: #5fae6e; }
-.rpgc-qcard.failed { border-left-color: #d9534f; }
-.rpgc-qcard.ended, .rpgc-qcard.hidden, .rpgc-qcard.other { border-left-color: var(--lumiverse-border-hover, #666); }
+.rpgc-hud-path .seg.fold { font-style: italic; }
+.rpgc-qcard { display: flex; align-items: center; gap: var(--hud-s2); padding: var(--hud-s2) var(--hud-s3); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); border-left-color: var(--hud-accent); }
+.rpgc-qcard.closing { border-left-color: var(--hud-warn); }
+.rpgc-qcard.done { border-left-color: var(--hud-ok); }
+.rpgc-qcard.failed { border-left-color: var(--hud-danger); }
+.rpgc-qcard.ended, .rpgc-qcard.hidden, .rpgc-qcard.other { border-left-color: var(--hud-line-field); }
 .rpgc .qst { margin-left: auto; font-size: 11px; padding: 0 6px; border-radius: 99px; border: 1px solid currentColor; white-space: nowrap; }
 .rpgc .qst.active { color: var(--hud-accent, #7aa2f7); } .rpgc .qst.closing { color: #e5c55a; } .rpgc .qst.done { color: #8fd18f; }
 .rpgc .qst.failed { color: #ff8c87; } .rpgc .qst.ended, .rpgc .qst.hidden, .rpgc .qst.other { color: var(--hud-text-2); }
-.rpgc-objs { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-.rpgc-objs li { display: flex; gap: 6px; }
-.rpgc-objs li .mark { width: 12px; text-align: center; }
-.rpgc-objs li.done { color: var(--lumiverse-text-muted, #999); text-decoration: line-through; }
-.rpgc-objs li.done .mark { color: #8fd18f; text-decoration: none; }
-.rpgc-objs li.active .mark { color: var(--hud-accent, #7aa2f7); }
+.rpgc-objs { list-style: none; margin: 0 0 var(--hud-s1); padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--hud-fs-s); }
+.rpgc-objs li { display: flex; gap: var(--hud-s2); }
+.rpgc-objs li .mark { width: 12px; flex: none; text-align: center; }
+.rpgc-objs li.done { color: var(--hud-text-2); text-decoration: line-through; }
+.rpgc-objs li.done .mark { color: var(--hud-ok-text); text-decoration: none; }
+.rpgc-objs li.active .mark { color: var(--hud-accent-text); }
 .rpgc-journal li { flex-wrap: wrap; }
-.rpgc-journal .path { width: 100%; font-size: 11px; color: var(--lumiverse-text-dim, #777); }
+.rpgc-journal .path { width: 100%; font-size: var(--hud-fs-s); color: var(--hud-text-3); }
 .rpgc-subdet > summary { cursor: pointer; font-size: var(--hud-fs-s); color: var(--hud-text-2); margin: 6px 0 3px; }
 /* ── Party ── */
-.rpgc-pcard { border: 1px solid var(--lumiverse-border, #333); border-left: 3px solid var(--hud-accent, #7aa2f7); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rpgc-pcard.warn { border-left-color: #d8a33a; }
-.rpgc-pcard.high { border-left-color: #d9534f; }
+/* a person's card and a party member's card are inset panels with a coloured left edge (R2 people-2): the lit top edge, a 3px edge that tells the standing */
+.rpgc-pcard { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-left: 3px solid var(--hud-accent); border-radius: var(--hud-r-panel); padding: var(--hud-s3); display: flex; flex-direction: column; gap: var(--hud-s2); min-width: 0;
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-pcard.warn { border-left-color: var(--hud-warn); }
+.rpgc-pcard.high { border-left-color: var(--hud-danger); box-shadow: inset 2px 0 10px -6px var(--hud-danger); }
 .rpgc-pcard.away { opacity: .82; }
 .rpgc-pcard .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.rpgc-pcard .head .name { font-weight: 600; }
-.rpgc-pcard .head .mood { font-style: italic; color: var(--lumiverse-text-muted, #aaa); font-size: 12px; }
+.rpgc-pcard .head .name { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
+.rpgc-pcard .head .mood { font-style: italic; color: var(--hud-text-2); font-size: 12px; }
 .rpgc-pcard .head .rpgc-chip.here, .rpgc-pcard .head .rpgc-chip.away { margin-left: auto; }
 .rpgc-pcard .head .rpgc-avatar { width: 22px; height: 22px; }
 .rpgc .rpgc-chip.away { color: var(--hud-text-2); }
@@ -827,136 +886,157 @@ button.rpgc-chip { appearance: none; font-family: inherit; cursor: pointer; }
 .rpgc-chip.card.band { border-color: #d8a33a; }
 .rpgc-chip.card.stage, .rpgc-chip.card.phase { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-palerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
-.rpgc-palerts li { padding-left: 14px; position: relative; color: #e5c55a; }
+.rpgc-palerts li { padding-left: 14px; position: relative; color: var(--hud-warn-text); }
 .rpgc-palerts li::before { content: '!'; position: absolute; left: 3px; font-weight: 700; }
-.rpgc-palerts li.high { color: #ff8c87; }
-.rpgc-palerts li.info { color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-palerts li.high { color: var(--hud-danger-text); }
+.rpgc-palerts li.info { color: var(--hud-text-2); }
 .rpgc-pgroup { display: flex; flex-direction: column; gap: 2px; }
-.rpgc-pgroup .gt { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-dim, #777); }
+.rpgc-pgroup .gt { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); text-transform: uppercase; letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); }
 .rpgc-pdim { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.rpgc-pdim .lbl { min-width: 92px; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-pdim .lbl { min-width: 92px; color: var(--hud-text-2); }
 .rpgc-pdim .w { min-width: 58px; }
-.rpgc-pdim.hot .w { color: #ff8c87; }
-.rpgc-pdim .trend.worse { color: #ff8c87; } .rpgc-pdim .trend.better { color: #8fd18f; }
-.rpgc-pdim .dur { color: var(--lumiverse-text-dim, #777); font-size: 11px; }
-.rpgc-ptell { font-size: 12px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-ptell em { font-style: normal; color: #d8a33a; }
-.rpgc-pconcern { font-size: 12px; font-style: italic; border-left: 2px solid var(--lumiverse-border, #444); padding-left: 6px; }
-.rpgc-suggest .rpgc-btn { font-size: 11px; padding: 2px 7px; }
+.rpgc-pdim.hot .w { color: var(--hud-danger-text); }
+.rpgc-pdim .trend.worse { color: var(--hud-danger-text); } .rpgc-pdim .trend.better { color: var(--hud-ok-text); }
+.rpgc-pdim .dur { color: var(--hud-text-3); font-size: 11px; }
+.rpgc-ptell { font-size: 12px; color: var(--hud-text-2); }
+.rpgc-ptell em { font-style: normal; color: var(--hud-warn-text); }
+.rpgc-pconcern { font-size: 12px; font-style: italic; border-left: 2px solid var(--hud-accent); padding-left: 6px; }
 /* ── Combat v2 ── */
-.rpgc-fighter .power { font-size: 11px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-fighter .telegraph { font-size: 11px; font-style: italic; color: #e5c55a; border-left: 2px solid #d8a33a; padding-left: 5px; }
+.rpgc-fighter .power { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-fighter .telegraph { font-size: var(--hud-fs-s); font-style: italic; color: var(--hud-warn-text); border-left: 2px solid var(--hud-warn); padding-left: var(--hud-s2); }
 .rpgc-chip.threat { margin-left: auto; }
-.rpgc-intel { display: flex; flex-wrap: wrap; gap: 3px; }
+.rpgc-intel { display: flex; flex-wrap: wrap; gap: var(--hud-s1); }
 .rpgc-chip.intel { text-align: left; cursor: default; }
 button.rpgc-chip.intel { cursor: pointer; }
 button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-chip.intel.intent, .rpgc-chip.intel.tell { border-color: #d8a33a; } .rpgc-chip.intel.power { border-color: #8a7fb8; }
-.rpgc-order { display: flex; align-items: center; gap: 5px; font-size: 11px; flex-wrap: wrap; }
-.rpgc-order .o { flex: 1; min-width: 0; color: var(--hud-accent, #7aa2f7); }
-.rpgc-order .o.own { color: var(--lumiverse-text-dim, #777); font-style: italic; }
-.rpgc-order .rpgc-btn { font-size: 11px; padding: 1px 7px; }
-.rpgc-mpbar > i.mp { background: #6c8fd9; }
-.rpgc-enc-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.rpgc-enc-tabs .n { opacity: .6; font-size: 10px; }
-.rpgc-enc-tactics { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--lumiverse-border, #444); }
-.rpgc-enc-orderhead { display: flex; flex-direction: column; gap: 2px; }
+.rpgc-order { display: flex; align-items: center; gap: var(--hud-s2); font-size: var(--hud-fs-s); flex-wrap: wrap; }
+.rpgc-order .o { flex: 1 1 8em; min-width: 0; color: var(--hud-accent-text); overflow-wrap: break-word; }
+.rpgc-order .o.own { color: var(--hud-text-3); font-style: italic; }
+.rpgc-order .rpgc-btn { font-size: var(--hud-fs-s); padding: 0 var(--hud-s2); }
+.rpgc-mpbar > i.mp { background: var(--hud-accent); }
+.rpgc-enc-tabs { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-enc-tabs .n { font-size: var(--hud-fs-xs); font-family: var(--hud-mono); }
+.rpgc-enc-tactics { display: flex; flex-wrap: wrap; gap: var(--hud-s2); padding-top: var(--hud-s2); border-top: var(--hud-bw) dashed var(--hud-line); }
+.rpgc-enc-orderhead { display: flex; flex-direction: column; gap: var(--hud-s1); }
 .rpgc-btn .cost { opacity: .65; font-size: 10px; }
-.rpgc-enc-log .order { color: var(--hud-accent, #7aa2f7); }
-.rpgc-enc-log .intel { color: #e5c55a; }
-.rpgc-enc-log .party.refused { color: #ff8c87; }
+.rpgc-enc-log .order { color: var(--hud-accent-text); }
+.rpgc-enc-log .intel { color: var(--hud-warn-text); }
+.rpgc-enc-log .party.refused { color: var(--hud-danger-text); }
 /* ── read-layer additions ── */
-.rpgc-attrs { display: flex; flex-wrap: wrap; gap: 4px; }
-.rpgc-attr { display: inline-flex; gap: 4px; align-items: baseline; font-size: 12px; padding: 1px 7px; border: 1px solid var(--lumiverse-border, #444); border-radius: 6px; }
-.rpgc-attr b { font-size: 10px; letter-spacing: .04em; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-rolls { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 12px; }
-.rpgc-rollline.win b:last-child { color: #8fd18f; } .rpgc-rollline.lose b:last-child { color: #ff8c87; }
-.rpgc-notices { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; color: #e5c55a; }
-.rpgc-cleared { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 4px; }
-.rpgc-cleared .rpgc-chip { display: inline-flex; gap: 3px; align-items: center; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-attrs { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-attr { display: inline-flex; justify-content: space-between; gap: var(--hud-s2); align-items: baseline; font-size: var(--hud-fs-m); padding: 2px 10px; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); }
+.rpgc-attr b { font-size: var(--hud-fs-xs); letter-spacing: var(--hud-caps-track); color: var(--hud-text-2); font-weight: var(--hud-w-bold); }
+.rpgc-attr span { font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-weight: var(--hud-w-bold); }
+.rpgc-rolls { display: flex; flex-direction: column; gap: 2px; margin-top: var(--hud-s2); font-size: var(--hud-fs-s); }
+.rpgc-rollline.win b:last-child { color: var(--hud-ok-text); } .rpgc-rollline.lose b:last-child { color: var(--hud-danger-text); }
+.rpgc-notices { list-style: none; margin: var(--hud-s1) 0 0; padding: 0; font-size: var(--hud-fs-s); color: var(--hud-warn-text); }
+.rpgc-cleared { display: flex; flex-wrap: wrap; gap: var(--hud-s1); align-items: center; margin-bottom: var(--hud-s1); }
+.rpgc-cleared .rpgc-chip { display: inline-flex; gap: var(--hud-s1); align-items: center; color: var(--hud-text); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 /* ── People ── */
 .rpgc .rpgc-chip.standing.top { color: #ff9ec4; border-color: #d6457a; } .rpgc .rpgc-chip.standing.neutral, .rpgc .rpgc-chip.standing.unknown { color: var(--hud-text-2); }
-.rpgc-person { border: 1px solid var(--lumiverse-border, #333); border-left: 3px solid var(--lumiverse-border-hover, #666); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0;
-    background: color-mix(in srgb, var(--lumiverse-text, #ddd) 3.5%, transparent); }
-.rpgc-person.neg { border-left-color: #d9534f; } .rpgc-person.pos { border-left-color: #5fae6e; } .rpgc-person.top { border-left-color: #d6457a; }
-.rpgc-person .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .rpgc-person .name { font-weight: 600; }
+.rpgc-person { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-left: 3px solid var(--hud-line-field); border-radius: var(--hud-r-panel); padding: var(--hud-s3); display: flex; flex-direction: column; gap: var(--hud-s2); min-width: 0;
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-person.neg { border-left-color: var(--hud-danger); box-shadow: inset 2px 0 10px -6px var(--hud-danger); } .rpgc-person.pos { border-left-color: var(--hud-ok); } .rpgc-person.top { border-left-color: #e889b4; }
+.rpgc-person .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .rpgc-person .name { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
 /* UI4-10: name, chips and meta wrap left-aligned inside one box; the star (when there is one) keeps the head's right end */
 .rpgc-person .rpgc-headline { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .rpgc-person .head > .rpgc-mini.star { flex: none; margin-left: auto; align-self: flex-start; }
-.rpgc-person .meta { font-size: 11px; color: var(--lumiverse-text-dim, #777); }
-.rpgc-relrow { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.rpgc-relrow .lbl { min-width: 70px; color: var(--lumiverse-text-muted, #aaa); } .rpgc-relrow .v { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
-.rpgc-relrow .d.up { color: #8fd18f; font-size: 11px; } .rpgc-relrow .d.down { color: #ff8c87; font-size: 11px; }
-.rpgc-relbar { position: relative; flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 14%, transparent); overflow: hidden; }
-.rpgc-relbar.two::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--lumiverse-text-dim, #777); }
-.rpgc-relbar > i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; } .rpgc-relbar > i.pos { background: #5fae6e; } .rpgc-relbar > i.neg { background: #d9534f; }
-.rpgc-hearts, .rpgc-stars { color: #d6457a; letter-spacing: 1px; } .rpgc-stars { color: #e5c55a; } .rpgc-hearts .off, .rpgc-stars .off { opacity: .22; }
+.rpgc-person .meta { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-relrow { display: flex; align-items: center; gap: 6px; font-size: var(--hud-fs-m); }
+.rpgc-relrow .lbl { min-width: 70px; color: var(--hud-text); } .rpgc-relrow .v { min-width: 30px; text-align: right; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-relrow .d.up { color: var(--hud-ok-text); font-size: 11px; } .rpgc-relrow .d.down { color: var(--hud-danger-text); font-size: 11px; }
+/* the feeling bars (R2 people-2): a 3px line, green warm and red cold, a white dot at the value; the set point is a white tick */
+.rpgc-relbar { position: relative; flex: 1; height: 12px; border-radius: 0; background: linear-gradient(var(--hud-track), var(--hud-track)) center / 100% var(--hud-meter) no-repeat; overflow: visible; }
+.rpgc-relbar.two::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--hud-text-3); }
+.rpgc-relbar > i { position: absolute; top: calc((12px - var(--hud-meter)) / 2); height: var(--hud-meter); left: 0; border-radius: 2px; }
+.rpgc-relbar > i.pos { background: var(--hud-ok); box-shadow: 0 0 6px color-mix(in srgb, var(--hud-ok) 50%, transparent); }
+.rpgc-relbar > i.neg { background: var(--hud-danger); box-shadow: 0 0 6px color-mix(in srgb, var(--hud-danger) 50%, transparent); }
+.rpgc-relbar > i::after { content: ''; position: absolute; right: -4px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, .6); }
+.rpgc-hearts, .rpgc-stars { color: #d6457a; letter-spacing: 1px; } .rpgc-stars { color: var(--hud-warn-text); } .rpgc-hearts .off, .rpgc-stars .off { opacity: .22; }
 .rpgc-people-compact { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .rpgc-people-compact li { display: flex; align-items: center; gap: 6px; font-size: 12px; } .rpgc-people-compact .name { min-width: 90px; font-weight: 600; }
 .rpgc-people-compact .rpgc-relrow { flex: 1; } .rpgc-people-compact .rpgc-relrow .lbl { display: none; }
-.rpgc-codex { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
-.rpgc-codex-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--lumiverse-border, #333); border-radius: 8px; text-align: center; font-size: 11px; }
-.rpgc-codex-tile .glyph { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: color-mix(in srgb, var(--hud-accent, #7aa2f7) 22%, transparent); }
-.rpgc-codex-tile .name { font-weight: 600; } .rpgc-codex-tile.neg .st { color: #ff8c87; } .rpgc-codex-tile.pos .st { color: #8fd18f; } .rpgc-codex-tile.top .st { color: #ff9ec4; }
+.rpgc-codex { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 84px), 1fr)); gap: 6px; }
+.rpgc-codex-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); text-align: center; font-size: 11px; }
+.rpgc-codex-tile .glyph { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: color-mix(in srgb, var(--hud-accent) 22%, transparent); }
+.rpgc-codex-tile .name { font-weight: 600; } .rpgc-codex-tile.neg .st { color: var(--hud-danger-text); } .rpgc-codex-tile.pos .st { color: var(--hud-ok-text); } .rpgc-codex-tile.top .st { color: #ff9ec4; }
 .rpgc .rpgc-filters .rpgc-btn { font-size: var(--hud-fs-m); padding: 0 var(--hud-s3); }
+/* a fold inside a person's card (the bond, minds, gates, history, the body) belongs to the card, which is already the panel (R2 people-2):
+   a faint outline and a header strip with a wash and a rule under it when open */
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody), .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody) { border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-panel); padding: 0; background: none; }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody) > summary, .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody) > summary { display: flex; align-items: center; gap: var(--hud-s2); min-height: var(--hud-tap); padding: var(--hud-s2) var(--hud-s3); margin: 0; color: var(--hud-text); font-size: var(--hud-fs-m); font-weight: var(--hud-w-medium);
+    background: color-mix(in srgb, var(--hud-accent) 6%, transparent); border-radius: var(--hud-r-panel) var(--hud-r-panel) 0 0; list-style: none; cursor: pointer; }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody):not([open]) > summary, .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody):not([open]) > summary { border-radius: var(--hud-r-panel); }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody)[open] > summary, .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody)[open] > summary { border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody) > :not(summary), .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody) > :not(summary) { margin-left: var(--hud-s3); margin-right: var(--hud-s3); }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody) > :last-child:not(summary), .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody) > :last-child:not(summary) { margin-bottom: var(--hud-s3); }
+.rpgc-person details:is(.rpgc-subdet, .rpgc-npcbody) > :nth-child(2), .rpgc-pcard details:is(.rpgc-subdet, .rpgc-npcbody) > :nth-child(2) { margin-top: var(--hud-s2); }
 /* ── Phone ── */
-.rpgc-phone-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 7%, transparent); }
-.rpgc-phone-head .bal { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rpgc-phone-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--hud-fs-m); padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-phone-head .bal { font-weight: 600; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
 .rpgc-thread { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; padding: 4px 0; }
-.rpgc-thread .msg { max-width: 82%; padding: 4px 9px; border-radius: 12px; font-size: 12px; line-height: 1.35; }
-.rpgc-thread .msg.in { align-self: flex-start; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 12%, transparent); }
-.rpgc-thread .msg.out { align-self: flex-end; background: var(--hud-accent, #7aa2f7); color: var(--hud-on-strong, #111); }
-.rpgc-thread .msg.call, .rpgc-thread .msg.pay { align-self: center; background: none; color: var(--lumiverse-text-muted, #aaa); font-style: italic; }
-.rpgc-contacts li { align-items: center; } .rpgc-contacts .prev { color: var(--lumiverse-text-dim, #777); font-size: 11px; }
+.rpgc-thread .msg { max-width: 82%; padding: var(--hud-s1) var(--hud-s3); border-radius: 12px; font-size: var(--hud-fs-m); line-height: 1.35; }
+.rpgc-thread .msg.in { align-self: flex-start; background: var(--hud-glass-2); border: var(--hud-bw) solid var(--hud-line); }
+.rpgc-thread .msg.out { align-self: flex-end; background: var(--hud-strong); color: var(--hud-on-strong); }
+.rpgc-thread .msg.call, .rpgc-thread .msg.pay { align-self: center; background: none; border-color: transparent; color: var(--hud-text-2); font-style: italic; }
+.rpgc-contacts li { align-items: center; } .rpgc-contacts .prev { color: var(--hud-text-2); font-size: var(--hud-fs-m); }
 .rpgc-linkbtn { appearance: none; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 /* ── Fights: D&D and outcomes ── */
-.rpgc-initiative { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 11px; }
-.rpgc-initiative .slot { padding: 1px 7px; border: 1px solid var(--lumiverse-border, #444); border-radius: 99px; }
-.rpgc-initiative .slot.you { border-color: var(--hud-accent, #7aa2f7); } .rpgc-initiative .slot.out { opacity: .4; text-decoration: line-through; }
-.rpgc-ac { margin-left: 6px; font-size: 10px; padding: 0 5px; border: 1px solid var(--lumiverse-border, #555); border-radius: 4px; }
-.rpgc-deathsaves { font-size: 12px; letter-spacing: 2px; color: #8fd18f; } .rpgc-deathsaves .fail { color: #ff8c87; } .rpgc-deathsaves .off { opacity: .3; }
-.rpgc-outcome { margin-left: 6px; font-size: 10px; padding: 0 5px; border-radius: 99px; border: 1px solid currentColor; }
-.rpgc-outcome.success { color: #8fd18f; } .rpgc-outcome.partial { color: #e5c55a; } .rpgc-outcome.fail { color: #ff8c87; }
+.rpgc-initiative { display: flex; flex-wrap: wrap; gap: var(--hud-s1); align-items: center; font-size: var(--hud-fs-s); }
+.rpgc-initiative .slot { padding: 2px var(--hud-s2); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-pill); font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-initiative .slot.you { border-color: var(--hud-accent); color: var(--hud-accent-text); background: var(--hud-accent-soft); } .rpgc-initiative .slot.out { color: var(--hud-text-3); text-decoration: line-through; }
+.rpgc-ac { margin-left: var(--hud-s2); font-size: var(--hud-fs-xs); padding: 0 5px; border: var(--hud-bw) solid var(--hud-line-field); border-radius: 4px; color: var(--hud-text-2); }
+.rpgc-deathsaves { font-size: var(--hud-fs-s); letter-spacing: 2px; color: var(--hud-ok-text); } .rpgc-deathsaves .fail { color: var(--hud-danger-text); } .rpgc-deathsaves .off { color: var(--hud-text-3); }
+.rpgc-outcome { margin-left: var(--hud-s2); font-size: var(--hud-fs-xs); padding: 0 6px; border-radius: var(--hud-r-pill); border: var(--hud-bw) solid currentColor; }
+.rpgc-outcome.success { color: var(--hud-ok-text); } .rpgc-outcome.partial { color: var(--hud-warn-text); } .rpgc-outcome.fail { color: var(--hud-danger-text); }
 /* ── Relationship cards ── */
 .rpgc-relmood { display: flex; gap: 10px; align-items: baseline; font-size: 12px; }
-.rpgc-relmood .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--lumiverse-text-dim, #777); }
-.rpgc-relgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px 12px; }
+.rpgc-relmood .lbl { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-relgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 8px 12px; }
 .rpgc-reltile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.rpgc-reltile .top { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
-.rpgc-reltile .lbl { color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-reltile .v { font-weight: 700; font-variant-numeric: tabular-nums; } .rpgc-reltile .v small { font-weight: 400; opacity: .6; }
-.rpgc-reltile .rpgc-relbar { flex: none; height: 5px; }
-.rpgc-reltile .why { font-size: 11px; line-height: 1.3; } .rpgc-reltile .why.up { color: #5fd18f; } .rpgc-reltile .why.down { color: #ff8c87; }
+.rpgc-reltile .top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--hud-fs-m); }
+.rpgc-reltile .lbl { color: var(--hud-text); }
+.rpgc-reltile .v { font-weight: 700; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; } .rpgc-reltile .v small { font-weight: 400; opacity: .6; }
+.rpgc-reltile .rpgc-relbar { flex: none; height: 12px; }
+.rpgc-reltile .why { font-size: 11px; line-height: 1.3; } .rpgc-reltile .why.up { color: var(--hud-ok-text); } .rpgc-reltile .why.down { color: var(--hud-danger-text); }
 .rpgc-chip.bond.pinned::after { content: ' \u2713'; }
-.rpgc-dossier { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--lumiverse-border, #444); }
+.rpgc-dossier { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--hud-line-soft); }
 .rpgc-dossier .row { display: contents; }
-.rpgc-dossier .k { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--lumiverse-text-dim, #777); padding-top: 2px; }
+.rpgc-dossier .k { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); padding-top: 2px; }
 .rpgc-dossier .v { font-style: italic; }
-.rpgc-dossier .row.secret .k { color: #ff8c87; } .rpgc-dossier .row.secret .v { color: #ffb3ae; }
+.rpgc-dossier .row.secret .k { color: var(--hud-danger-text); } .rpgc-dossier .row.secret .v { color: var(--hud-danger-text); }
 /* ── Test zone ── */
-.rpgc-tz { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--hud-accent, #7aa2f7); border-radius: 10px; background: color-mix(in srgb, var(--hud-accent, #7aa2f7) 6%, transparent); }
-.rpgc-tz-banner { display: flex; flex-direction: column; gap: 2px; font-size: 12px; } .rpgc-tz-banner strong { font-size: 13px; color: var(--hud-accent, #7aa2f7); }
-.rpgc-tz-log { display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow-y: auto; font-size: 12px; }
-.rpgc-tz-log .msg { display: flex; gap: 6px; align-items: baseline; } .rpgc-tz-log .who { font-weight: 700; min-width: 38px; flex: none; }
-.rpgc-tz-log .msg.user .who { color: var(--hud-accent, #7aa2f7); } .rpgc-tz-log .txt { white-space: pre-wrap; word-break: break-word; }
+.rpgc-tz { display: flex; flex-direction: column; gap: var(--hud-s2); padding: var(--hud-s3); border: var(--hud-bw) dashed var(--hud-accent-line); border-radius: var(--hud-r-panel); background: color-mix(in srgb, var(--hud-accent) 6%, var(--hud-glass)); }
+.rpgc-tz-banner { display: flex; flex-direction: column; gap: 2px; font-size: var(--hud-fs-m); } .rpgc-tz-banner strong { font-size: var(--hud-fs-l); color: var(--hud-accent-text); }
+.rpgc-tz-log { display: flex; flex-direction: column; gap: var(--hud-s1); max-height: 280px; overflow-y: auto; font-size: var(--hud-fs-m); }
+.rpgc-tz-log .msg { display: flex; gap: var(--hud-s2); align-items: baseline; } .rpgc-tz-log .who { font-weight: var(--hud-w-bold); min-width: 38px; flex: none; }
+.rpgc-tz-log .msg.user .who { color: var(--hud-accent-text); } .rpgc-tz-log .txt { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 /* ── Density and text size ── */
 .rpgc.density-compact { gap: var(--hud-s2); padding: var(--hud-s1) var(--hud-s1) var(--hud-s4); }
 .rpgc.density-compact .rpgc-body { gap: var(--hud-s1); padding: var(--hud-s2) var(--hud-s2) var(--hud-s3); } .rpgc.density-compact .rpgc-person, .rpgc.density-compact .rpgc-pcard { padding: 4px 6px; }
 .rpgc.text-small { --hud-fs-m: 13px; --hud-fs-l: 15px; } .rpgc.text-large { --hud-fs-m: 16px; --hud-fs-l: 18px; }
 @media (pointer: coarse), (max-width: 600px) { .rpgc.text-small { --hud-fs-m: 14px; --hud-fs-l: 16px; } .rpgc.text-large { --hud-fs-m: 17px; --hud-fs-l: 19px; } }
 /* ── 1.9 panels ── */
-.rpgc-you-head { display: flex; flex-wrap: wrap; gap: 4px; }
-.rpgc-vital.levelup .lbl { color: #e5c55a; } .rpgc-chip.levelup { margin-left: auto; }
-.rpgc-modgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
-.rpgc-mod { display: flex; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; } .rpgc-mod:not(.on) span { opacity: .55; }
-.rpgc-qcard { flex-direction: column; align-items: stretch; gap: 3px; } .rpgc-qcard .qhead { display: flex; align-items: center; gap: 6px; }
-.rpgc-qcard .obj { font-size: 12px; } .rpgc-qcard.focus { box-shadow: 0 0 0 1px #e5c55a inset; } .rpgc .rpgc-mini.star { color: #f2cb55; }
+.rpgc-you-head { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-vital.levelup .lbl { color: var(--hud-warn-text); } .rpgc-chip.levelup { margin-left: auto; }
+/* R1 You: the mood beside the card's title is a lit pill; "Equipment:" and the line labels are the small-caps label (M5) */
+.rpgc .rpgc-sec[data-open-key="you"] > summary .rpgc-sum-extra { padding: 2px var(--hud-s3); border: var(--hud-bw) solid var(--hud-accent-line); border-radius: var(--hud-r-pill); color: var(--hud-text); background: var(--hud-accent-soft); box-shadow: 0 0 10px -2px var(--hud-glow); }
+.rpgc .rpgc-sec[data-open-key="you"] > .rpgc-body > .rpgc-note > .lbl, .rpgc .rpgc-sec[data-open-key="you"] > .rpgc-body > .rpgc-row > .lbl:first-child { font-variant: small-caps; font-size: var(--hud-fs-m); letter-spacing: .1em; font-weight: var(--hud-w-heavy); color: var(--hud-text); min-width: 0; }
+.rpgc-modgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--hud-s1) var(--hud-s3); }
+.rpgc-mod { display: flex; gap: var(--hud-s2); align-items: center; font-size: var(--hud-fs-m); cursor: pointer; } .rpgc-mod:not(.on) span { color: var(--hud-text-3); }
+.rpgc-qcard { flex-direction: column; align-items: stretch; gap: 3px; } .rpgc-qcard .qhead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-qcard .obj { font-size: var(--hud-fs-s); } .rpgc-qcard.focus { box-shadow: 0 0 0 1px var(--hud-warn) inset; } .rpgc .rpgc-mini.star { color: #f2cb55; }
 .rpgc-float { --rpgc-vw: var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1))); --rpgc-vh: var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1)));
     position: fixed; z-index: 9990; width: 380px; height: 70vh; min-width: 260px; min-height: 160px; max-width: calc(var(--rpgc-vw) - 16px); max-height: calc(var(--rpgc-vh) - 16px); display: flex; flex-direction: column; resize: both; overflow: hidden;
-    border: 1px solid var(--lumiverse-border, #444); border-radius: 10px; background: var(--lumiverse-bg, #15151b); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+    color: var(--hud-text); font-family: var(--hud-font); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); border-radius: var(--hud-r-card); background: var(--hud-bg-2); box-shadow: var(--hud-shadow-float), 0 -1px 14px -6px var(--hud-glow); }
 .rpgc-float.big { width: 640px; height: 88vh; } .rpgc-float.min { height: auto !important; resize: none; } .rpgc-float.min > .rpgc { display: none; }
-.rpgc-float-bar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; cursor: move; user-select: none; touch-action: none; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 8%, transparent); }
-.rpgc-float-bar .ttl { flex: 1; font-weight: 700; font-size: 12px; } .rpgc-float > .rpgc { flex: 1; overflow-y: auto; }
+.rpgc-float-bar { display: flex; align-items: center; gap: var(--hud-s1); min-height: 40px; padding: var(--hud-s1) var(--hud-s2) var(--hud-s1) var(--hud-s3); cursor: move; user-select: none; touch-action: none; border-bottom: var(--hud-bw) solid var(--hud-line);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat, color-mix(in srgb, var(--hud-accent) 8%, var(--hud-glass)); color: var(--hud-text); }
+.rpgc-float-bar button { min-width: 32px; min-height: 32px; border-radius: var(--hud-r-ctl); } .rpgc-float-bar button:hover { background: color-mix(in srgb, var(--hud-accent) 14%, transparent); color: var(--hud-text); }
+.rpgc-float-bar .ttl { flex: 1; font-weight: var(--hud-w-heavy); font-size: var(--hud-fs-m); color: var(--hud-text); } .rpgc-float > .rpgc { flex: 1; overflow-y: auto; border-radius: 0 0 var(--hud-r-card) var(--hud-r-card); }
+@media (pointer: coarse) { .rpgc-float-bar button { min-width: 44px; min-height: 44px; } }
 .rpgc-parked { padding: 16px; }
 .rpgc-weather-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .rpgc-wp { position: absolute; will-change: transform; }
@@ -974,174 +1054,213 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 @media (prefers-reduced-motion: reduce) { .rpgc-wp, .rpgc-flash { animation: none !important; } .rpgc-flash { display: none; } }
 @media (prefers-reduced-motion: reduce) { .rpgc .rpgc-bar > i { transition: none; } }
 /* ── The guide: roomy lines, left-aligned, nothing justified ── */
-.rpgc-guide { font-size: 14px; line-height: 1.65; }
+.rpgc-guide { font-size: var(--hud-fs-m); line-height: 1.65; }
+/* room between the guide's boxes: under Perch's card, and above each part's card (QA-5) */
+.rpgc-guide > .rpgc-perch-card { margin-bottom: var(--hud-s2); }
+.rpgc-guide > .rpgc-sec { margin-top: var(--hud-s2); }
 .rpgc-guide .rpgc-body p { margin: 0 0 10px; }
-.rpgc-guide h4 { margin: 14px 0 6px; font-size: 14px; }
+.rpgc-guide h4 { margin: 14px 0 6px; font-size: var(--hud-fs-m); }
 .rpgc-guide ul, .rpgc-guide ol { margin: 0 0 10px; padding-left: 20px; }
 .rpgc-guide li { margin: 3px 0; }
-.rpgc-guide code { font-family: ui-monospace, monospace; font-size: 12.5px; padding: 0 3px; border-radius: 4px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 10%, transparent); overflow-wrap: anywhere; }
-.rpgc-guide pre { white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.5; padding: 8px; border-radius: 6px; margin: 0 0 10px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 7%, transparent); }
-.rpgc-guide table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
-.rpgc-guide th, .rpgc-guide td { text-align: left; vertical-align: top; padding: 5px 6px; border-bottom: 1px solid var(--lumiverse-border, #333); }
-.rpgc-guide th { font-weight: 600; }
-.rpgc-guide .rpgc-guide-intro { font-size: 13px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-guide input[type=search] { font-size: 14px; padding: 7px 9px; margin: 6px 0 10px; }
-.rpgc-guide mark { background: color-mix(in srgb, var(--hud-accent, #8c82ff) 35%, transparent); color: inherit; border-radius: 3px; }
+.rpgc-guide code { font-family: var(--hud-mono); font-size: var(--hud-fs-s); padding: 0 4px; border-radius: 4px; background: var(--hud-field); overflow-wrap: anywhere; }
+.rpgc-guide pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--hud-mono); font-size: var(--hud-fs-s); line-height: 1.5; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-ctl); margin: 0 0 10px; background: var(--hud-field); }
+.rpgc-guide table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: var(--hud-fs-s); line-height: 1.5; }
+.rpgc-guide th, .rpgc-guide td { text-align: left; vertical-align: top; padding: 5px 6px; border-bottom: var(--hud-bw) solid var(--hud-line-soft); overflow-wrap: break-word; white-space: normal; }
+.rpgc-guide th { font-weight: var(--hud-w-bold); color: var(--hud-text); }
+.rpgc-guide .rpgc-guide-intro { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-guide input[type=search] { font-size: var(--hud-fs-m); margin: var(--hud-s2) 0 var(--hud-s3); }
+.rpgc-guide mark { background: color-mix(in srgb, var(--hud-accent) 35%, transparent); color: inherit; border-radius: 3px; }
 /* Minds (from FrankenSIM) */
-.rpgc-mind { display: flex; flex-direction: column; gap: 4px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--lumiverse-border, #444); }
-.rpgc-mind .gt, .rpgc-pair .gt, .rpgc-chips.facets .gt { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-dim, #777); }
-.rpgc-mind h5 { margin: 8px 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-mind { display: flex; flex-direction: column; gap: 4px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--hud-line-soft); }
+.rpgc-mind .gt, .rpgc-pair .gt, .rpgc-chips.facets .gt { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-mind h5 { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 .rpgc-chip.feel { font-weight: 600; } .rpgc-chip.feel small { font-weight: 400; opacity: .85; }
 .rpgc-chip.ax.warm { border-color: #5fae6e; } .rpgc-chip.ax.cold { border-color: #d9534f; }
 .rpgc-chip.lead { font-weight: 600; }
 .rpgc-chip.gate { display: inline-flex; align-items: center; gap: 4px; } .rpgc .rpgc-ladder.gate > i.on { background: #e889b4; }
-.rpgc-chip.mode { border-color: #8a7fb8; color: #b7aee0; }
-.rpgc-tfdy { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 12px; }
-.rpgc-tfdy .ax { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .rpgc-tfdy .lbl { color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-chip.mode { border-color: #8a7fb8; }
+.rpgc-tfdy { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 4px 12px; font-size: 12px; }
+.rpgc-tfdy .ax { display: flex; align-items: center; justify-content: space-between; gap: 6px; } .rpgc-tfdy .lbl { color: var(--hud-text-2); }
 .rpgc-ladder.tf > i.base { outline: 1px solid var(--hud-text-2); outline-offset: 1px; }
-.rpgc-pair { display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; border-top: 1px dotted var(--lumiverse-border, #444); }
+.rpgc-pair { display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; border-top: 1px dotted var(--hud-line-soft); }
 .rpgc-row.tight { gap: 6px; flex-wrap: wrap; align-items: center; }
-.rpgc-ax .rpgc-relbar { position: relative; overflow: visible; } .rpgc-ax .rpgc-relbar > i { overflow: hidden; }
-.rpgc-ax .rpgc-relbar > b.set { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--lumiverse-text, #ddd); opacity: .7; border-radius: 1px; }
-.rpgc-ax .v .up { color: #5fd18f; } .rpgc-ax .v .down { color: #ff8c87; }
-.rpgc-simwarn { font-size: 12px; color: #e5c55a; } .rpgc-simwarn.debt { color: #ffb3ae; }
+.rpgc-ax .rpgc-relbar { position: relative; overflow: visible; } .rpgc-ax .rpgc-relbar > i { overflow: visible; }
+.rpgc-ax .rpgc-relbar > b.set { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; opacity: .9; border-radius: 1px; }
+.rpgc-ax .v .up { color: var(--hud-ok-text); } .rpgc-ax .v .down { color: var(--hud-danger-text); }
+.rpgc-simwarn { font-size: 12px; color: var(--hud-warn-text); } .rpgc-simwarn.debt { color: var(--hud-danger-text); }
 .rpgc-simlog { list-style: none; margin: 0; padding: 0; font-size: 11.5px; display: flex; flex-direction: column; gap: 2px; }
-.rpgc-simlog .when { color: var(--lumiverse-text-dim, #777); margin-right: 6px; }
+.rpgc-simlog .when { color: var(--hud-text-3); margin-right: 6px; }
 .rpgc-agenda { display: flex; gap: 6px; align-items: baseline; font-size: 12px; } .rpgc-agenda.late .ic { filter: grayscale(.3); }
 .rpgc-knows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 /* how | the fact, with where it came from on the line under it | ✕ (UI4-20: the source no longer squeezes the fact) */
 .rpgc-knows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: baseline; }
 .rpgc-knows li > .how { grid-column: 1; grid-row: 1; } .rpgc-knows li > .rpgc-mini { grid-column: 3; grid-row: 1; }
-.rpgc-knows .fact { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: break-word; } .rpgc-knows .src { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--lumiverse-text-dim, #777); }
-.rpgc-knows li.wrong .fact { text-decoration: underline wavy #d9534f; text-underline-offset: 3px; } .rpgc-knows li.wrong .src { color: #ff8c87; }
+.rpgc-knows .fact { grid-column: 2; grid-row: 1; min-width: 0; overflow-wrap: break-word; } .rpgc-knows .src { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--hud-text-3); }
+.rpgc-knows li.wrong .fact { text-decoration: underline wavy var(--hud-danger); text-underline-offset: 3px; } .rpgc-knows li.wrong .src { color: var(--hud-danger-text); }
 .rpgc-chekhov li { display: flex; gap: 6px; align-items: center; } .rpgc-chekhov li .mark { width: 14px; text-align: center; }
 .rpgc-chekhov .grow { min-width: 0; overflow-wrap: break-word; } .rpgc-chekhov li.ripe .grow { font-weight: 600; } .rpgc-chekhov li.locked { opacity: .75; } .rpgc-chekhov li.fired .grow { text-decoration: line-through; opacity: .7; }
 .rpgc-note.credit { border-left: 2px solid var(--hud-accent, #8c82ff); padding-left: 6px; }
 /* ── 2.2 look ── */
-.rpgc-thought { font-style: italic; border: 1px solid color-mix(in srgb, var(--hud-accent, #7aa2f7) 45%, transparent); border-left-width: 1px; border-radius: 14px; padding: 6px 11px; margin: 2px 0 9px;
-    background: color-mix(in srgb, var(--hud-accent, #7aa2f7) 8%, transparent); position: relative; }
-.rpgc-thought::after { content: ''; position: absolute; left: 16px; bottom: -8px; width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--hud-accent, #7aa2f7) 30%, transparent);
-    box-shadow: -8px 6px 0 -2px color-mix(in srgb, var(--hud-accent, #7aa2f7) 30%, transparent); }
+.rpgc-thought { font-style: italic; border: var(--hud-bw) solid var(--hud-accent-line); border-left-width: 1px; border-radius: 14px; padding: 6px 11px; margin: 2px 0 9px;
+    background: var(--hud-accent-soft); color: var(--hud-text); position: relative; }
+.rpgc-thought::after { content: ''; position: absolute; left: 16px; bottom: -8px; width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--hud-accent) 30%, transparent);
+    box-shadow: -8px 6px 0 -2px color-mix(in srgb, var(--hud-accent) 30%, transparent); }
 /* the day dial */
-.rpgc-dial { display: flex; align-items: center; gap: 12px; border: 1px solid var(--lumiverse-border, #333); border-radius: 12px; padding: 8px 12px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--hud-accent, #8c82ff) 10%, transparent), transparent 70%); }
-.rpgc-dial .face { flex: 0 0 84px; width: 84px; height: 84px; color: var(--hud-accent, #8c82ff); }
+.rpgc-dial { display: flex; align-items: center; gap: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2);
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(135deg, color-mix(in srgb, var(--hud-accent) 10%, transparent), transparent 70%) border-box, var(--hud-glass-2); }
+.rpgc-dial .face { flex: 0 0 84px; width: 84px; height: 84px; color: var(--hud-accent-text); }
 .rpgc-dial .face svg { width: 100%; height: 100%; display: block; }
 /* the readings sit beside the dial while they have 200px, under it otherwise; two columns when there is room for both,
    one when the card is narrow (UI4-19) */
 .rpgc-dial .read { flex: 1 1 200px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); gap: 2px 12px; } .rpgc-dial .read > * { min-width: 0; }
 .rpgc-dial .big { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.rpgc-dial .big b { font-size: 26px; font-weight: 600; letter-spacing: .01em; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.rpgc-dial .cell { display: flex; flex-direction: column; border-top: 1px solid color-mix(in srgb, var(--lumiverse-border, #444) 60%, transparent); padding-top: 3px; min-width: 0; }
-.rpgc-dial .cell span { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--lumiverse-text-dim, #777); }
-.rpgc-dial .cell b { font-weight: 600; font-size: 13px; overflow-wrap: break-word; }
+.rpgc-dial .big b { font-size: var(--hud-fs-xxl); font-weight: var(--hud-w-heavy); letter-spacing: .01em; line-height: 1.1; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-dial .cell { display: flex; flex-direction: column; border-top: var(--hud-bw) solid var(--hud-line-soft); padding-top: 3px; min-width: 0; }
+.rpgc-dial .cell span { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-dial .cell b { font-weight: var(--hud-w-bold); font-size: var(--hud-fs-m); font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; overflow-wrap: break-word; }
 /* Perch, the mascot */
-.rpgc-perch-card { display: flex; align-items: center; gap: 12px; border: 1px dashed var(--lumiverse-border, #444); border-radius: 12px; padding: 10px 12px; }
+.rpgc-perch-card { display: flex; align-items: center; gap: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 .rpgc-perch-card img { width: 72px; height: 72px; border-radius: 14px; flex: 0 0 auto; }
-.rpgc-perch-card b { display: block; font-size: 14px; margin-bottom: 2px; }
+.rpgc-perch-card b { display: block; font-size: var(--hud-fs-m); margin-bottom: 2px; }
 /* easy reading: more air between letters, words and lines; upright text */
 .rpgc.rpgc-easy { --hud-lh: 1.65; letter-spacing: .035em; word-spacing: .12em; }
 .rpgc.rpgc-easy i, .rpgc.rpgc-easy em, .rpgc.rpgc-easy .rpgc-thought, .rpgc.rpgc-easy .chant { font-style: normal; }
 .rpgc.rpgc-easy p, .rpgc.rpgc-easy li { max-width: 68ch; }
 /* SCP Foundation (the world, not a theme): the stamp, the night grid and the code tag */
-.rpgc-scp-stamp { display: inline-block; border: 2px solid #9c1c1c; color: #9c1c1c; padding: 1px 8px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-3deg); font-size: 11px; }
+.rpgc-scp-stamp { display: inline-block; border: 2px solid #9c1c1c; color: #9c1c1c; padding: 1px 8px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; transform: rotate(-3deg); font-size: var(--hud-fs-xs); }
 .rpgc-scp-nights { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: 2px 0; }
 .rpgc-scp-nights i { height: 14px; border: 1px solid currentColor; display: block; } .rpgc-scp-nights i.done { background: currentColor; opacity: .55; } .rpgc-scp-nights i.now { background: #9c1c1c; border-color: #9c1c1c; }
 .rpgc-scp-code { font-family: 'Courier New', ui-monospace, monospace; letter-spacing: .14em; background: #151515; color: #f3f2ee; padding: 0 6px; }
 /* Characters: card facts and profiles */
-.rpgc-sheet { display: flex; flex-direction: column; gap: 3px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--lumiverse-border, #444); font-size: 12px; }
-.rpgc-sheet .gt { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-dim, #777); }
-.rpgc-sheet .row { display: flex; gap: 6px; align-items: baseline; } .rpgc-sheet .row .k { flex: 0 0 52px; color: var(--lumiverse-text-muted, #aaa); font-size: 11px; } .rpgc-sheet .row .v { flex: 1; }
+.rpgc-sheet { display: flex; flex-direction: column; gap: 3px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--hud-line-soft); font-size: 12px; }
+.rpgc-sheet .gt { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-sheet .row { display: flex; gap: 6px; align-items: baseline; } .rpgc-sheet .row .k { flex: 0 0 52px; color: var(--hud-text-2); font-size: var(--hud-fs-m); } .rpgc-sheet .row .v { flex: 1; }
 .rpgc-sheet .row input { flex: 1; min-width: 0; }
-.rpgc-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
-.rpgc-level { appearance: none; text-align: left; border: 1px solid var(--lumiverse-border, #444); border-radius: 8px; padding: 6px 8px; background: none; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
-.rpgc-level b { font-size: 13px; } .rpgc-level span { font-size: 11.5px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-level.on { border-color: var(--hud-accent, #8c82ff); box-shadow: inset 0 0 0 1px var(--hud-accent, #8c82ff); }
+.rpgc-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: var(--hud-s2); }
+.rpgc-level { appearance: none; text-align: left; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); padding: var(--hud-s2) var(--hud-s3); background: color-mix(in srgb, var(--hud-accent) 6%, var(--hud-glass)); color: var(--hud-text); font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.rpgc-level b { font-size: var(--hud-fs-m); } .rpgc-level span { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-level.on { border-color: var(--hud-accent); background: var(--hud-accent-soft); box-shadow: inset 0 0 0 1px var(--hud-accent), 0 0 12px -4px var(--hud-glow); }
 /* Spell list (from the lorebook) */
-.rpgc-spellbox { display: flex; flex-direction: column; gap: 5px; }
-.rpgc-spellbox .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rpgc-spellbox .bar input[type=search] { flex: 1 1 120px; min-width: 0; }
-.rpgc-spell { border-left: 2px solid var(--lumiverse-border, #444); padding-left: 6px; margin: 2px 0; }
-.rpgc-spell > summary { cursor: pointer; font-size: 12.5px; } .rpgc-spell > summary .rk { color: var(--lumiverse-text-muted, #aaa); font-size: 11.5px; }
-.rpgc-spell.known { border-left-color: #5fae6e; } .rpgc-spell.reach { border-left-color: var(--hud-accent, #8c82ff); } .rpgc-spell.next { border-left-color: #d8a33a; border-left-style: dashed; }
-.rpgc-spell.locked > summary, .rpgc-spell.special > summary { opacity: .75; }
-.rpgc-spell .body { display: flex; flex-direction: column; gap: 3px; font-size: 12px; padding: 3px 0 6px; }
-.rpgc-spell .chant { font-style: italic; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-spellbox { display: flex; flex-direction: column; gap: var(--hud-s2); padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-spellbox .bar { display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: center; }
+.rpgc-spellbox .bar input[type=search] { flex: 1 1 10em; min-width: min(100%, 10em); }
+.rpgc-spell { border-left: 3px solid var(--hud-line-field); padding-left: var(--hud-s3); margin: var(--hud-s1) 0; }
+.rpgc-spell > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); min-height: max(40px, var(--hud-ctl-h)); font-size: var(--hud-fs-m); } .rpgc-spell > summary .rk { color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+.rpgc-spell.known { border-left-color: var(--hud-ok); } .rpgc-spell.reach { border-left-color: var(--hud-accent); } .rpgc-spell.next { border-left-color: var(--hud-warn); border-left-style: dashed; }
+.rpgc-spell.locked > summary, .rpgc-spell.special > summary { color: var(--hud-text-2); }
+.rpgc-spell .body { display: flex; flex-direction: column; gap: var(--hud-s1); font-size: var(--hud-fs-m); padding: var(--hud-s1) 0 var(--hud-s2); }
+.rpgc-spell .chant { font-style: italic; color: var(--hud-text-2); }
 .rpgc-chip.snext { border-style: dashed; }
-.rpgc-spellnote { font-size: 12px; border: 1px solid var(--lumiverse-border, #444); border-radius: 6px; padding: 4px 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rpgc-spellnote.study { border-color: var(--hud-accent, #8c82ff); } .rpgc-spellnote.up { border-color: #5fae6e; }
+.rpgc-spellnote { font-size: var(--hud-fs-m); border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); padding: var(--hud-s2) var(--hud-s3); display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: center; }
+.rpgc-spellnote.study { border-color: var(--hud-accent); } .rpgc-spellnote.up { border-color: var(--hud-ok); }
 /* Gates (card progression) */
-.rpgc-gate { display: flex; flex-direction: column; gap: 4px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--lumiverse-border, #444); }
-.rpgc-gate .gt, .rpgc-gateroad .gt { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--lumiverse-text-dim, #777); }
+.rpgc-gate { display: flex; flex-direction: column; gap: 4px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed var(--hud-line-soft); }
+.rpgc-gate .gt, .rpgc-gateroad .gt { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 .rpgc-chip.gnow { font-weight: 600; }
 .rpgc-chip.gopen { border-style: dashed; }
 .rpgc-gatemap { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-.rpgc-gatemap .st { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid var(--lumiverse-border, #444); font-size: 11px; line-height: 1; color: var(--lumiverse-text-dim, #777); }
-.rpgc-gatemap .st.done { border-color: #5fae6e; color: #8fd18f; }
-.rpgc-gatemap .st.now { background: var(--hud-accent, #8c82ff); border-color: var(--hud-accent, #8c82ff); color: #fff; font-weight: 700; }
-.rpgc-gatemap .st.open { border-style: dashed; border-color: #d8a33a; color: #e5c55a; }
+.rpgc-gatemap .st { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: var(--hud-bw) solid var(--hud-line); font-size: 11px; line-height: 1; color: var(--hud-text-3); }
+.rpgc-gatemap .st.done { border-color: var(--hud-ok); color: var(--hud-ok-text); }
+.rpgc-gatemap .st.now { background: var(--hud-strong); border-color: var(--hud-accent); color: var(--hud-on-strong); font-weight: 700; }
+.rpgc-gatemap .st.open { border-style: dashed; border-color: var(--hud-warn); color: var(--hud-warn-text); }
 .rpgc-gatemap .st.closed { text-decoration: line-through; opacity: .55; }
 .rpgc-gatemap .st.side { border-radius: 4px; }
-.rpgc-gatemap .arrow { color: var(--lumiverse-text-dim, #777); font-size: 10px; }
-.rpgc-gatepend { display: flex; flex-direction: column; gap: 3px; font-size: 12px; border: 1px solid #d8a33a; border-radius: 6px; padding: 4px 6px; }
+.rpgc-gatemap .arrow { color: var(--hud-text-3); font-size: 10px; }
+.rpgc-gatepend { display: flex; flex-direction: column; gap: 3px; font-size: 12px; border: var(--hud-bw) solid var(--hud-warn); border-radius: 6px; padding: 4px 6px; }
 .rpgc-gateroad { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
-.rpgc-gateroad li { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; border-left: 2px solid var(--lumiverse-border, #444); }
-.rpgc-gateroad li.done { border-left-color: #5fae6e; } .rpgc-gateroad li.now { border-left-color: var(--hud-accent, #8c82ff); } .rpgc-gateroad li.open { border-left-color: #d8a33a; border-left-style: dashed; }
+.rpgc-gateroad li { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; border-left: 2px solid var(--hud-line); }
+.rpgc-gateroad li.done { border-left-color: var(--hud-ok); } .rpgc-gateroad li.now { border-left-color: var(--hud-accent); } .rpgc-gateroad li.open { border-left-color: var(--hud-warn); border-left-style: dashed; }
 .rpgc-gateroad li.locked, .rpgc-gateroad li.closed { opacity: .72; }
 .rpgc-gateroad .ph { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .rpgc-gateroad .ph b { font-weight: 600; }
-.rpgc-gateroad .trig { color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-gatewait { font-size: 12px; color: #e5c55a; }
-.rpgc-spell.thin { display: block; padding: 2px 4px; font-size: 12.5px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-spell.thin .rpgc-chip { font-size: 10.5px; }
-.rpgc-spirits .rpgc-spirit { margin: 6px 0; padding: 7px 10px; border: 1px solid var(--lumiverse-border, #3a3a48); border-radius: 10px; background: var(--lumiverse-fill-subtle, rgba(255,255,255,.03)); }
-.rpgc-spirits .rpgc-spirit > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; }
-.rpgc-rungs { display: flex; gap: 3px; margin: 8px 0 4px; }
-.rpgc-rungs span { flex: 1; padding: 2px 0; text-align: center; font-size: 10.5px; border-radius: 99px; border: 1px solid var(--lumiverse-border, #3a3a48); color: var(--lumiverse-text-dim, #777); }
-.rpgc-rungs span.past { color: var(--lumiverse-text-muted, #aaa); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 14%, transparent); }
-.rpgc-rungs span.now { color: var(--hud-on-strong, #fff); background: var(--hud-accent, #8c82ff); border-color: var(--hud-accent, #8c82ff); font-weight: 700; }
+.rpgc-gateroad .trig { color: var(--hud-text-2); }
+.rpgc-gatewait { font-size: 12px; color: var(--hud-warn-text); }
+.rpgc-spell.thin { display: block; padding: var(--hud-s1) var(--hud-s2) var(--hud-s1) var(--hud-s3); font-size: var(--hud-fs-m); color: var(--hud-text-2); }
+.rpgc-spell.thin .rpgc-chip { font-size: var(--hud-fs-xs); }
+.rpgc-spirits .rpgc-spirit { margin: var(--hud-s2) 0; padding: 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-spirits .rpgc-spirit > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); cursor: pointer; min-height: var(--hud-tap); padding: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); font-weight: var(--hud-w-medium);
+  background: color-mix(in srgb, var(--hud-accent) 6%, transparent); border-radius: calc(var(--hud-r-panel) - 1px); list-style: none; }
+.rpgc-spirits .rpgc-spirit[open] > summary { border-radius: calc(var(--hud-r-panel) - 1px) calc(var(--hud-r-panel) - 1px) 0 0; border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-spirits .rpgc-spirit > :not(summary) { margin-left: var(--hud-s3); margin-right: var(--hud-s3); }
+.rpgc-spirits .rpgc-spirit > :last-child:not(summary) { margin-bottom: var(--hud-s3); }
+.rpgc-spirits .rpgc-spirit > summary + * { margin-top: var(--hud-s2); }
+.rpgc-rungs { display: flex; flex-wrap: wrap; gap: var(--hud-s1); margin: var(--hud-s2) 0 var(--hud-s1); }
+.rpgc-rungs span { flex: 1 1 4.5em; min-width: 0; overflow-wrap: anywhere; padding: 2px var(--hud-s1); text-align: center; font-size: var(--hud-fs-xs); border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field); color: var(--hud-text-3); }
+.rpgc-rungs span.past { color: var(--hud-text-2); background: var(--hud-accent-soft); }
+.rpgc-rungs span.now { color: var(--hud-on-strong); background: var(--hud-strong); border-color: var(--hud-accent); font-weight: var(--hud-w-bold); }
 .rpgc-chip.el-fire { border-color: #d9583b; color: #f08a6a; } .rpgc-chip.el-water { border-color: #3b7fd9; color: #7fb2f0; }
 .rpgc-chip.el-wind { border-color: #3bb07a; color: #79d6a6; } .rpgc-chip.el-earth { border-color: #a27a45; color: #d1a66d; }
 .rpgc-chip.el-yin { border-color: #7a52c7; color: #b494ef; } .rpgc-chip.el-yang { border-color: #d6b03a; color: #f0d27a; }
-.rpgc-clauses .lbl { display: block; margin-top: 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-clauses .lbl { display: block; margin-top: var(--hud-s2); font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 /* ───────── 2.5: powers and race ───────── */
-.rpgc-powers .rpgc-power { margin: 6px 0; padding: 7px 10px; border: 1px solid var(--lumiverse-border, #3a3a48); border-radius: 10px; background: var(--lumiverse-fill-subtle, rgba(255,255,255,.03)); }
-.rpgc-powers .rpgc-power > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; cursor: pointer; }
-.rpgc-powers .fam-affliction { border-color: color-mix(in srgb, #d9583b 45%, var(--lumiverse-border, #3a3a48)); }
-.rpgc-powers .fam-staged { border-color: color-mix(in srgb, #7a52c7 45%, var(--lumiverse-border, #3a3a48)); }
-.rpgc-powers .fam-gift { border-color: color-mix(in srgb, #d6b03a 40%, var(--lumiverse-border, #3a3a48)); }
-.rpgc-pcount { margin-left: auto; font-size: 11px; color: var(--lumiverse-text-dim, #777); }
-.rpgc-pentry { margin: 8px 0 2px; } .rpgc-pentry h5 { margin: 6px 0 2px; font-size: 12px; }
+.rpgc-powers .rpgc-power { margin: var(--hud-s2) 0; padding: 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-powers .rpgc-power > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); cursor: pointer; min-height: var(--hud-tap); padding: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); font-weight: var(--hud-w-medium);
+  background: color-mix(in srgb, var(--hud-accent) 6%, transparent); border-radius: calc(var(--hud-r-panel) - 1px); list-style: none; }
+.rpgc-powers .rpgc-power[open] > summary { border-radius: calc(var(--hud-r-panel) - 1px) calc(var(--hud-r-panel) - 1px) 0 0; border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-powers .rpgc-power > :not(summary) { margin-left: var(--hud-s3); margin-right: var(--hud-s3); }
+.rpgc-powers .rpgc-power > :last-child:not(summary) { margin-bottom: var(--hud-s3); }
+.rpgc-powers .rpgc-power > summary + * { margin-top: var(--hud-s2); }
+/* a fold placed inside one of the magic panels (the rules behind the powers, the spirits you may meet, a school of the spell list) is an inset fold as well (§b1) */
+.rpgc-powers > .rpgc-subdet, .rpgc-spirits > .rpgc-subdet, .rpgc-spellbox .rpgc-subdet { margin: var(--hud-s2) 0; padding: 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc-powers > .rpgc-subdet > summary, .rpgc-spirits > .rpgc-subdet > summary, .rpgc-spellbox .rpgc-subdet > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); cursor: pointer; min-height: var(--hud-tap); padding: var(--hud-s2) var(--hud-s3); margin: 0; font-size: var(--hud-fs-m); font-weight: var(--hud-w-medium);
+  background: color-mix(in srgb, var(--hud-accent) 6%, transparent); border-radius: calc(var(--hud-r-panel) - 1px); list-style: none; color: var(--hud-text); }
+.rpgc-powers > .rpgc-subdet[open] > summary, .rpgc-spirits > .rpgc-subdet[open] > summary, .rpgc-spellbox .rpgc-subdet[open] > summary { border-radius: calc(var(--hud-r-panel) - 1px) calc(var(--hud-r-panel) - 1px) 0 0; border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-powers > .rpgc-subdet > :not(summary), .rpgc-spirits > .rpgc-subdet > :not(summary), .rpgc-spellbox .rpgc-subdet > :not(summary) { margin-left: var(--hud-s3); margin-right: var(--hud-s3); }
+.rpgc-powers > .rpgc-subdet > :last-child:not(summary), .rpgc-spirits > .rpgc-subdet > :last-child:not(summary), .rpgc-spellbox .rpgc-subdet > :last-child:not(summary) { margin-bottom: var(--hud-s3); }
+.rpgc-powers > .rpgc-subdet > summary + *, .rpgc-spirits > .rpgc-subdet > summary + *, .rpgc-spellbox .rpgc-subdet > summary + * { margin-top: var(--hud-s2); }
+.rpgc-powers .fam-affliction { border-color: color-mix(in srgb, var(--hud-danger) 50%, var(--hud-line)); border-top-color: transparent; }
+.rpgc-powers .fam-staged { border-color: color-mix(in srgb, var(--hud-accent) 50%, var(--hud-line)); border-top-color: transparent; }
+.rpgc-powers .fam-gift { border-color: color-mix(in srgb, var(--hud-warn) 45%, var(--hud-line)); border-top-color: transparent; }
+.rpgc-pcount { margin-left: auto; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc-pentry { margin: var(--hud-s2) 0 var(--hud-s1); } .rpgc-pentry h5 { margin: var(--hud-s1) 0; font-size: var(--hud-fs-m); }
 /* the names take what they need up to 40% of the card; in a narrow card each value goes under its name (UI4-21) */
-.rpgc-pfields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 3px 10px; margin: 4px 0; font-size: 12.5px; }
+.rpgc-pfields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 3px 10px; margin: 4px 0; font-size: var(--hud-fs-m); }
 .rpgc-pfields dt { color: var(--hud-text-2); } .rpgc-pfields dd { margin: 0; }
 @container (max-width: 320px) { .rpgc-pfields { grid-template-columns: minmax(0, 1fr); row-gap: 0; } .rpgc-pfields dd { margin-bottom: 4px; } }
-.rpgc-racehead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .rpgc-racehead .nm { font-size: 16px; }
-.rpgc-racetower { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 2px; font-size: 12.5px; }
-.rpgc-racetower .fl { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--lumiverse-border, #3a3a48); }
-.rpgc-racetower .fl.now { border-color: var(--hud-accent, #8c82ff); color: var(--hud-accent, #8c82ff); font-weight: 600; }
-.rpgc-racetower .fl.folded { opacity: .6; font-style: italic; } .rpgc-racetower .up { color: var(--lumiverse-text-dim, #777); font-size: 10px; }
-.rpgc-racebody { display: grid; grid-template-columns: 160px 1fr; gap: 10px; align-items: start; margin: 8px 0; }
-.rpgc-racepic svg { width: 100%; height: auto; display: block; }
-.rpgc-racepic .body, .rpgc-racepic .body * { fill: color-mix(in srgb, var(--lumiverse-text, #ddd) 30%, transparent); stroke: none; }
-.rpgc-racepic .limb { fill: none !important; stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 30%, transparent) !important; stroke-width: 9; stroke-linecap: round; }
-.rpgc-racepic .limb.leg { stroke-width: 11; }
-.rpgc-racepic .ghost, .rpgc-racepic .ghost * { fill: none; stroke: var(--lumiverse-text-dim, #777); stroke-width: 1.4; stroke-dasharray: 3 3; }
-.rpgc-racepic .ghost .limb { stroke-width: 1.4 !important; stroke: var(--lumiverse-text-dim, #777) !important; }
-.rpgc-racepic .sh * { fill: color-mix(in srgb, var(--hud-accent, #8c82ff) 70%, transparent); stroke: var(--hud-accent, #8c82ff); stroke-width: 1.2; }
-.rpgc-racepic .hid * { fill: color-mix(in srgb, var(--hud-accent, #8c82ff) 12%, transparent); stroke: var(--hud-accent, #8c82ff); stroke-width: 1.4; stroke-dasharray: 4 3; }
+.rpgc-racehead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); } .rpgc-racehead .nm { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
+.rpgc-racetower { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); margin: var(--hud-s2) 0 2px; font-size: var(--hud-fs-s); }
+.rpgc-racetower .fl { padding: 2px 10px; border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field); overflow-wrap: break-word; }
+.rpgc-racetower .fl.now { border-color: var(--hud-accent); color: var(--hud-accent-text); font-weight: var(--hud-w-bold); }
+.rpgc-racetower .fl.folded { opacity: .6; font-style: italic; } .rpgc-racetower .up { color: var(--hud-text-3); font-size: var(--hud-fs-xs); }
+.rpgc-racebody { display: grid; grid-template-columns: 160px 1fr; gap: var(--hud-s3); align-items: start; margin: var(--hud-s2) 0; }
+.rpgc-racepic svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 0 3px var(--hud-glow)); }
+/* the sketch: a thin glowing accent outline on an 8% accent fill (R2-race-1) */
+.rpgc .rpgc-racepic .body, .rpgc .rpgc-racepic .body * { fill: color-mix(in srgb, var(--hud-accent) 8%, transparent); stroke: var(--hud-accent); stroke-width: 1.4; }
+.rpgc .rpgc-racepic .limb { fill: none !important; stroke: var(--hud-accent) !important; stroke-width: 1.4; stroke-linecap: round; }
+/* a limb that carries its own width (a serpent's or naga's body, a dragon's neck, antennae) is a thick band, not a limb line: it keeps that width, in the soft accent */
+.rpgc .rpgc-racepic .limb[style*="stroke-width"]:not([data-part="antennae"]) { stroke: color-mix(in srgb, var(--hud-accent) 30%, transparent) !important; }
+.rpgc-racepic .ghost, .rpgc-racepic .ghost * { fill: none; stroke: var(--hud-text-3); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.rpgc-racepic .ghost .limb { stroke-width: 1.4 !important; stroke: var(--hud-text-3) !important; }
+.rpgc-racepic .sh * { fill: color-mix(in srgb, var(--hud-accent) 70%, transparent); stroke: var(--hud-accent); stroke-width: 1.2; }
+.rpgc-racepic .hid * { fill: color-mix(in srgb, var(--hud-accent) 12%, transparent); stroke: var(--hud-accent); stroke-width: 1.4; stroke-dasharray: 4 3; }
 .rpgc-racepic .line { fill: none !important; stroke-width: 3 !important; }
-.rpgc-racepic .gauze { fill: rgba(170, 210, 255, .26) !important; stroke: rgba(170, 210, 255, .8) !important; stroke-width: 1.2 !important; }
-.rpgc-racepic .halo { fill: none; stroke: #e5c55a; stroke-width: 2.4; } .rpgc-racepic .mark { fill: #e05a6a; }
-.rpgc-racepic .bone { fill: var(--lumiverse-bg, #15151b); stroke: var(--lumiverse-bg, #15151b); stroke-width: 2.4; }
-.rpgc-racepic .tex { fill: none; stroke: var(--lumiverse-bg, #15151b); stroke-width: 1.4; }
-.rpgc-racepic .cap { font-size: 11px; text-anchor: middle; fill: var(--lumiverse-text-dim, #777); }
+.rpgc-racepic .gauze { fill: color-mix(in srgb, var(--hud-accent) 26%, transparent) !important; stroke: color-mix(in srgb, var(--hud-accent) 80%, transparent) !important; stroke-width: 1.2 !important; }
+.rpgc-racepic .halo { fill: none; stroke: var(--hud-warn); stroke-width: 2.4; } .rpgc-racepic .mark { fill: var(--hud-danger); }
+.rpgc-racepic .bone { fill: var(--hud-glass); stroke: var(--hud-glass); stroke-width: 2.4; }
+.rpgc-racepic .tex { fill: none; stroke: var(--hud-glass); stroke-width: 1.4; }
+.rpgc-racepic .cap { font-size: 11px; text-anchor: middle; fill: var(--hud-text-3); }
 /* ───────── 2.6: Body & health ───────── */
 /* the chart beside its readings while the card has room for both; one column in a narrow card (UI4-18: the card's
    width, not the screen's, so the 420px desktop drawer stacks too) */
-.rpgc-hlbody { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; align-items: start; margin: 8px 0; }
-@container (max-width: 480px) { .rpgc-hlbody { grid-template-columns: minmax(0, 1fr); } .rpgc-hlmap { max-width: 230px; margin: 0 auto; } }
-.rpgc-hlmap svg { width: 100%; height: auto; display: block; }
-.rpgc-awayline { margin: 2px 0 4px; font-size: 12px; } .rpgc-awayline small { color: var(--lumiverse-text-dim, #888); }
+/* layout A (decision 2026-11-23, D10): the figure beside the capacity rows at every width; the figure narrows, it never moves above.
+   .rpgc-hlside dissolves, so its rows join this grid: the capacity panel is column 2 (the figure panel is column 1, row 1 by auto-placement),
+   everything else under them across both columns. */
+.rpgc .rpgc-hlbody { display: grid; grid-template-columns: minmax(96px, min(40%, 220px)) minmax(0, 1fr); gap: var(--hud-s2); align-items: stretch; margin: 0; }
+@container (max-width: 320px) { .rpgc .rpgc-hlbody { grid-template-columns: minmax(72px, 33%) minmax(0, 1fr); } .rpgc .rpgc-hlcaps { padding: var(--hud-s1) var(--hud-s2); } }
+/* the figure's own inset panel on a faint 16px accent grid (R2-body-a-1), the figure centred in it */
+.rpgc .rpgc-hlmap { margin: 0; padding: var(--hud-s2); display: flex; align-items: center; justify-content: center;
+  border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box,
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--hud-accent) 7%, transparent) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--hud-accent) 7%, transparent) 0 1px, transparent 1px 16px), var(--hud-glass-2); }
+@container (max-width: 320px) { .rpgc .rpgc-hlmap { padding: var(--hud-s1); } }
+.rpgc-hlmap svg { width: 100%; height: auto; max-height: 360px; display: block; overflow: visible; }
+.rpgc-awayline { margin: 2px 0 4px; font-size: 12px; } .rpgc-awayline small { color: var(--hud-text-3); }
 .rpgc-person.away, .rpgc-pcard.away { opacity: .82; }
 .rpgc-racepic .slime > * { fill: rgba(126, 186, 240, .38); stroke: #3d7cc9; stroke-width: 2.4; }
 .rpgc-racepic .slime .shade { fill: rgba(70, 130, 205, .42); stroke: none; }
@@ -1149,134 +1268,162 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-racepic .slime .gloss { fill: rgba(255, 255, 255, .78); stroke: none; }
 .rpgc-racepic .body.gel, .rpgc-racepic .gel .body, .rpgc-racepic .gel.body * { fill: rgba(126, 186, 240, .42) !important; }
 .rpgc-racepic .gel .limb { stroke: rgba(126, 186, 240, .5) !important; }
-.rpgc-raceshape .rpgc-row { flex-wrap: wrap; gap: 4px; align-items: center; }
+.rpgc-raceshape .rpgc-row { flex-wrap: wrap; gap: var(--hud-s2); align-items: center; }
 .rpgc .rpgc-raceshape .rpgc-row > input[type=text]:has(+ button), .rpgc-raceshape input[type=text] { flex: 1 1 17em; min-width: min(100%, 17em); }   /* the whole placeholder with the 10px field padding (task 64, by main's ruling) */
-.rpgc-raceshape .lbl { min-width: 64px; font-size: 12px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-evolved { color: var(--hud-accent, #8c82ff); font-weight: 600; }
-.rpgc-evo { padding-left: 18px; } .rpgc-evo small { color: var(--lumiverse-text-dim, #777); }
-.rpgc-hlmap .brk { pointer-events: none; } .rpgc-hlmap .brk .gap { stroke: #0b0f14; stroke-width: 3.4; } .rpgc-hlmap .brk .crack { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linejoin: bevel; filter: url(#hlglow); } .rpgc-hlmap .brk .chip { stroke: #fff; stroke-width: 1.2; }
-.rpgc-hlmap .brk.splint .crack, .rpgc-hlmap .brk.splint .chip { stroke: #ffe08a; filter: none; } .rpgc-hlmap .brk .spl { fill: #e8d2a6; stroke: #5a4630; stroke-width: .5; }
-.rpgc-hlmap .brk.mend .crack, .rpgc-hlmap .brk.mend .chip { stroke: #ffe08a; opacity: .85; filter: none; } .rpgc-hlmap .brk.crooked .crack, .rpgc-hlmap .brk.crooked .chip { stroke: #d0d0d8; filter: none; } .rpgc-hlmap .brk .kink { fill: none; stroke: #fff; stroke-width: 1.4; }
-.rpgc-hlmap .org { pointer-events: none; }
-.rpgc-hlmap .org > * { fill: none; stroke: rgba(150, 220, 255, .32); stroke-width: 1; }
-.rpgc-hlmap .org.bad > * { fill: color-mix(in srgb, var(--oc) 60%, transparent); stroke: var(--oc); stroke-width: 1.3; filter: url(#hlglow); }
-.rpgc-hlmap .org.special > * { stroke: rgba(150, 255, 220, .55); stroke-dasharray: 2 1.5; }
-.rpgc-hlmap .org.out > * { fill: rgba(150, 255, 220, .28); stroke: rgba(150, 255, 220, .85); }
-.rpgc-hlmap .gelmap { fill: rgba(126, 186, 240, .12); stroke: rgba(150, 210, 255, .55); stroke-width: 1.4; }
-.rpgc-org.st-hurt { border-color: #e6c13a; } .rpgc-org.st-out { border-color: #4fbf7a; }
-.rpgc-hlmap.nobones .bones { display: none; }
-.rpgc-hlmap.gel .flesh > *, .rpgc-hlmap.gel .flesh g > * { fill: rgba(126, 186, 240, .14); stroke: rgba(150, 210, 255, .5); }
-.rpgc-hlmap .hz.slimez.hurt > * { fill: color-mix(in srgb, var(--hz) 16%, transparent); filter: none; }
-.rpgc-hlmap .slimewound { fill: var(--wc); stroke: none; filter: url(#hlglow); pointer-events: none; }
-.rpgc-hlmeas { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin: 4px 0; }
-.rpgc-hlmeas > div { border: 1px solid var(--lumiverse-border, #3a3a48); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
-.rpgc-hlmeas b { display: block; font-size: 14px; } .rpgc-hlmeas small { color: var(--lumiverse-text-dim, #777); }
+.rpgc .rpgc-raceshape .lbl { min-width: 64px; font-size: var(--hud-fs-m); color: var(--hud-text-2); }
+.rpgc-evolved { color: var(--hud-accent-text); font-weight: var(--hud-w-bold); }
+.rpgc-evo { padding-left: 18px; } .rpgc-evo small { color: var(--hud-text-2); }
+.rpgc-org.st-hurt { border-color: var(--hud-warn); } .rpgc-org.st-out { border-color: var(--hud-ok); }
+.rpgc-hlmeas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 76px), 1fr)); gap: var(--hud-s2); margin: var(--hud-s1) 0; }
+.rpgc .rpgc-hlmeas > div { border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); padding: var(--hud-s1) var(--hud-s2); font-size: var(--hud-fs-s); overflow-wrap: break-word; }
+.rpgc-hlmeas b { display: block; font-size: var(--hud-fs-m); } .rpgc-hlmeas small { color: var(--hud-text-2); }
 .rpgc-hlmeas input { width: 100%; box-sizing: border-box; }
 .rpgc-sec .rpgc-row > select { max-width: 100%; min-width: 0; }
-.rpgc-hlmap .bg { fill: #070b0e; stroke: color-mix(in srgb, var(--lumiverse-text, #ddd) 18%, transparent); }
-.rpgc-hlmap .grid path { stroke: rgba(150, 200, 220, .06); stroke-width: 1; }
-.rpgc-hlmap .flesh > * , .rpgc-hlmap .flesh g > * { fill: rgba(190, 215, 230, .07); stroke: rgba(190, 215, 230, .28); stroke-width: 1; }
-.rpgc-hlmap .bones, .rpgc-hlmap .bones * { fill: none; stroke: rgba(225, 240, 245, .42); stroke-width: 1.3; stroke-linecap: round; }
-.rpgc-hlmap .bones circle { fill: rgba(225, 240, 245, .08); }
-.rpgc-hlmap.undead .flesh > *, .rpgc-hlmap.undead .flesh g > * { fill: rgba(190, 215, 230, .02); stroke-dasharray: 3 3; }
-.rpgc-hlmap.undead .bones, .rpgc-hlmap.undead .bones * { stroke: rgba(235, 245, 250, .75); }
-.rpgc-hlmap .hz { cursor: pointer; outline: none; }
-.rpgc-hlmap .hz > *, .rpgc-hlmap .hz g > * { fill: transparent; stroke: transparent; stroke-width: 1.4; }
-.rpgc-hlmap .hz:hover > *, .rpgc-hlmap .hz:hover g > *, .rpgc-hlmap .hz:focus-visible > *, .rpgc-hlmap .hz:focus-visible g > * { stroke: rgba(225, 240, 245, .7); }
-.rpgc-hlmap .hz.hurt > *, .rpgc-hlmap .hz.hurt g > * { fill: color-mix(in srgb, var(--hz) 55%, transparent); stroke: var(--hz); filter: url(#hlglow); }
-.rpgc-hlmap .hz.sel > *, .rpgc-hlmap .hz.sel g > * { stroke: #fff; stroke-width: 2; stroke-dasharray: 4 2; }
-.rpgc-hlmap .lockmark { font-size: 11px; text-anchor: middle; pointer-events: none; }
-.rpgc-hlcaps { display: grid; gap: 5px; }
-.rpgc-hlcap { display: grid; grid-template-columns: minmax(0, 100px) minmax(24px, 1fr) minmax(0, 40px); align-items: center; gap: 6px; font-size: 12.5px; } .rpgc-hlcap .lbl { min-width: 0; overflow-wrap: break-word; }
-.rpgc-hlcap .bar { height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 12%, transparent); overflow: hidden; }
-.rpgc-hlcap .bar i { display: block; height: 100%; background: #4fbf7a; border-radius: inherit; }
-.rpgc-hlcap.low .bar i { background: #e0a33a; } .rpgc-hlcap.crit .bar i { background: #e0443e; }
-.rpgc-hlcap .val { text-align: right; font-variant-numeric: tabular-nums; }
-.rpgc-hlcap .why { grid-column: 1 / -1; margin-top: -3px; color: var(--lumiverse-text-dim, #888); font-size: 11px; }
-.rpgc-hlmeters { flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.rpgc-hllocks { margin: 8px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #b3122e; background: color-mix(in srgb, #b3122e 12%, transparent); }
-.rpgc-hllocks ul { margin: 4px 0; padding-left: 18px; } .rpgc-hllocks small { color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-hlwounds li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
-.rpgc-hlwounds .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--hz); box-shadow: 0 0 6px var(--hz); flex: none; }
-.rpgc-hltray { flex-wrap: wrap; gap: 4px; }
-.rpgc-racetry { flex-wrap: wrap; gap: 4px; margin: 6px 0; } .rpgc-racetry .lbl { font-size: 12px; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-racelegend { list-style: none; margin: 0; padding: 0; font-size: 12.5px; } .rpgc-racelegend li { margin: 3px 0; }
-.rpgc-racelegend li.hid b { text-decoration: underline dashed; } .rpgc-racelegend .rpgc-chip { margin-left: 6px; font-size: 10.5px; }
+/* the zone figure (markup change M2): every zone in its status colour (green fine, amber hurt, red badly hurt, grey dashed missing),
+   a soft glow in that colour; the marks on top; a lock beside. Colours from the tokens, never from the SVG. */
+.rpgc .rpgc-hlmap .gfig .hz { filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--hz-c, var(--hud-ok)) 70%, transparent)); cursor: pointer; outline: none; }
+.rpgc .rpgc-hlmap .gfig .hz > *, .rpgc .rpgc-hlmap .gfig .hz g > * { fill: color-mix(in srgb, var(--hud-ok) 14%, transparent); stroke: var(--hud-ok); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rpgc .rpgc-hlmap .gfig .hz.s-warn { --hz-c: var(--hud-warn); }
+.rpgc .rpgc-hlmap .gfig .hz.s-warn > *, .rpgc .rpgc-hlmap .gfig .hz.s-warn g > * { fill: color-mix(in srgb, var(--hud-warn) 42%, transparent); stroke: var(--hud-warn); }
+.rpgc .rpgc-hlmap .gfig .hz.s-danger { --hz-c: var(--hud-danger); }
+.rpgc .rpgc-hlmap .gfig .hz.s-danger > *, .rpgc .rpgc-hlmap .gfig .hz.s-danger g > * { fill: color-mix(in srgb, var(--hud-danger) 38%, transparent); stroke: var(--hud-danger); }
+.rpgc .rpgc-hlmap .gfig .hz.s-missing { filter: none; }
+.rpgc .rpgc-hlmap .gfig .hz.s-missing > *, .rpgc .rpgc-hlmap .gfig .hz.s-missing g > * { fill: none; stroke: var(--hud-missing); stroke-dasharray: 3 3; }
+.rpgc .rpgc-hlmap .gfig .hz.far > *, .rpgc .rpgc-hlmap .gfig .hz.far g > * { opacity: .7; }
+.rpgc .rpgc-hlmap .gfig .hz:is(:hover, :focus-visible) > *, .rpgc .rpgc-hlmap .gfig .hz:is(:hover, :focus-visible) g > * { stroke-width: 2.6; }
+.rpgc .rpgc-hlmap .gfig .hz.sel > *, .rpgc .rpgc-hlmap .gfig .hz.sel g > * { stroke: #fff; stroke-width: 2.4; stroke-dasharray: 4 2; }
+.rpgc .rpgc-hlmap .gfig.spirit .hz > *, .rpgc .rpgc-hlmap .gfig.spirit .hz g > * { stroke-dasharray: 4 3; fill: color-mix(in srgb, var(--hud-ok) 6%, transparent); }
+.rpgc-hlmap .gfig .mk, .rpgc-hlmap .gfig .locks, .rpgc-hlmap .gfig .part, .rpgc-hlmap .gfig .wisp, .rpgc-hlmap .gfig .core { pointer-events: none; }
+.rpgc-hlmap .gfig :is(.mk-crack, .mk-cut) { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: bevel; stroke-linecap: round; }
+.rpgc-hlmap .gfig .mk-gap { stroke: var(--hud-bg); stroke-width: 3.6; }
+.rpgc-hlmap .gfig .mk-splint { fill: #f1dfb6; stroke: none; }
+.rpgc-hlmap .gfig .mk-mend { fill: none; stroke: var(--hud-warn); stroke-width: 1.8; }
+.rpgc-hlmap .gfig .mk-crooked { fill: none; stroke: #c8d0d8; stroke-width: 1.8; stroke-linejoin: round; }
+.rpgc-hlmap .gfig .mk-dress { fill: none; stroke: #fff4d6; stroke-width: 1.6; stroke-linecap: round; }
+.rpgc-hlmap .gfig .mk-dress.mk-dirty { stroke: #b48a4e; stroke-dasharray: 2 1.5; }
+.rpgc-hlmap .gfig .mk-drop { fill: var(--hud-danger); stroke: #fff; stroke-width: .8; }
+.rpgc-hlmap .gfig .mk-sprain { fill: none; stroke: #fff4d6; stroke-width: 1.4; stroke-linecap: round; }
+.rpgc-hlmap .gfig .mk-bruise { fill: color-mix(in srgb, #8f63c9 75%, transparent); stroke: none; }
+.rpgc-hlmap .gfig .mk-infect { fill: #cfe35a; stroke: none; }
+.rpgc-hlmap .gfig .mk-scar { fill: none; stroke: color-mix(in srgb, #ffffff 75%, var(--hud-ok)); stroke-width: 1.4; stroke-linecap: round; }
+.rpgc-hlmap .gfig .mk-notch { stroke: var(--hud-warn); stroke-width: 2; stroke-linecap: round; }
+.rpgc-hlmap .gfig .mk-lock rect { fill: #f2b70f; stroke: none; } .rpgc-hlmap .gfig .mk-lock path { stroke: #f2b70f; stroke-width: 1.8; } .rpgc-hlmap .gfig .mk-lock .mk-lock-hole { fill: #3a2a00; }
+.rpgc-hlmap .gfig .part { fill: none; stroke: var(--hud-ok); stroke-width: 1.4; opacity: .85; vector-effect: non-scaling-stroke; }
+.rpgc-hlmap .gfig .core { fill: #fff8e0; filter: drop-shadow(0 0 6px var(--hud-warn)); }
+.rpgc-hlmap .gfig .wisp { fill: none; stroke: color-mix(in srgb, var(--hud-ok) 45%, transparent); stroke-width: 6; stroke-linecap: round; filter: blur(3px); }
+/* the light themes: the crack and the cut are drawn dark on the paper */
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlmap .gfig :is(.mk-crack, .mk-cut) { stroke: #1b1b1b; }
+/* the capacity panel: an inset panel (b1) of rows, name / line meter + value / reason (b5) */
+.rpgc .rpgc-hlcaps { display: grid; grid-column: 2; grid-row: 1; gap: 0; padding: var(--hud-s1) var(--hud-s3); align-content: start;
+  border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+.rpgc .rpgc-hlside > :not(.rpgc-hlcaps) { grid-column: 1 / -1; }
+.rpgc .rpgc-hlcap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lbl lbl" "bar val" "why why"; gap: 2px var(--hud-s2); padding: var(--hud-s2) 0;
+  border-bottom: var(--hud-bw) solid var(--hud-line-soft); font-size: var(--hud-fs-m); align-items: center; }
+.rpgc .rpgc-hlcap:last-child { border-bottom: 0; }
+.rpgc .rpgc-hlcap .lbl { grid-area: lbl; min-width: 0; font-weight: var(--hud-w-bold); color: var(--hud-text); overflow-wrap: break-word; }
+.rpgc .rpgc-hlcap .bar { grid-area: bar; height: 12px; border-radius: 0; overflow: visible; background: linear-gradient(var(--hud-track), var(--hud-track)) center / 100% var(--hud-meter) no-repeat; margin-right: 6px; }
+.rpgc .rpgc-hlcap .bar i { display: block; position: relative; height: var(--hud-meter); margin-top: calc((12px - var(--hud-meter)) / 2); background: var(--hud-ok); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-ok) 55%, transparent); border-radius: 2px; }
+.rpgc .rpgc-hlcap .bar i::after { content: ''; position: absolute; right: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--hud-ok); box-shadow: 0 0 8px var(--hud-ok); }
+.rpgc .rpgc-hlcap.low .bar i, .rpgc .rpgc-hlcap.low .bar i::after { background: var(--hud-warn); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-warn) 60%, transparent); }
+.rpgc .rpgc-hlcap.crit .bar i, .rpgc .rpgc-hlcap.crit .bar i::after { background: var(--hud-danger); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-danger) 60%, transparent); }
+.rpgc .rpgc-hlcap .val { grid-area: val; text-align: right; font-size: var(--hud-fs-s); color: var(--hud-text); font-variant-numeric: tabular-nums; }
+.rpgc .rpgc-hlcap .why { grid-area: why; margin: 0; color: var(--hud-text-2); font-size: var(--hud-fs-s); overflow-wrap: break-word; }
+.rpgc .rpgc-hlmeters { flex-wrap: wrap; gap: var(--hud-s2); margin-top: 0; }
+.rpgc .rpgc-hlside > .rpgc-mini { justify-self: start; color: var(--hud-text-2); }
+/* the locks box: clearly red (R2 body-wounds-2, b6) */
+.rpgc .rpgc-hllocks { margin: 0; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-danger); border-radius: var(--hud-r-panel); background: color-mix(in srgb, var(--hud-danger) 16%, var(--hud-glass));
+  box-shadow: 0 0 16px -6px var(--hud-danger), inset 0 1px 0 color-mix(in srgb, var(--hud-danger) 40%, transparent); color: var(--hud-text); }
+.rpgc .rpgc-hllocks > b { font-size: var(--hud-fs-l); }
+.rpgc-hllocks ul { margin: var(--hud-s1) 0; padding-left: 18px; } .rpgc .rpgc-hllocks small { color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+/* the wound rows: dot, part name, text, status chip, healing bar, text buttons (R2 body-wounds-2) */
+.rpgc .rpgc-hlwounds { gap: 0; }
+.rpgc .rpgc-hlwounds > li { display: flex; align-items: baseline; flex-wrap: wrap; padding: var(--hud-s2) 0; border-bottom: var(--hud-bw) solid var(--hud-line-soft); gap: var(--hud-s1) var(--hud-s2); }
+.rpgc .rpgc-hlwounds > li:last-child { border-bottom: 0; }
+.rpgc .rpgc-hlwounds .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hz); box-shadow: 0 0 6px var(--hz); flex: none; align-self: center; }
+.rpgc .rpgc-hlwounds .grow b { font-size: var(--hud-fs-l); }
+.rpgc .rpgc-hlwounds .rpgc-hlfix .rpgc-mini { color: var(--hud-text-2); padding: 0 var(--hud-s2) 0 0; }
+.rpgc-hltray { flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-racetry { flex-wrap: wrap; gap: var(--hud-s2); margin: var(--hud-s2) 0; } .rpgc-racetry .lbl { font-size: var(--hud-fs-m); color: var(--hud-text-2); }
+.rpgc-racelegend { list-style: none; margin: 0; padding: 0; font-size: var(--hud-fs-m); } .rpgc-racelegend li { margin: var(--hud-s1) 0; }
+.rpgc-racelegend li.hid b { text-decoration: underline dashed; } .rpgc-racelegend .rpgc-chip { margin-left: var(--hud-s2); font-size: var(--hud-fs-s); }
 @container (max-width: 360px) { .rpgc-racebody { grid-template-columns: minmax(0, 1fr); } .rpgc-racepic { max-width: 160px; margin: 0 auto; } }
 /* ───────── 2.3: the wide window ───────── */
-.rpgc-wide-back { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.5); }
+.rpgc-wide-back { position: fixed; inset: 0; z-index: 9000; background: rgba(2, 6, 12, .62); }
 .rpgc-wide-box { --rpgc-vw: var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1))); --rpgc-vh: var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1)));
     position: fixed; z-index: 9001; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(1180px, calc(var(--rpgc-vw) * .94)); height: min(880px, calc(var(--rpgc-vh) * .9));
-    display: flex; border-radius: 16px; overflow: hidden; background: var(--lumiverse-bg, #15151b); border: 1px solid var(--lumiverse-border, #333);
-    box-shadow: 0 30px 80px -20px rgba(0,0,0,.85); container: rpgc-wide / inline-size; }
+    display: flex; border-radius: 16px; overflow: hidden; background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line);
+    box-shadow: var(--hud-shadow-float), 0 0 0 1px rgba(0, 0, 0, .4); container: rpgc-wide / inline-size; }
 .rpgc-wide-back[hidden], .rpgc-wide-box[hidden], .rpgc-launch[hidden] { display: none !important; }
-.rpgc.rpgc-is-wide { flex: 1; min-width: 0; height: 100%; padding: 0; gap: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: hidden; }
-.rpgc-rail { display: flex; flex-direction: column; gap: 3px; padding: 14px 10px; min-width: 62px; box-sizing: border-box; overflow-y: auto;
-    border-right: 1px solid var(--lumiverse-border, #333); background: color-mix(in srgb, var(--lumiverse-text, #ddd) 3.5%, transparent); }
-.rpgc-rail.labels { width: 200px; }
-.rpgc-rail button { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px;
-    background: transparent; color: var(--lumiverse-text-muted, #aaa); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
-.rpgc-rail button:hover { background: color-mix(in srgb, var(--lumiverse-text, #ddd) 7%, transparent); color: var(--lumiverse-text, #ddd); }
-.rpgc-rail button[aria-current="page"] { background: color-mix(in srgb, var(--hud-accent, #8c82ff) 18%, transparent);
-    border-color: color-mix(in srgb, var(--hud-accent, #8c82ff) 50%, transparent); color: var(--hud-accent, #8c82ff); }
-.rpgc-rail button.empty:not([aria-current="page"]) { opacity: .5; }
-.rpgc-rail .ico { flex: 0 0 22px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; }
+.rpgc.rpgc-is-wide { flex: 1; min-width: 0; height: 100%; padding: 0; gap: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: hidden; border-radius: 0;
+  background: radial-gradient(70% 40% at 60% 0%, color-mix(in srgb, var(--hud-accent) 8%, transparent), transparent 70%), var(--hud-bg); }
+.rpgc-rail { display: flex; flex-direction: column; gap: var(--hud-s1); padding: var(--hud-s3) var(--hud-s2); min-width: 62px; box-sizing: border-box; overflow-y: auto;
+    border-right: var(--hud-bw) solid var(--hud-line); background: color-mix(in srgb, var(--hud-accent) 4%, var(--hud-glass)); }
+.rpgc-rail.labels { width: 216px; }
+.rpgc-rail button { display: flex; align-items: center; gap: var(--hud-s3); width: 100%; box-sizing: border-box; min-height: 44px; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid transparent; border-radius: var(--hud-r-ctl);
+    background: transparent; color: var(--hud-text); font: inherit; font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); text-align: left; cursor: pointer; }
+.rpgc-rail button:hover { background: color-mix(in srgb, var(--hud-accent) 10%, transparent); color: var(--hud-text); }
+.rpgc-rail button[aria-current="page"] { color: var(--hud-text); border-color: var(--hud-accent); background: color-mix(in srgb, var(--hud-accent) 22%, var(--hud-glass));
+    box-shadow: 0 0 14px -3px var(--hud-glow), inset 0 1px 0 color-mix(in srgb, #fff 20%, transparent); }
+.rpgc-rail button[aria-current="page"] .ico { color: var(--hud-accent-text); }
+.rpgc-rail button.empty:not([aria-current="page"]) { color: var(--hud-text-3); }
+.rpgc-rail .ico { flex: 0 0 22px; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--hud-text-2); }
 .rpgc-rail .ico svg { width: 20px; height: 20px; display: block; }
-.rpgc-rail .ico img { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud-accent, #8c82ff) 70%, transparent); }
-.rpgc-rail .n { margin-left: auto; font-size: 11px; padding: 0 7px; border-radius: 99px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 10%, transparent); }
+.rpgc-rail .ico img { width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 0 0 2px var(--hud-accent); }
+.rpgc-rail .n { margin-left: auto; font-size: var(--hud-fs-xs); padding: 0 7px; border-radius: 99px; background: var(--hud-accent-soft); color: var(--hud-text); font-family: var(--hud-mono); }
 .rpgc-rail:not(.labels) .lbl, .rpgc-rail:not(.labels) .n { display: none; }
-.rpgc-rail:not(.labels) button { justify-content: center; padding: 9px; }
-.rpgc-rail .sep { height: 1px; margin: 7px 4px; background: var(--lumiverse-border, #333); }
+.rpgc-rail:not(.labels) button { justify-content: center; padding: var(--hud-s2); }
+.rpgc-rail .sep { height: 1px; margin: var(--hud-s2) var(--hud-s1); background: var(--hud-line); flex: none; }
 .rpgc-rail .grow { flex: 1; }
 /* a very narrow wide window (a small phone at a large UI scale) puts the pages in a row on top, as the host does with its
    own tabs on phones, so the page keeps the whole width (UI4-23) */
 @container rpgc-wide (max-width: 340px) {
   .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   /* the pages wrap onto more rows instead of scrolling sideways with nothing to say there are more (the cue the scroller never had) */
-  .rpgc-rail, .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: 6px 8px; overflow: visible; border-right: 0; border-bottom: 1px solid var(--lumiverse-border, #333); }
+  .rpgc-rail, .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
   .rpgc-rail button { width: auto; flex: none; }
   .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
 }
 .rpgc-wmain { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; container: rpgc-main / inline-size; }
-.rpgc-whead { display: flex; align-items: center; gap: 14px; padding: 18px 22px 14px; border-bottom: 1px solid var(--lumiverse-border, #333);
-    background: linear-gradient(115deg, color-mix(in srgb, var(--hud-accent, #8c82ff) 16%, transparent), transparent 62%); }
-.rpgc-whead .pico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--hud-accent, #8c82ff);
-    border: 1px solid color-mix(in srgb, var(--hud-accent, #8c82ff) 45%, transparent); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 13%, transparent); }
+.rpgc-whead { display: flex; align-items: center; gap: 14px; padding: var(--hud-s4) var(--hud-s5) var(--hud-s3); border-bottom: var(--hud-bw) solid var(--hud-line);
+    background: linear-gradient(115deg, color-mix(in srgb, var(--hud-accent) 12%, transparent), transparent 60%); }
+.rpgc-whead .pico { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--hud-accent-text);
+    border: var(--hud-bw) solid var(--hud-accent-line); background: color-mix(in srgb, var(--hud-accent) 12%, transparent); box-shadow: 0 0 12px -4px var(--hud-glow); }
 .rpgc-whead .pico svg { width: 22px; height: 22px; }
 .rpgc-whead .ttl { flex: 1 1 auto; min-width: 0; }
-.rpgc-whead h2 { position: relative; margin: 0; font-size: 20px; line-height: 1.2; }
-.rpgc-whead h2::before { content: ''; position: absolute; left: 0; top: -8px; width: 24px; height: 3px; border-radius: 3px; background: var(--hud-accent, #8c82ff); }
-.rpgc-whead .sub { margin: 3px 0 0; font-size: 12.5px; color: var(--lumiverse-text-muted, #aaa); }
-/* the header's tools stay on one line: the mode label shrinks (…) before anything wraps (UI4-9) */
-.rpgc-whead .acts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
+.rpgc-whead h2 { position: relative; margin: 0; font-size: var(--hud-fs-xl); font-weight: var(--hud-w-heavy); color: var(--hud-text); line-height: 1.2; }
+.rpgc-whead h2::before { content: ''; position: absolute; left: 0; top: -8px; width: 24px; height: 3px; border-radius: 3px; background: var(--hud-accent); box-shadow: 0 0 8px var(--hud-glow); }
+.rpgc-whead .sub { margin: 3px 0 0; font-size: var(--hud-fs-m); color: var(--hud-text-2); }
+/* the header's tools stay on one line: the mode label shrinks and wraps, never cut (UI4-9, design contract d2) */
+.rpgc-whead .acts { margin-left: auto; display: flex; align-items: center; gap: var(--hud-s2); flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
 .rpgc-whead .acts .rpgc-top { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; }
-.rpgc-whead .acts .rpgc-top .rpgc-mode { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rpgc-whead .acts .rpgc-top .rpgc-mode { flex: 0 1 auto; min-width: 0; white-space: normal; }
 .rpgc-whead .xbtn, .rpgc-whead .dockbtn { flex: none; }
-.rpgc-whead .xbtn, .rpgc-whead .dockbtn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--lumiverse-border, #444); background: transparent; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
-.rpgc-whead .xbtn:hover, .rpgc-whead .dockbtn:hover { border-color: var(--hud-accent, #8c82ff); }
+.rpgc-whead .xbtn, .rpgc-whead .dockbtn { width: 34px; height: 34px; border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-glass-2); color: var(--hud-text); font-size: 18px; line-height: 1; cursor: pointer; }
+.rpgc-whead .xbtn:hover, .rpgc-whead .dockbtn:hover { border-color: var(--hud-accent); box-shadow: 0 0 10px -3px var(--hud-glow); }
 .rpgc-whead .dockbtn { font-size: 16px; }
-.rpgc-wbody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 30px; display: flex; flex-direction: column; gap: 12px; }
-.rpgc-wlead { display: flex; flex-direction: column; gap: 8px; }
-.rpgc-wcols { columns: 2 420px; column-gap: 16px; }
+.rpgc-wbody { flex: 1; min-height: 0; overflow-y: auto; padding: var(--hud-s4) var(--hud-s5) var(--hud-s6); display: flex; flex-direction: column; gap: var(--hud-s3); }
+.rpgc-wlead { display: flex; flex-direction: column; gap: var(--hud-s2); }
+/* two columns once the page has 840px (2 x 412 + the 16px gap; contract d, wide window): the window flips at about the same width as before the new rail and padding */
+.rpgc-wcols { columns: 2 412px; column-gap: 16px; }
 .rpgc-wcols > * { break-inside: avoid; margin: 0 0 14px; }
 .rpgc-wcols.solo { columns: auto; }
 .rpgc-wcols.solo .rpgc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; align-items: start; }
 .rpgc-wone { width: 100%; max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.rpgc-wbody .rpgc-sec { border-radius: 12px; }
-.rpgc-wbody .rpgc-sec > summary { padding: 11px 14px; font-size: 14px; }
-.rpgc-wempty { border: 1px dashed var(--lumiverse-border, #444); border-radius: 12px; padding: 22px; text-align: center; color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-wbody .rpgc-sec { border-radius: var(--hud-r-card); }
+.rpgc-wbody .rpgc-sec > summary { padding: var(--hud-s2) var(--hud-s4); font-size: var(--hud-fs-l); }
+.rpgc-wempty { border: var(--hud-bw) dashed var(--hud-line-soft); border-radius: var(--hud-r-panel); padding: var(--hud-s5); text-align: center; color: var(--hud-text-2); }
 /* the round button (and Perch on the screen) waits above the chat's input bar on every width (UI4-34). Lumiverse's
    composer floats 12px over the bottom edge and is about 90px tall (action row 26 + gap 6 + input row 40 + padding 8/10:
    frontend/src/components/chat/InputArea.module.css), so 112px clears it with room to spare. */
 .rpgc-launch { --rpgc-vw: var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1)));
     position: fixed; z-index: 8999; right: 18px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); width: 54px; height: 54px; padding: 0; border-radius: 50%; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--hud-accent, #8c82ff);
-    border: 2px solid var(--hud-accent, #8c82ff); background: var(--lumiverse-bg, #15151b); box-shadow: 0 10px 26px -10px rgba(0,0,0,.8);
+    display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--hud-accent-text);
+    border: 2px solid var(--hud-accent); background: var(--hud-bg-2); box-shadow: 0 0 18px -4px var(--hud-glow), 0 10px 26px -10px rgba(0, 0, 0, .8);
     touch-action: none; user-select: none; -webkit-user-select: none; }
-.rpgc-launch img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rpgc-launch img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .rpgc-launch svg { width: 24px; height: 24px; }
-.rpgc-launch.dragging { cursor: grabbing; transform: scale(1.06); transition: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--hud-accent, #8c82ff) 45%, transparent), 0 14px 30px -10px rgba(0,0,0,.85); }
-.rpgc-launch:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hud-accent, #8c82ff) 30%, transparent), 0 10px 26px -10px rgba(0,0,0,.8); }
+.rpgc-launch.dragging { cursor: grabbing; transform: scale(1.06); transition: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--hud-accent) 45%, transparent), 0 14px 30px -10px rgba(0,0,0,.85); }
+.rpgc-launch:hover { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hud-accent) 30%, transparent), 0 0 18px -4px var(--hud-glow), 0 10px 26px -10px rgba(0,0,0,.8); }
 @media (max-width: 760px) {
   .rpgc-wide-box { left: 0; top: 0; transform: none; width: var(--rpgc-vw); height: var(--rpgc-vh); border-radius: 0; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
   .rpgc-rail.labels { width: auto; } .rpgc-rail .lbl, .rpgc-rail .n { display: none; } .rpgc-rail button { justify-content: center; }
@@ -1284,12 +1431,12 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   /* 2.8: one column on phones (the wide window and Settings stack instead of squeezing two) */
   .rpgc-wcols { columns: 1 !important; } .rpgc-wcols.solo .rpgc-cards, .rpgc-wbody .rpgc-cards { grid-template-columns: 1fr !important; }
   .rpgc-wbody { padding: 10px 10px 24px; } .rpgc-scene { grid-template-columns: 1fr; }
-  .rpgc-settabs { flex-wrap: nowrap; overflow-x: auto; } .rpgc-settab { flex: 0 0 auto; }
+  .rpgc-settabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; } .rpgc-settab { flex: 0 0 auto; }
   .rpgc-plan svg { max-height: 360px; }
 }
 /* ───────── 2.3: the clock ───────── */
 .rpgc-dial { flex-wrap: wrap; position: relative; }
-.rpgc-scene { position: relative; flex: 1 0 100%; height: 58px; border-radius: 9px; overflow: hidden; background: linear-gradient(var(--sky-a, #4e95dc), var(--sky-b, #bfe1f6)); }
+.rpgc-scene { position: relative; flex: 1 0 100%; height: 58px; border-radius: var(--hud-r-ctl); overflow: hidden; background: linear-gradient(var(--sky-a, #4e95dc), var(--sky-b, #bfe1f6)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-accent) 30%, transparent); }
 .rpgc-scene .orb { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; }
 .rpgc-scene .orb.sun { background: #ffe9a3; box-shadow: 0 0 10px 4px rgba(255,214,120,.65); }
 .rpgc-scene .orb.moon { background: #f2f0e6; box-shadow: 0 0 8px 2px rgba(240,240,255,.35); }
@@ -1308,7 +1455,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-scene.night .ground, .rpgc-scene.dusk .ground { filter: brightness(.45); }
 .rpgc-scene.night.winter .ground, .rpgc-scene.dusk.winter .ground { filter: brightness(.8) saturate(.7); }
 .rpgc-scene .speck { position: absolute; bottom: 4px; width: 3px; height: 3px; border-radius: 50%; }
-.rpgc-scene .tag { position: absolute; right: 7px; top: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.rpgc-scene .tag { position: absolute; right: 7px; top: 5px; font-size: var(--hud-fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
 @keyframes rpgc-twinkle { 50% { opacity: .25; } }
 @keyframes rpgc-cloud { from { transform: translateX(0); } to { transform: translateX(60px); } }
 @keyframes rpgc-drop { to { transform: translate(-4px, 76px); } }
@@ -1316,44 +1463,45 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 @keyframes rpgc-mist { to { transform: translateX(8%); } }
 @keyframes rpgc-gust { from { transform: translateX(-60px); } to { transform: translateX(420px); } }
 @media (prefers-reduced-motion: reduce) { .rpgc-scene *, .rpgc-lcd .col { animation: none !important; } }
-.rpgc-dial .face.astro { color: var(--hud-accent, #d4a437); }
+.rpgc-dial .face.astro { color: var(--hud-accent-text); }
 .rpgc-dial.digital .face { flex: 0 0 auto; width: auto; height: auto; }
-.rpgc-lcd { position: relative; padding: 8px 12px 9px; border-radius: 10px; min-width: 132px; box-sizing: border-box;
-    border: 1px solid color-mix(in srgb, var(--hud-accent, #8c82ff) 55%, transparent);
-    background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--lumiverse-text, #ddd) 4%, transparent) 0 1px, transparent 1px 3px), color-mix(in srgb, var(--lumiverse-text, #ddd) 5%, transparent); }
-.rpgc-lcd .digits { position: relative; display: block; font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 34px; font-weight: 300;
-    line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums; color: var(--hud-accent, #8c82ff); }
+.rpgc-lcd { position: relative; padding: 8px 12px 9px; border-radius: var(--hud-r-panel); min-width: 132px; box-sizing: border-box;
+    border: var(--hud-bw) solid var(--hud-accent-line);
+    background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--hud-text) 4%, transparent) 0 1px, transparent 1px 3px), var(--hud-field); }
+.rpgc-lcd .digits { position: relative; display: block; font-family: var(--hud-mono); font-size: 34px; font-weight: 300;
+    line-height: 1; letter-spacing: .04em; font-variant-numeric: tabular-nums slashed-zero; color: var(--hud-accent-text); }
 .rpgc-lcd .ghost { position: absolute; left: 0; top: 0; opacity: .08; }
 .rpgc-lcd .col { animation: rpgc-blink 2s steps(1) infinite; }
 @keyframes rpgc-blink { 50% { opacity: .25; } }
 .rpgc-lcd .hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; margin-top: 7px; }
-.rpgc-lcd .hours i { height: 4px; border-radius: 1px; background: color-mix(in srgb, var(--lumiverse-text, #ddd) 14%, transparent); }
-.rpgc-lcd .hours i.past { background: color-mix(in srgb, var(--hud-accent, #8c82ff) 55%, transparent); }
-.rpgc-lcd .hours i.now { background: var(--hud-accent, #8c82ff); }
+.rpgc-lcd .hours i { height: 4px; border-radius: 1px; background: color-mix(in srgb, var(--hud-text) 14%, transparent); }
+.rpgc-lcd .hours i.past { background: color-mix(in srgb, var(--hud-accent) 55%, transparent); }
+.rpgc-lcd .hours i.now { background: var(--hud-accent); }
 .rpgc-dial.digital .big b, .rpgc-dial.game .big b, .rpgc-dial.pixel .big b { display: none; }
-.rpgc-dial .face.game { color: var(--hud-accent, #8c82ff); }
-.rpgc-dial .face.crystal { color: var(--lumiverse-text-dim, #777); }
+.rpgc-dial .face.game { color: var(--hud-accent-text); }
+.rpgc-dial .face.crystal { color: var(--hud-text-3); }
 /* icon | weather (wraps in its own cell) | temperature | ▾, every part on the first line's baseline (UI4-11) */
-.rpgc-dial .read .wx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px 8px; min-width: 0; margin-top: 4px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--lumiverse-border, #3a3a48); background: var(--lumiverse-fill-subtle, rgba(255,255,255,.03)); font-size: 13px; }
+.rpgc-dial .read .wx { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: baseline; gap: 2px 8px; min-width: 0; margin-top: 4px; padding: 5px 9px; border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-field); font-size: var(--hud-fs-m); }
 .rpgc-dial .read .wx > * { grid-row: 1; }
 .rpgc-dial .read .wx .ico { grid-column: 1; font-size: 16px; line-height: 1; }
 .rpgc-dial .read .wx .w { grid-column: 2; min-width: 0; overflow-wrap: break-word; }
-.rpgc-dial .read .wx .t { grid-column: 3; font-variant-numeric: tabular-nums; font-size: 15px; white-space: nowrap; }
-.rpgc-dial .read button.wx { font: inherit; color: inherit; background: none; cursor: pointer; text-align: left; width: 100%; }
-.rpgc-dial .read button.wx:hover, .rpgc-dial .read button.wx.on { border-color: var(--hud-accent, #8c82ff); }
-.rpgc-dial .read .wx .more { grid-column: 4; opacity: .6; font-size: 11px; }
-.rpgc-wxd { flex: 1 0 100%; display: grid; gap: 4px; margin-top: 4px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--lumiverse-border, #3a3a48); background: var(--lumiverse-fill-subtle, rgba(255,255,255,.03)); font-size: 12px; }
+.rpgc-dial .read .wx .t { grid-column: 3; font-variant-numeric: tabular-nums; font-size: 15px; }
+.rpgc-dial .read button.wx { font: inherit; color: inherit; cursor: pointer; text-align: left; width: 100%; }
+.rpgc-dial .read button.wx:hover, .rpgc-dial .read button.wx.on { border-color: var(--hud-accent); }
+.rpgc-dial .read .wx .more { grid-column: 4; color: var(--hud-text-2); font-size: var(--hud-fs-xs); }
+.rpgc-wxd { flex: 1 0 100%; display: grid; gap: var(--hud-s1); margin-top: var(--hud-s1); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s2) var(--hud-s3);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); font-size: var(--hud-fs-s); }
 .rpgc-wxd .r { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: baseline; }
-.rpgc-wxd .k { color: var(--lumiverse-text-dim, #888); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-.rpgc-wxd .r.dim .v { color: var(--lumiverse-text-muted, #aaa); }
+.rpgc-wxd .k { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc-wxd .r.dim .v { color: var(--hud-text-2); }
 .rpgc-easy .rpgc-wxd { font-size: 14px; } .rpgc-easy .rpgc-wxd .k { text-transform: none; letter-spacing: 0; }
 /* ───────── 2.3: letters, notes, books and texts in the panel ───────── */
-.rpgc-shelf { display: flex; flex-wrap: wrap; gap: 5px; }
-.rpgc-shelf button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 10px; border-radius: 99px; cursor: pointer; font: inherit; font-size: 12px;
-    border: 1px solid var(--lumiverse-border, #444); background: transparent; color: var(--lumiverse-text-muted, #aaa); }
-.rpgc-shelf button[aria-pressed="true"] { border-color: var(--hud-accent, #8c82ff); color: var(--lumiverse-text, #ddd); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 14%, transparent); }
-.rpgc-shelf button .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
-.rpgc-paper { position: relative; margin-top: 8px; padding: 16px 18px; font-size: 14px; line-height: 1.65; border-radius: 4px; box-shadow: 0 10px 22px -14px rgba(0,0,0,.8); }
+.rpgc-shelf { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc-shelf button { display: inline-flex; align-items: center; gap: var(--hud-s2); max-width: 100%; min-height: var(--hud-ctl-h); padding: var(--hud-s1) var(--hud-s3); border-radius: var(--hud-r-pill); cursor: pointer; font: inherit; font-size: var(--hud-fs-m); text-align: left;
+    border: var(--hud-bw) solid var(--hud-line-field); background: color-mix(in srgb, var(--hud-accent) 6%, var(--hud-glass)); color: var(--hud-text); }
+.rpgc-shelf button[aria-pressed="true"] { border-color: var(--hud-accent); background: var(--hud-accent-soft); box-shadow: 0 0 14px -3px var(--hud-glow); }
+.rpgc-shelf button .t { min-width: 0; overflow-wrap: anywhere; }   /* no truncation: the title wraps inside the chip (was an ellipsis at 220px) */
+.rpgc-paper { position: relative; margin-top: 8px; padding: 16px 18px; font-size: 14px; line-height: 1.65; border-radius: 4px; box-shadow: 0 12px 26px -14px rgba(0,0,0,.9); }
 .rpgc-paper .ph { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; font-size: 11.5px; letter-spacing: .04em; }
 .rpgc-paper .ph .kd { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
 .rpgc-paper .ph .wh { margin-left: auto; opacity: .75; }
@@ -1391,83 +1539,91 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-paper.contract .sig { display: flex; flex-direction: column; align-items: center; min-width: 110px; } .rpgc-paper.contract .sig .ink { min-height: 22px; font: 19px 'Segoe Script', 'Brush Script MT', 'Bradley Hand', cursive; }
 .rpgc-paper.contract .sig .line { width: 100%; border-top: 1px solid #5a4630; padding-top: 2px; font-size: 11px; text-align: center; opacity: .75; }
 .rpgc-paper.contract.ended { filter: saturate(.55); }
-.rpgc-papertools { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; } .rpgc-sealrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; } .rpgc-sealrow select { font: inherit; font-size: 12px; }
+.rpgc-papertools { display: flex; flex-direction: column; gap: var(--hud-s2); margin-top: var(--hud-s4); padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); } .rpgc-sealrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); font-size: var(--hud-fs-m); } .rpgc-sealrow select { font: inherit; font-size: var(--hud-fs-m); }
 /* a line of text with a chip flows as text, so a long line wraps under itself, chip included (UI4-16) */
 .rpgc-plain { list-style: none; padding: 0; margin: 4px 0; } .rpgc-plain li { margin: 3px 0; display: block; }
-.rpgc-grades, .rpgc-contracts { margin-top: 12px; }
+.rpgc-grades, .rpgc-contracts { margin-top: var(--hud-s3); padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
+/* the heading that opens the panel is its header strip (§b1) */
+.rpgc :is(.rpgc-contracts, .rpgc-grades) > h4:first-child { margin: calc(var(--hud-s1) * -1) calc(var(--hud-s3) * -1) var(--hud-s1); padding: 0 var(--hud-s3) var(--hud-s2); border-bottom: var(--hud-bw) solid var(--hud-line-soft); font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); color: var(--hud-text); text-transform: none; letter-spacing: 0; }
+@container (max-width: 320px) { .rpgc :is(.rpgc-papertools, .rpgc-contracts, .rpgc-grades) { padding-left: var(--hud-s2); padding-right: var(--hud-s2); }
+  .rpgc :is(.rpgc-contracts, .rpgc-grades) > h4:first-child { margin-left: calc(var(--hud-s2) * -1); margin-right: calc(var(--hud-s2) * -1); padding-left: var(--hud-s2); padding-right: var(--hud-s2); } }
 .rpgc .rpgc-mini.star.on { color: #f2cb55; }
-.rpgc-offrow { padding: 8px 10px; margin: 6px 0; border: 1px solid color-mix(in srgb, var(--lumiverse-text, #ddd) 16%, transparent); border-radius: 8px; } .rpgc-offrow.here { border-color: #e8b030; }
+.rpgc-offrow { padding: var(--hud-s3); margin: 6px 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+    background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); } .rpgc-offrow.here { border-color: var(--hud-warn); border-top-color: transparent; }
 .rpgc-offrow .head { display: flex; align-items: center; gap: 8px; } .rpgc-offrow .head .rpgc-mini { margin-left: auto; } .rpgc-offrow p { margin: 4px 0; }
-.rpgc-hist li { display: block; font-size: 12.5px; } .rpgc-hist small { opacity: .7; } .rpgc-grades li b { display: inline-block; min-width: 2.2em; color: #c4161c; }
+.rpgc-hist li { display: block; font-size: 12.5px; } .rpgc-hist small { opacity: .7; } .rpgc-grades li b { display: inline-block; min-width: 2.2em; color: var(--hud-danger-text); }
 .rpgc.rpgc-easy .rpgc-paper { font-family: inherit; transform: none; letter-spacing: .03em; line-height: 1.85; }
 /* ───────── 2.3: Harry Potter ───────── */
 /* four glasses in a row; two by two when the card is narrow, so a house name keeps its line (UI4-22) */
 .rpgc-hp-glasses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 @container (max-width: 360px) { .rpgc-hp-glasses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.rpgc-hp-glass { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--lumiverse-border, #444); min-width: 0; }
-.rpgc-hp-glass.mine { border-color: var(--hud-accent, #d4a437); box-shadow: 0 0 0 1px var(--hud-accent, #d4a437) inset; }
-.rpgc-hp-glass .tube { position: relative; width: 16px; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,.25); background: rgba(0,0,0,.25); }
+.rpgc-hp-glass { display: flex; flex-direction: column; align-items: center; gap: 3px; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3) var(--hud-s2);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); min-width: 0; }
+.rpgc-hp-glass.mine { border-color: #f2cf55; border-top-color: #f2cf55; box-shadow: 0 0 12px -3px #f2cf55; }
+.rpgc-hp-glass .tube { position: relative; width: 18px; height: 58px; border-radius: 9px; overflow: hidden; border: var(--hud-bw) solid color-mix(in srgb, var(--hud-text) 35%, transparent); background: rgba(0,0,0,.25); }
 .rpgc-hp-glass .tube i { position: absolute; left: 0; right: 0; bottom: 0; display: block; }
-.rpgc-hp-glass b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.rpgc-hp-glass span { font-size: 10.5px; letter-spacing: .02em; text-transform: uppercase; color: var(--lumiverse-text-muted, #aaa); max-width: 100%; overflow-wrap: break-word; text-align: center; }
+.rpgc-hp-glass b { font-size: 18px; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-hp-glass span { font-size: var(--hud-fs-xs); line-height: 1.25; letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); max-width: 100%; overflow-wrap: break-word; text-align: center; }
 .rpgc-scene { order: -1; }
 .rpgc-paper p, .rpgc-paper .bub { white-space: pre-line; }
-.rpgc-perch-card img { box-shadow: 0 0 0 2px color-mix(in srgb, var(--hud-accent, #8c82ff) 70%, transparent); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 18%, transparent); }
+.rpgc-perch-card img { box-shadow: 0 0 0 2px var(--hud-accent), 0 0 14px -2px var(--hud-glow); background: var(--hud-accent-soft); }
 /* ── 2.5: what the extension costs ── */
 .rpgc-costwrap { position: relative; display: inline-flex; }
-.rpgc-costchip { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 999px; cursor: pointer; border: 1px solid var(--lumiverse-border, #3a3a48); background: var(--lumiverse-fill-subtle, rgba(255,255,255,.04)); color: var(--lumiverse-text, #ddd); }
-.rpgc-costchip .ico { opacity: .7; } .rpgc-costchip .unit { opacity: .6; font-size: 11px; } .rpgc-costchip.on, .rpgc-costchip:hover { border-color: var(--hud-accent, #8c82ff); }
-.rpgc-costpop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(360px, 86vw); padding: 10px 12px; border-radius: 12px; background: var(--lumiverse-bg, #15151b); border: 1px solid var(--lumiverse-border, #3a3a48); box-shadow: 0 10px 30px rgba(0,0,0,.4); color: var(--lumiverse-text, #ddd); font-size: 12px; text-align: left; }
-.rpgc-costpop .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .rpgc-costpop .hd b { font-size: 13px; }
-.rpgc-costpop .x { appearance: none; border: 0; background: none; color: inherit; font-size: 16px; cursor: pointer; opacity: .7; }
-.rpgc-costpop .tot b { font-size: 15px; } .rpgc-costpop .tot span { opacity: .75; }
-.rpgc-costpop .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin: 8px 0; background: rgba(127,127,127,.15); } .rpgc-costpop .bar i { display: block; height: 100%; }
-.rpgc-costpop .rows { display: grid; gap: 3px; } .rpgc-costpop .row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 6px; align-items: baseline; }
-.rpgc-costpop .row .dot { width: 9px; height: 9px; border-radius: 3px; align-self: center; } .rpgc-costpop .row .w { opacity: .55; font-size: 11px; } .rpgc-costpop .row b { text-align: right; min-width: 52px; }
-.rpgc-costpop .sum { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0 4px; padding-top: 6px; border-top: 1px solid var(--lumiverse-border, #3a3a48); }
+.rpgc-costchip { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: var(--hud-fs-s); padding: 3px 9px; border-radius: 999px; cursor: pointer; border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-glass-2); color: var(--hud-text); }
+.rpgc-costchip .ico { color: var(--hud-text-2); } .rpgc-costchip .unit { color: var(--hud-text-2); font-size: var(--hud-fs-xs); } .rpgc-costchip.on, .rpgc-costchip:hover { border-color: var(--hud-accent); }
+.rpgc-costpop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(360px, 86vw); padding: var(--hud-s3); border-radius: var(--hud-r-panel); background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); box-shadow: var(--hud-shadow-float); color: var(--hud-text); font-size: var(--hud-fs-s); text-align: left; }
+.rpgc-costpop .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--hud-s2); } .rpgc-costpop .hd b { font-size: var(--hud-fs-m); }
+.rpgc-costpop .x { appearance: none; border: 0; background: none; color: var(--hud-text-2); font-size: 16px; cursor: pointer; }
+.rpgc-costpop .tot b { font-size: var(--hud-fs-m); font-family: var(--hud-mono); } .rpgc-costpop .tot span { color: var(--hud-text-2); }
+.rpgc-costpop .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin: var(--hud-s2) 0; background: var(--hud-track); } .rpgc-costpop .bar i { display: block; height: 100%; }
+.rpgc-costpop .rows { display: grid; gap: var(--hud-s1); } .rpgc-costpop .row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: var(--hud-s2); align-items: baseline; }
+.rpgc-costpop .row .dot { width: 9px; height: 9px; border-radius: 3px; align-self: center; } .rpgc-costpop .row .w { color: var(--hud-text-3); font-size: var(--hud-fs-xs); } .rpgc-costpop .row b { text-align: right; min-width: 52px; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-costpop .sum { display: flex; gap: var(--hud-s3); flex-wrap: wrap; margin: var(--hud-s2) 0 var(--hud-s1); padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
 .rpgc-whead .rpgc-costpop { left: auto; right: 0; }
 /* ── 2.4: pictures on the settings headings ── */
-.rpgc-sico { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: 0 0 24px; border-radius: 7px; color: var(--hud-accent, #8c82ff); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-accent, #8c82ff) 35%, transparent); }
-.rpgc-sico svg { width: 15px; height: 15px; display: block; }
-.rpgc-wbody .rpgc-sico { width: 28px; height: 28px; flex-basis: 28px; } .rpgc-wbody .rpgc-sico svg { width: 17px; height: 17px; }
+.rpgc-sico { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; color: var(--hud-accent-text); background: color-mix(in srgb, var(--hud-accent) 10%, transparent); box-shadow: inset 0 0 0 1.5px var(--hud-accent-line); }
+.rpgc-sico svg { width: 17px; height: 17px; display: block; }
 /* the top of Settings */
-.rpgc-sethero { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; margin: 4px 0 10px; border-radius: 12px; overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--hud-accent, #8c82ff) 22%, transparent), transparent 72%), var(--lumiverse-fill-subtle, rgba(255,255,255,.03));
-  border: 1px solid color-mix(in srgb, var(--hud-accent, #8c82ff) 32%, transparent); }
-.rpgc-sethero .art { width: 58px; height: 58px; flex: 0 0 58px; color: var(--hud-accent, #8c82ff); } .rpgc-sethero .art svg { width: 100%; height: 100%; display: block; }
-.rpgc-sethero .txt { flex: 1 1 14em; min-width: min(100%, 14em); display: flex; flex-direction: column; gap: 4px; } .rpgc-sethero .txt b { font-size: 15px; }
+.rpgc-sethero { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s3); padding: var(--hud-s3) var(--hud-s4); margin: var(--hud-s1) 0 var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); overflow: hidden;
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(135deg, color-mix(in srgb, var(--hud-accent) 14%, transparent), transparent 72%) border-box, var(--hud-glass-2); }
+.rpgc-sethero .art { width: 58px; height: 58px; flex: 0 0 58px; color: var(--hud-accent-text); filter: drop-shadow(0 0 6px var(--hud-glow)); } .rpgc-sethero .art svg { width: 100%; height: 100%; display: block; }
+.rpgc-sethero .txt { flex: 1 1 14em; min-width: min(100%, 14em); display: flex; flex-direction: column; gap: var(--hud-s1); } .rpgc-sethero .txt b { font-size: var(--hud-fs-l); }
 .rpgc-sethero input { width: 100%; box-sizing: border-box; margin-top: 2px; }
 .rpgc-sethero .perch { width: 44px; height: 44px; flex: 0 0 44px; align-self: flex-end; image-rendering: auto; }
 .rpgc-wbody .rpgc-sethero { margin: 0; }
 /* links between sections that touch the same thing */
-.rpgc-seclink { color: var(--hud-accent, #8c82ff); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; }
+.rpgc-seclink { color: var(--hud-accent-text); text-decoration: underline; text-underline-offset: 2px; font-size: var(--hud-fs-s); }
 .rpgc-modwrap { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
-.rpgc-modgo { appearance: none; border: 0; background: none; color: var(--lumiverse-text-dim, #777); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; border-radius: 4px; }
-.rpgc-modgo:hover, .rpgc-modgo:focus-visible { color: var(--hud-accent, #8c82ff); background: var(--lumiverse-fill-subtle, rgba(255,255,255,.05)); }
+.rpgc-modgo { appearance: none; border: 0; background: none; color: var(--hud-text-3); cursor: pointer; font-size: var(--hud-fs-m); line-height: 1; padding: 0 4px; border-radius: 4px; }
+.rpgc-modgo:hover, .rpgc-modgo:focus-visible { color: var(--hud-accent-text); background: var(--hud-accent-soft); }
 /* page shortcuts in the narrow windows, and the test zone's page buttons */
-.rpgc-jump { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 2px 0 8px; }
-.rpgc-jump .lbl { font-size: 11px; color: var(--lumiverse-text-dim, #777); margin-right: 2px; }
-.rpgc-jump .rpgc-chip { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font: inherit; font-size: 12px; }
-.rpgc-jump .ico { display: inline-grid; width: 14px; height: 14px; } .rpgc-jump .ico svg { width: 14px; height: 14px; }
-.rpgc-jump .n { font-size: 10px; opacity: .65; }
-.rpgc-tzstrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; border: 1px dashed color-mix(in srgb, var(--hud-accent, #8c82ff) 55%, transparent); background: color-mix(in srgb, var(--hud-accent, #8c82ff) 9%, transparent); }
-.rpgc-tzstrip .ico { display: inline-grid; width: 16px; height: 16px; color: var(--hud-accent, #8c82ff); } .rpgc-tzstrip .ico svg { width: 16px; height: 16px; }
+.rpgc-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); margin: 2px 0 var(--hud-s2); }
+.rpgc-jump .lbl { font-size: var(--hud-fs-s); color: var(--hud-text-2); margin-right: 2px; }
+.rpgc-jump .rpgc-chip { display: inline-flex; align-items: center; gap: var(--hud-s1); cursor: pointer; font: inherit; font-size: var(--hud-fs-m); min-height: 32px; padding: 2px var(--hud-s3); background: var(--hud-glass); }
+.rpgc-jump .ico { display: inline-grid; width: 16px; height: 16px; } .rpgc-jump .ico svg { width: 16px; height: 16px; }
+.rpgc-jump .n { font-size: var(--hud-fs-xs); color: var(--hud-text-3); }
+.rpgc-tzstrip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass); }
+.rpgc-tzstrip .ico { display: inline-grid; width: 16px; height: 16px; color: var(--hud-accent-text); } .rpgc-tzstrip .ico svg { width: 16px; height: 16px; }
 /* UI4-8: the world label grows, so the buttons sit at the right while they share its line; when they do not fit they move
    below it together, left-aligned (and wrap among themselves only in a very narrow window) */
-.rpgc-tzstrip > span { color: var(--lumiverse-text-muted, #aaa); font-size: 12px; flex: 1 1 auto; min-width: 0; }
+.rpgc-tzstrip > span { color: var(--hud-text-2); font-size: var(--hud-fs-m); flex: 1 1 auto; min-width: 0; }
 .rpgc-tzstrip > .ico { flex: none; }
-.rpgc-tzstrip > .rpgc-tzacts { flex: 0 1 auto; max-width: 100%; color: inherit; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rpgc-tzstrip > .rpgc-tzacts { flex: 0 1 auto; max-width: 100%; color: inherit; display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); }
 /* ───────── phone layout (group I: MOB-1..20) ───────── */
 .rpgc-tblwrap { overflow-x: auto; max-width: 100%; margin: 0 0 12px; } .rpgc-tblwrap > table { margin: 0; }
-.rpgc-hlside { min-width: 0; }
+.rpgc .rpgc-hlside { display: contents; }
 .rpgc-wbody > *, .rpgc-wcols > *, .rpgc-wone > * { min-width: 0; }
 .rpgc-wbody .rpgc-person, .rpgc-wbody .rpgc-pcard { max-width: 100%; }
-.rpgc-chekhov { gap: 12px; } .rpgc-chekhov li { position: relative; padding-left: 20px; row-gap: 4px; } .rpgc-chekhov li .mark { position: absolute; left: 0; top: 0; height: 1.4em; display: flex; align-items: center; justify-content: center; } .rpgc-chekhov li .grow { flex-basis: 100%; }
+.rpgc-chekhov { gap: var(--hud-s2); } .rpgc-chekhov li { position: relative; padding-left: 20px; row-gap: 4px; } .rpgc-chekhov li .mark { position: absolute; left: 0; top: 0; height: 1.4em; display: flex; align-items: center; justify-content: center; } .rpgc-chekhov li .grow { flex-basis: 100%; }
 .rpgc-pdim { flex-wrap: wrap; } .rpgc-pdim .lbl { min-width: min(92px, 100%); }
 .rpgc-fieldhint { margin: -2px 0 0; }
-.rpgc-longhint { position: fixed; z-index: 2147483000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: min(92vw, 420px); padding: 8px 12px; border-radius: var(--hud-r-panel); font-size: 14px; line-height: 1.35; text-align: center; pointer-events: none;
+.rpgc-longhint { position: fixed; z-index: 2147483000; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: min(92vw, 420px); padding: 8px 12px; border-radius: var(--hud-r-panel); font-size: 14px; line-height: 1.35; text-align: center; pointer-events: auto; touch-action: pan-y;
+    max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere;   /* a long title (the whole Atlas text, C4) scrolls under the finger; a tap closes it (decisions.md 2026-12-01 "Stay and scroll") */
     background: var(--hud-bg-2); color: var(--hud-text); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); font-family: var(--hud-font); box-shadow: var(--hud-shadow-float); }
-.rpgc-plan .plbl text { fill: var(--lumiverse-text, #ddd); text-anchor: middle; font-family: system-ui, sans-serif; font-weight: 600; font-size: 7.5px; pointer-events: none; paint-order: stroke; stroke: var(--lumiverse-bg, #111); stroke-width: 2.4px; }
+.rpgc-plan .plbl text { fill: var(--hud-text); text-anchor: middle; font-family: var(--hud-font); font-weight: var(--hud-w-bold); font-size: 7.5px; pointer-events: none; paint-order: stroke; stroke: var(--hud-field); stroke-width: 2.4px; }
 .rpgc-plan .plbl { pointer-events: none; }
 @media (max-width: 600px) {
   /* the mini panel fits the phone: it starts at the left edge and takes the width */
@@ -1496,8 +1652,6 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   /* an icon button keeps 44px of width (its neighbours are often buttons too); its height comes from the tap area, which
      sits above the tap area of a summary or chip next to it (z-index 1), so the small button always gets its taps (UI-1) */
   .rpgc-mini { position: relative; z-index: 1; min-width: 44px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
-  /* More / Less is a line of its own under the text, so it keeps its laid-out 44px (UI-2) */
-  .rpgc-atlas-det .rpgc-atlas-more { display: flex; justify-content: flex-start; min-height: 44px; }
   /* rows of these controls keep a little air on touch, so one control's tap area does not reach over the next one's text */
   .rpgc-atlas-trail { line-height: 2.6; }
   .rpgc-jump, .rpgc-chron-item .who, .rpgc-plan-doors { row-gap: 24px; }
@@ -1522,9 +1676,8 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   .rpgc-whead .dockbtn { grid-column: 1; grid-row: 2; }
 }
 `;
-
 // The guide, embedded from GUIDE.md so it ships inside the extension (tools/embed_guide.py refreshes it).
-const GUIDE_MD = /* GUIDE:BEGIN */ "# HMS Guide\n\n**RPG Companion HMS Edition 2.9 beta** and **HMS Reporter beta 1.7**\n\nThis guide explains how an HMS game works, how to set it up, and what every part does.\nRead **Start here** first. Use the other parts when you need them.\n\n---\n\n## 1. Start here: three parts, one game\n\nAn HMS game has three parts. Each part has one job.\n\n| Part | What it is | Its job |\n| --- | --- | --- |\n| **The bot** | The character card and its lorebooks: Re:Zero, Mushoku Tensei, Classroom of the Elite, Overlord, Harry Potter, SCP-4666, Undertale, Dark Souls or Skyrim | The world and its rules. It writes the **WORLD STATE HUD** at the top of every reply. |\n| **HMS Reporter beta** | A preset: the prompt Lumiverse sends | How the story under the HUD is written: style, voices, length, thinking. |\n| **RPG Companion HMS Edition 2.9 beta** | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |\n\n### Who is in charge\n\nWhen two parts disagree, this order wins:\n\n1. **The bot.** Its rules and its HUD are the law. The bots call this **STATE IS GOD**. Nothing may hide, change or replace the HUD.\n2. **The preset.** It only shapes the story under the HUD. It never changes a rule or a HUD line.\n3. **The extension.** It reads and shows. It asks the model for one small hidden block after the story, and hands back what it remembers about the people (Minds) before the next reply. It never writes a HUD of its own and never adds rules.\n\n### What a reply looks like\n\n```\n### WORLD STATE ###\nDay: 3 | Time: 14:10 (Afternoon)\n\u25c6 World of Re:Zero \u2192 Lugunica \u2192 Roswaal Mansion\nArc: Arc 2: A Week at the Mansion\n***\nThe story...\n<rpg_companion>{ ... }<\/rpg_companion>\n```\n\n- **The HUD** is the top part, from `### WORLD STATE ###` down to the `***` line. It belongs to the bot.\n- **The wall** is the `***` line.\n- **The story** comes under the wall. It follows the bot's rules, written in the preset's style.\n- **The hidden block** comes last. It belongs to the extension. You never see it: it is removed from the saved message.\n\n### Who owns what\n\n| Thing | Owner | Notes |\n| --- | --- | --- |\n| The HUD: time, place, arc, powers, money | Bot | The extension only reads it. |\n| Rules: death, power gaps, Return by Death, exams | Bot | Fights in the extension use the bot's own rules. |\n| Start commands and the catalog | Bot | The New game card only fills them in for you. |\n| OOC answers | Bot (its guide character) | The OOC card asks that same guide. |\n| Injuries in Re:Zero and Mushoku Tensei | Bot | These bots keep wounds on their HUD. The extension stays out. |\n| Injuries in Classroom of the Elite and Overlord | Extension | These bots keep no wounds. The Injuries card tracks them. |\n| How the story reads, its length, thinking | Preset | Set them under the sliders icon. |\n| Emoji and dialogue colours | Extension | Drawn on your screen. The preset never writes emoji. |\n| Side panel, map, Chronicle, people, quests | Extension | Read from the HUD and the hidden block. |\n| Who a character is | Bot (its character cards) | The cards always win. |\n| How characters are played from the inside | Preset (the Minds block) | From FrankenSIM. See part 7. |\n| The numbers: feelings, agendas, who knows what, planted details | Extension (Minds) | The model only says what moved. The extension keeps the rest. See part 7. |\n\n---\n\n## 2. Install and set up\n\nYou need **Lumiverse 1.2.0 or newer**.\n\n### Step 1: Remove the old RPG Companion\n\nIf you have the original RPG Companion extension, disable or remove it. Both would add to your prompt.\n\n### Step 2: Install the extension\n\n1. Open the drawer and go to **Extensions**.\n2. Click **Add Extension**.\n3. Pick one way:\n    - **Install from Source**: paste the extension's GitHub link.\n    - **Import Local** (owner or admin only): first put the `rpg_companion_hms` folder in `Lumiverse/data/extensions/`.\n4. Read the permissions and click **Install**.\n5. New extensions start switched off. Turn **Enable** on.\n6. Grant the permissions. You can skip any. That part then switches off and tells you why.\n\n| Permission | What it is for |\n| --- | --- |\n| interceptor | Adds the extension's small request to your prompt. |\n| generation | The extension's own model calls: fights, the OOC guide, chapter summaries, a missed side-panel block. |\n| chat_mutation | Keeps the hidden block out of saved replies, puts back HUD lines, and posts your new-game, phone and Move the world turns. |\n| world_books | Reads your lorebooks: the Atlas, the Arc line check, the OOC guide, lore for fights. |\n| memories | Uses Lumiverse's Memory Cortex: the Chronicle writes to it, fights read from it. |\n| image_gen | Character portraits only. |\n\n### Step 3: Import the preset\n\n1. Open the **Preset Manager** in Lumiverse.\n2. Import the file `HMS_Reporter_beta.json`. It comes with the extension, in its `preset` folder.\n3. Choose **HMS Reporter beta** as the preset for your HMS chats.\n\n### Step 4: Open the panel\n\nOpen a chat with an HMS bot. Then open the **RPG Companion (HMS)** tab in the side drawer.\n\n### Step 5: Use your world's preset\n\nAfter the first reply, the panel offers **Use the [world] preset**. Click it.\nIt sets the right cards, fights and theme for that bot in one click.\nYou can also do this later in **Settings \u2192 Play style**.\nThere you also pick **How much**: **Light**, **Medium** or **Heavy**. Light is cheap and simple. Heavy tracks everything. So you can play light Re:Zero, or heavy Overlord.\n\n### Good settings to start with\n\n- Preset sliders: **Thinking: Normal**, **Prose length: Scene-led**, **Start replies with the HUD header: Auto**.\n- Lumiverse: switch on the **Memory Cortex** if you want the Chronicle to remember key moments.\n- Extension: keep **Together** mode (Settings \u2192 General).\n- Want emoji or coloured dialogue? Settings \u2192 **Chat display** \u2192 **Dialogue**. They are off at first.\n\n---\n\n## 3. Start a new game\n\n### The catalog\n\nEvery HMS bot opens on a **catalog**. Its first message has many pages. Swipe left and right to see them.\n\n- **The hub page** says how to start, and names the **start handler** line.\n- **The canvas page** is almost empty. You type your start under it.\n- **Command pages** list starts, add-ons and ready-made examples.\n\n### The start handler line\n\nYour first message must begin with the bot's start line, on a line of its own.\n\n| Bot | First line | Line to resume an old campaign |\n| --- | --- | --- |\n| Re:Zero | `ReZero_Start_Handler` | `ReZero_Start_Continuer` |\n| Mushoku Tensei | `MUSHOKU_TENSEI_START_HANDLER` | `MUSHOKU_TENSEI_START_CONTINUER` |\n| Classroom of the Elite | `Cote_Start_Handler` | `Cote_Start_Continuer` |\n| Overlord | `Overlord_Start_Handler` | `Overlord_Start_Continuer` |\n| Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim | The line the bot's hub page names | The bot's continuer line, if it has one |\n\nEvery bot names its own start line on its hub page. The **New game** card finds it for you, so you do not need to know it.\n\nThen come your commands. For example:\n\n```\nReZero_Start_Handler\nStart at Arc 3 with RBD, Hell Mode, Start with Echidna\n```\n\n### The New game card (the easy way)\n\nOn a new chat, the panel shows **New game**. It reads the catalog pages for you.\n\n1. Pick a page at the top.\n2. Pick one **start**.\n3. Pick any **add-ons**. Add-ons stack on a start.\n4. Fill any blanks, like `[Name]`.\n5. Read the warnings. For example: no start yet, an empty blank, or no Return by Death in Re:Zero. One click adds `with RBD`.\n6. Press **Start the game**.\n\nThe card turns the greeting to the canvas page and sends your command. You can also edit the command by hand, **Copy** it, or **Clear** it.\n\n### Resume an old campaign\n\nInside the New game card, open **Resume an old campaign instead**.\n\n1. Paste the last HUD from your old chat. This is your save file.\n2. If you have them, paste your last few messages and a summary of the story.\n3. Press **Resume the campaign**.\n\nThe card puts the bot's Continuer line first, as the bot asks.\n\n### After the first reply\n\n- The bot builds the HUD on turn 1. From then on it carries it in every reply.\n- **Arc line check.** The Arc line is a lookup key. If it is misspelled, the arc's lore never loads. The World State card warns you and offers the book's spelling in one click.\n\n---\n\n## 4. What happens each turn\n\n1. You write what you do, and send it.\n2. The preset builds the prompt: the bot's card and engine, your lore, memory, the chat, the minds state, and the extension's small request.\n3. The model writes the HUD, the `***` wall, the story, and the hidden block.\n4. The extension reads the reply:\n    - It reads the HUD and updates the cards.\n    - It reads the hidden block (people, feelings, agendas, what people learned, planted details, quests, phone, injuries), then removes it from the saved message.\n    - It does the Minds math: caps each step, lets old feelings fade, remembers debts.\n    - It checks for HUD lines that vanished, and puts back lines you pinned.\n    - It draws the HUD as a card in the chat, and dialogue colours and emoji if you switched them on.\n5. When you answer a reply, that reply is settled. The Chronicle then writes its key moments to the Memory Cortex.\n\n### The button row\n\n| Button | What it does |\n| --- | --- |\n| **Move the world** | You do nothing new. One story thread off screen moves one step. |\n| **Immersive fight** | Starts a fight you play in the chat. The panel tracks it. |\n| **Turn-based fight** | Opens the D&D fight window. Only when D&D is on. |\n| **Read again** | Reads the latest reply again. Free: no model call. Use it when a card did not update. |\n\n### The top bar\n\n| Item | What it does |\n| --- | --- |\n| Together mode / Separate mode / Paused | Shows how the extension gets its data. See Settings \u2192 General. |\n| **\u2699 ~N tokens** | About how many tokens the extension adds to each reply, on top of your bot and preset. Press it for the parts. See **What it costs** in part 11. |\n| **Refresh** | Asks the model again for the side-panel data. This costs a call. |\n| Drawer / Floating / Own window / Wide window | Where the panel lives: in the drawer, floating over the chat, in its own window for a second screen, or in the **wide window**: a big window over the chat with a menu down the left side. |\n| **Test zone** | A practice chat inside the extension. Demo mode costs nothing. |\n| **Guide** | This guide. |\n| **Settings** | All settings. |\n\n### Buttons in the chat input bar\n\n**Refresh side panel**, **Open RPG Companion**, **Start or resume a fight**, and **Move the world**.\n\n---\n\n## 5. HMS Reporter beta (the preset)\n\n### What it does\n\nHMS Reporter beta tells the model how to write the story under the wall. It always puts the bot first. It says: the core and its lorebook entries outrank everything in this preset.\n\n### One dial: Mode\n\nOpen the sliders icon (Prompt Variables). **Mode** is on the Frame block. It has the same steps as the extension's play styles, so you can pick the same word in both.\n\n| Mode | What the model does | For |\n| --- | --- | --- |\n| **Potato** | Short rules. No long plan. The long craft blocks step aside. About 5,000 tokens less than Medium. | Small or cheap models. |\n| **Light** | A short plan, and one short paragraph about the characters. About 2,900 tokens less than Medium. | Fast play. |\n| **Medium** (default) | A full plan and every character block. | Most games. |\n| **Heavy** | A deep plan (the world off screen, the player's action ten steps out) and a whole-sheet look at each person. | Long campaigns. |\n| **Max** | Heavy, plus **Radiant's R. Prompt**: the Core Engine v3.1.7 with its planning pass, and the Writing Style v3.1.5. About 29,000 tokens more. | Big models with big contexts. |\n| **Custom** | The **Thinking** and **Character depth** dials decide, as in 1.5. | Tweaking by hand. |\n\nRadiant's prompt is used with Radiant's permission. In Max it runs inside the HMS bot: the bot's HUD is the \"RPG panel\" Radiant talks about, and the extension's hidden block takes the place of Megumin's HUD. Radiant's intimacy section is left out (the HMS bots have characters under 18 and it has no age guard). Radiant's gore section is its own block, off at first.\n\n### The blocks, top to bottom\n\n| Block | On at first? | What it does |\n| --- | --- | --- |\n| Frame | On | Says who is in charge and the reply shape: HUD, wall, story, then the hidden block if one is asked for. Explains OOC messages. Holds the **Mode** and **Start replies with the HUD header** dials. |\n| Game card | On | The bot's description and its system prompt. |\n| HMS core (personality field) | On | The bot's engine: its rules and its HUD. |\n| Scenario | On | The card's scenario, if it has one. |\n| Player persona | On | Your persona. |\n| Example messages | On | Style examples only. |\n| Potato mode: the short rules | On | Only in Potato: the short version of everything below. |\n| Reporter: how the prose reads | On | Lead with what changed. Use exact details. Show only what you can see. End where the world hands it back. Cut stock phrases. Clothes stay put, small physical friction, no saying a thing twice, fix a slip quietly (ideas from Radiant). |\n| The player's character | On | The model never writes your choices, words or thoughts. A Narrative Mode from the bot can change this. |\n| Pacing | On | A reply is not a whole scene. Ordinary life first. No rushed days and no invented deadlines. The bot's clock and arcs still fire on time. |\n| Written things (letters, notes, texts) | On | New in 1.7: exam papers (a mark out of 100, a stamp), contracts (terms, the price of breaking one, signatures) and seals. A letter, a note, a book page or a phone thread is shown as its own block, in the writer's own voice: their words, their schooling, what they share with you, their state when they wrote it, their own sign-off. |\n| Character depth | Medium | The digest for Light (one short paragraph about people). Holds the **Character depth** dial for Custom. |\n| Voices and groups | On | People speak briefly and in their own voice. Nobody reads minds. Each person feels from their own state; someone busy answers late; people talk past each other (ideas from Radiant). |\n| Minds (from FrankenSIM) | On | How to play each character from the inside. See part 7. |\n| Staying who they are (growth and change) | On | People stay themselves. Change is slow and earned. A card is a baseline, not a cage: who they are depends on who they are with. |\n| Reading a character card (Creation Kit) | On | How a card built in sections fits together. |\n| Comings and goings (the world off screen) | On | People have their own day. Arriving needs a reason, and so does staying. |\n| New people (minor characters) | On | A shopkeeper or a guard gets a real person. |\n| How Radiant's prompt fits HMS (Max) | Max only | The note that maps Radiant's rules onto an HMS bot. |\n| Radiant: Critical Rules, Meta-rules, World and knowledge, People and bodies, OOC and boundaries, Writing Style (Max) | Max only | Radiant's R. Prompt, read as it is from `preset/radiant/`. |\n| Radiant: Gore (Max, off by default) | Off | Radiant's gore section. |\n| Mature content (adults only) | Off | Adult scenes between adults only. Minors and family bonds always stay non-explicit. |\n| Gore | Off | Shows violence without softening it. |\n| World info (before) and (after) | On | Your lorebook entries. |\n| Memory (Chat Memory and Memory Cortex) | On | Lumiverse's long-term memory. |\n| Story summary (Loom Summary) | Off | Lumiverse's own summary. Turn it on only if you use it instead of Chapters. |\n| Chat history | On | The chat itself. |\n| Card's post-history instructions | On | Anything the card puts after the chat. |\n| Minds state (RPG Companion) | On | What the extension remembers about the people. Empty without the extension, with Minds off, and on OOC turns. |\n| Gates state (RPG Companion) | On | The phase each gated character is in. |\n| Body state (RPG Companion) | On | Your body: lost limbs first, in capitals, then how alive you are, wounds, the hard locks. Empty while you are fine. |\n| Statuses (RPG Companion) | On | 1.7: also the contracts in force, so the story keeps their terms. New in 1.6. Who is asleep, out cold, dead, tied up, missing or charmed, and what the party's wounds stop them doing. Empty while everyone is fine. |\n| Studying a spell (RPG Companion) | On | New in 1.6. While you study a spell: what the lorebook says about it. Empty otherwise. |\n| Radiant: planning pass (Max) | Max only | Radiant's planning pass. |\n| Fight craft | Fights only | Loads by itself during fights: on attack words (attacking, blocking, casting a named spell) or a fight on the HUD. |\n| Side panel (RPG Companion) | On | The extension's request goes here. Empty without the extension and on OOC turns. |\n| Before you write | On | The plan for this Mode, the length, and the dialogue marker reminder. On an OOC turn: answer out of character. |\n\n### Your settings: the sliders icon\n\n| Setting | Choices | Tip |\n| --- | --- | --- |\n| Mode | Potato, Light, Medium (default), Heavy, Max, Custom | See the table above. Pick the same step as the extension's play style. |\n| Thinking | Off, Light, Normal, Deep | Used only when Mode is Custom. |\n| Character depth | Light, Standard, Full | Used only when Mode is Custom. **Light** saves about 2,300 tokens. |\n| Think out loud | On or off | For models that cannot think by themselves. Also switch on Auto-parse thoughts in Lumiverse, so the plan folds away. |\n| Prose length | Brief, Scene-led (default), Long, Very long | The HUD never counts toward the length. |\n| Start replies with the HUD header | Auto (default), Always, Never | Auto helps Kimi and DeepSeek, from the first turn. Use Always only if a model keeps skipping the HUD, with thinking off. |\n\n### Using another preset\n\nThe extension works with any preset. Without HMS Reporter, it adds its own short messages before your turn (the body, the statuses, Minds), and its hidden-block request at the end. With HMS Reporter, those go in the preset's slots instead, and nothing is sent twice. A preset of your own can carry the same slots: `{{rpgc_request}}`, `{{rpgc_minds}}`, `{{rpgc_gates}}`, `{{rpgc_health}}`, `{{rpgc_status}}`, `{{rpgc_study}}` and `{{rpgc_chronicle}}`. Put each inside `{{if::{{matches::{{rpgc_on}}::^1$}}}} \u2026 {{/if}}`, so it is empty without the extension.\n\n### Model tips\n\n- **Small or cheap models:** Potato in both the preset and the extension. Thinking stays off by itself.\n- **GLM, DeepSeek, Kimi:** Medium. Turn the model's own reasoning down if replies are slow; the preset's plan is enough.\n- **Claude, Gemini, big models:** Heavy, or Max for long campaigns with room for 30,000 more tokens.\n- If a model keeps skipping the HUD, set **Start replies with the HUD header** to Always and thinking off.\n\n### OOC messages\n\nStart a message with the bot's OOC trigger, like `[OOC: ...]` or `OOC guide: ...`.\nThe preset then asks for an answer out of character: no HUD, no story, no hidden block, and no time passes.\n\n---\n\n## 6. The extension's cards\n\nThe panel shows one card per thing. A card only shows when it has something to show.\nClick a card's title to fold or unfold it.\n\n### New game\nOnly on a new chat. See part 3.\n\n### World State\nThe HUD, line by line.\n\n- **Pin** a line (the pin icon) to keep it exactly as it is. If the model drops or changes it, the extension puts it back. The model is also reminded.\n- **The guard.** If a line vanishes, you see it with **Restore**. A carrier line (one that keeps lore loaded, like the Arc line) is marked, because losing it hides lore.\n- Lines that end by their own rules (a healed injury, a passed exam) show as **cleared**, with a put-back button.\n- If a reply has no HUD at all, press **Put the last HUD back**.\n- The **Arc line check** warns when the Arc line loads no arc lore, and fixes it in one click.\n\n### The world card\nOne card per world: **Re:Zero**, **Overlord**, **Classroom of the Elite**, **Mushoku Tensei**, **SCP-4666**, **Harry Potter**, **Undertale**, **Dark Souls** and **Skyrim**.\nIt shows that world's own stats from the HUD, explained from your lorebooks. Some examples:\n\n- Re:Zero: deaths and the save point. Authorities, Divine Protections, curses, spirit contracts and affinity are in the **Magic** card.\n- Overlord: levels and classes, with a check that they add up.\n- Classroom of the Elite: the calendar, class standings, Private Points, the exam.\n- Mushoku Tensei: sword styles and magic ranks, and the Man-God's advice.\n- Harry Potter: the school year and term, your house, the four house-point hourglasses, your wand, your four studies (LV of 7), extra spells and your Patronus.\n- SCP-4666: the night of twelve and its phase, the mode, the household (or how many of the team still stand), conditions and the coin.\n- Undertale: LV, EXP and NEXT, gold, your SOUL's colour and trait, the route and kills, the SAVE point, AT and DF.\n- Dark Souls: level and souls, Estus, humanity or hollowing, your bloodstain, the last bonfire, your covenant and deaths.\n- Skyrim: level and the next level, race and standing stone, dragon souls and perks, shouts, skills, bounties, factions, gold and carry weight.\n\n### Map\nWhere everyone stands in the room. It is off at first: Settings \u2192 **Maps** \u2192 **Track positions**. (The test zone always draws it.)\nA room is drawn once, then only people move. The **map bank** keeps every drawn room for that world, so a place is never paid for twice.\n\n**Whole building.** When two or more rooms of one building are drawn, press **Whole building**. The extension joins the rooms by their doors, floor by floor. It costs no tokens. People not in your room show where their agenda puts them. A room no door leads to yet is drawn with a dashed line. See part 7.\n\n### Atlas\nThe bot's location book as a map. It shows where you are, the rooms around you, and details for any place: how watched it is, opening hours, who is usually there.\nClick a place to go in, **Up** to go out.\nIf a line in the location book cannot be read, that line is left out and the rest of the map still shows. The card says how many were left out.\nThe **Re:Zero** test zone has a small Atlas too: the capital, the market square, Roswaal's mansion and its rooms.\n\n### Floor plans\nNew in 2.8. A plan of the rooms, after the room atlas of **Ryah | Wireless**. It is on the **Map** page. Pick how much in Settings \u2192 **Maps** \u2192 **How much to keep**:\n\n| Choice | What you see |\n| --- | --- |\n| **The room you are in** (default) | One room: its size, its doors and ways out, who stands where. |\n| **Every room (2D)** | Each floor from above, with the ways between rooms. Press a room to see it. |\n| **Every floor, in 3D** | The floors as a cutaway, stairs between them. |\n| **Off** | No plan, no tokens. |\n\n- The model reports a room only when you reach one the plan does not know yet. Known rooms cost nothing again.\n- A bot that prints its own room atlas (`<state:locations>`) is read as it is. The model is asked nothing.\n- A person on the plan who has a status (asleep, out cold, dead) carries its badge. See **Statuses**.\n- **Floor** buttons switch floors. The key: entered, seen, you are here, a way between rooms, a way out.\n\n**New in 2.9:**\n- **Things in the rooms.** Beds, tables, desks, chairs, shelves, chests, a fireplace, a board, rugs, statues, a throne, lamps, graves, cages, plants, **water**, **pillars**, **windows** on their wall, and **stairs** up or down. They are drawn in all three views: pillars stand up in 3D, water is blue. The room's details list them under **In it**. A room that only says \"a bed and a desk\" still gets them, set along the walls.\n- **Where people stand.** The plan asks again whenever someone comes in or leaves, not only every eighth reply. With the **room map** on (Settings \u2192 Maps \u2192 Track positions), the plan takes its spots and furniture every reply, for free.\n- **Which room and floor.** It reads every part of the HUD's place, and a floor like \"(Second Floor)\" picks between two rooms of one name. When you move somewhere the plan does not have yet, it says so (\"not on the plan yet\") instead of keeping you in the old room, and asks the story for it.\n- **The lorebook.** When the plan asks for a new room, it sends the lorebook's own words for it, and its size: a size the lorebook gives (\"15 x 10 m\") wins. For **Every room** and **3D**, it also sends the floors the lorebook names, so rooms land on the right floor and stairs join them.\n\n### You\nYour own state: health and other pools, meters, mood, stress and sanity.\nLevel and experience show only in worlds that have levels.\n**HP** shows only in worlds built on hit points: Overlord, Skyrim, Dark Souls, Undertale and D&D games. In the other worlds the **Body & health** card is your health instead. Change this in Settings \u2192 Body & health \u2192 **HP**.\n**Standard issue** lists things the bot assumes you have. **Carried** lists small things you got in the story. You can add or remove them.\n\n### On you\nNew in 2.8. Your bag, in one card on the **You** page: money first, then weapons, armour, clothes, tools, food and the rest, each in its group.\nIt reads the HUD's own lines (Inventory, Items, Equipment, Weapons, Pockets, Gold). It costs no tokens. The **Treat** buttons on the Body & health card use the same list.\n\n### Race\nYour race, from the `Race:` line on the HUD, explained from the bot's race book.\n\n- **The line.** It reads every form of the race line: `Race: Oni (Demon Race \u00b7 Demi-Human) \u2014 Hornless | Origin: Native`, a tower of floors like `Race: (Human) \u25b2 Half-Elf Lv 3 \u25b2 Elf`, and Overlord's `Racial Lvl: Skeleton Mage (15) / Elder Lich (10)`. Each floor shows in a row, the latest one lit.\n- **The sketch.** A small body picture drawn from the words in the race's entry: horns, wings, a tail, ears, scales or fur, extra arms, size, bones. New in 2.9: **ram horns** that curl and **antlers**; **insect or fairy wings**, and two or three pairs (a seraph); **fox tails**, up to nine, fanned out (a kitsune); a scorpion's **stinger**; **fins**, **gills**, **antennae**, **tusks** and **six arms**. A part the book says stays hidden (an Oni's horn, a succubus's wings) is drawn **dashed**, with \"hidden until shown\". A race much taller or shorter than a human gets a dashed human outline beside it, for scale. It is a sketch, not the canon look.\n- **The book.** The race's entry opens below: lifespan, build, what marks the race, the resting state, the signature tell, **In play**, laws like the Oni's **Horn Law**, and how each nation sees them.\n- **Bodies not built like a person.** The sketch knows the body plan: a **dragon** (four legs, wings, a long neck and tail), a **beast** on four legs, a **serpent** (with all its heads), a **naga** (a person above, a serpent below), a **centaur**, an **insect**, a **slime** and a **spirit**. A big one gets a small human beside it, for scale: a True Dragon is so big a human barely reaches its knee. A dragon the book calls flightless (an Earth Dragon) has no wings.\n- The body plan also changes the **Body & health** card: four legs, a wing to break, no bones, no blood.\n- **Your shape now** (new in 2.7). The sketch shows the body you are in **now**, not just what the race can be.\n  - **Form.** A dragon in human form is drawn as a person, with its horns, wings and tail out (2.8). A slime that took a person's shape is a person made of jelly. Press **Own form** or **Human form**, or type another one (a wolf, mist) and press **Set**.\n  - **Hidden parts.** Each part the race can hide has its own row: **Hidden** or **Out**. An Oni's horn out is drawn solid. A broken horn says **broken**.\n  - **Who decides.** The HUD wins when it says it (`Race: True Dragon (Human Form)`, `Form: Wolf`, `\u2014 Horn Manifested`, `\u2014 Hornless`). Then what you set here. Then the story's own small note. What you set holds until the story changes it. **Undo what I set** takes your picks back.\n  - The **Body & health** card follows the shape: a dragon in human form stands on two legs and has hands. Wings that are tucked away cannot be hurt.\n- **Dragons in human form** (new in 2.8). A dragon in human form keeps its **horns**, **wings** and **tail**, even when its race entry names only some of them. They stay **out** in human form, drawn on the sketch and on the body chart. Each has its own **Hidden** or **Out** row, to tuck one away.\n- **Evolution** (new in 2.7). When the race on the HUD changes (Goblin to Hobgoblin, a new floor on the tower), the card says **Evolved this reply** and keeps the list with the day and time. A form is not an evolution. Return by Death undoes one on the loop it undoes.\n- **Size in the book.** If the race's entry gives a size (\"roughly one meter long\"), the card shows it.\n- The **slime** is now a round, shiny dome with a core.\n- In the test zone, **Try a race** shows Human, Oni, Succubus, Elf, Wolf-Human, Dwarf, Dragonkin, Elder Lich, and from 2.6 True Dragon, Flying Dragon, Earth Dragon, Wolgarm, Black Serpent, Serpent-Human, Slime and Spirit. Trying another race starts in its own form.\n\n### D&D\nA character sheet and a dice roller. Your roll goes into your next message.\nFrom 2.8 it is **off** unless you pick the **D&D** play style, or switch it on in Settings \u2192 Modules.\n**No cap on stats** (Settings \u2192 D&D) lets a god or a dragon go past 30, up to 999.\n\n### People\nEveryone you have met. Each person shows:\n\n- **Standing**: how close they feel to you, from Nemesis to Devoted. It is never romance.\n- **Bond**: what kind of relationship it is: classmate, mentor, family, partner.\n- **The \ud83e\udde0 line**: what they feel right now and at whom, how warm they show themselves, and their three strongest feelings toward you. A \u26a0\ufe0f means a wall, a \u2696\ufe0f means you owe them.\n- **\ud83d\udccd** what they are doing and until when.\n- **The \ud83d\udddd\ufe0f line**: the phase they are in on their own card, and which gate is open next. See **Gates** below.\n- **Not in this scene.** A living-world bot also reports what people far away feel and do. They are not shown as standing next to you. Someone you have never dealt with folds away under **Elsewhere** at the bottom. Someone you know keeps their card, marked **not in this scene**, with where they are.\n- **Inside, feelings and what they know**: open it for the rest. See part 7.\n- **In the scene**: how they look and act now, and their thoughts.\n\nThe classic bars (Affection, Trust and the rest) come back if you set Settings \u2192 Minds \u2192 **Feelings toward you** to Classic bars.\n\nUse **Set the bond** if the story reads a relationship wrong.\nMinors are protected: never a romantic bond, never any desire.\nParty members show how they are holding up. Add them with **Add to party**.\n\n### Statuses\nNew in 2.8. Who is not as usual. A person can carry a badge on their card in **People**:\n\n- **Body**: \ud83d\ude34 Asleep, \ud83d\ude35 Knocked out, \ud83d\udcab Stunned, \ud83d\uddff Paralysed (or turned to stone), \ud83c\udfe5 Coma, \ud83e\ude78 Bleeding out, \ud83d\udc80 Dead, \ud83e\ude79 Crippled, \ud83e\udd15 Injured, \ud83d\ude48 Blinded, \ud83d\ude49 Deafened, \ud83e\udd10 Silenced, \ud83d\udd25 On fire, \ud83e\udd76 Freezing, \ud83d\ude2e\u200d\ud83d\udca8 Exhausted, \ud83c\udf7d\ufe0f Starving.\n- **Where they are**: \ud83e\udea2 Tied up, \u26d3\ufe0f Prisoner, \ud83d\udd12 Sealed away, \ud83c\udfe0 Confined, \ud83d\udeab Expelled, \u2753 Missing, \ud83d\udcf5 Unreachable, \ud83e\udee5 Hiding, \ud83e\uddf3 Away, \ud83c\udfaf Hunted, \ud83c\udfad In disguise.\n- **Mind and magic**: \ud83e\udd22 Sick, \u2620\ufe0f Poisoned, \ud83c\udf11 Cursed, \ud83c\udf7a Drunk, \ud83d\udc8a Drugged, \ud83d\udcdc Under contract, \ud83d\ude31 Panicked, \ud83d\ude28 Frightened, \ud83d\ude20 Furious, \ud83d\udda4 Grieving, \ud83c\udf27\ufe0f Withdrawn, \ud83e\udd2f Berserk, \ud83c\udf00 Controlled, \ud83d\udc97 Charmed, \ud83c\udf2b\ufe0f Name eaten, \ud83c\udf2b\ufe0f Memory gone, \u2728 Blessed, \ud83d\udc7b Invisible, \ud83d\udc09 Transformed.\n\nThe ones marked new in 2.9: Stunned, Paralysed, Injured, Blinded, Deafened, Silenced, On fire, Freezing, Exhausted, Starving, Sealed away, Confined, Away, Hunted, Under contract, Frightened, Furious, Grieving, Withdrawn, Blessed, Invisible. \"Bound by a pact\" is a contract, not Tied up.\n\nWhat a status changes:\n\n- **Asleep or knocked out**: they see and hear nothing, and learn nothing, until they wake. It ends by itself when its time runs out.\n- **Dead**: they learn nothing, and their plans stop.\n- **Tied up, prisoner, missing, sealed away, confined, paralysed**: they cannot act or move freely, and their plans wait.\n- **Stunned, on fire**: they cannot act this moment.\n- **Memory gone**: what they knew, and how they felt about everyone, is wiped in Minds. They start fresh.\n- **Name eaten**: everyone else forgets them: the others' feelings toward them, and what the others knew about them.\n- The story is told, one line per person, before each reply. **Nothing is sent while everyone is fine.**\n- **Change** under **Status of \u2026** sets one by hand, if the story got it wrong.\n\n**\ud83d\udc80 Deceased.** The dead fold away at the bottom of People. Each card says how they died, from the story: \"Dead: beheaded; found at the gate in the snow.\" If the story never said, it reads \"Dead. The story has not said how.\"\n\nSettings \u2192 **Characters** \u2192 **Statuses** has the switches.\n\n### Off screen: people with lives of their own\nNew in 2.9. Press the **\u2606** on a person's card in **People** to star them. Starred people live their own lives out of your sight: work, training, errands, friends, plans, rest. They do not wait around for you.\n\n- The **Off screen** card on the People page shows each one: where they are, what they are doing, until when, what they mean to do next, and where they were before.\n- When what they were doing is over, or nothing was said about them for six replies, the story is asked what they do next. The story is told about them first, marked \u2605.\n- Up to 12 people. Press the \u2605 again to stop.\n\n### History\nNew in 2.9. Each person's card has a **\ud83d\udcdc History** fold:\n\n- What passed between you: when you met, how their standing and bond changed and why, the key moments, your own notes.\n- Their **milestones** \ud83c\udfc1: turning points in their own life, seen or not (a promotion, an oath, a loss, a new rank, joining a group). The story reports them, and they go into the Chronicle and Memory too.\n- **Between them**: how the people of the story feel about each other, and what moved it (\"Ram \u2192 Rem: belonging +1 \u2014 Rem covered for her\").\n- The story is told a short history of the people in the scene, so it remembers what you have been through together.\n- Settings \u2192 Chronicle \u2192 **\u2026 and milestones in other people's lives** switches milestones off.\n\n### Party bodies\nNew in 2.8. Your party members get a body chart, like yours. Open their card in **People** \u2192 **\ud83e\ude7a Body**.\n\n- Their wounds and **lost limbs**, drawn on the chart. A lost limb is not drawn: you see it is gone.\n- **Male or female** chart, from what the story says. Press **\u2642 Male chart** or **\u2640 Female chart** to switch. In 2.9 the female chart's organs sit inside her narrower waist.\n- **How they died.** A dead person's chart shows the cause. Beheaded: the head is missing from the chart.\n- The model reports their wounds only when they change.\n- Switch it off in Settings \u2192 **Characters** \u2192 **Their bodies**.\n\n### Characters: the card and the story\nEverything the extension keeps about a person shows on their card in **People**.\n\n- **\ud83d\udcc7 Has a card**: this person has a character card in the lorebook. You see its first facts, like age and role. The card is who they are.\n- **\ud83e\udeaa Profile**: this person has no card. The story wrote a short profile once: looks, voice, manner. The extension keeps it, so a shopkeeper stays the same shopkeeper. Their secret is a spoiler you open yourself.\n- **\u270e** changes one field. **Forget and ask again** drops the profile, and the story writes a new one.\n\n**Settings \u2192 Characters** has one choice for how much is tracked:\n\n| Level | What you get |\n| --- | --- |\n| **None** (2.9) | Nothing about the people is kept or asked for. No tokens. |\n| **Light** | Who is here, how they stand with you, and the phase on their card. The fewest tokens. |\n| **Standard** | Adds their thoughts, their feelings toward you, what they are doing, and profiles. |\n| **Full** | Adds feelings between the others, who knows what, and your party's masks and needs. |\n| **Custom** (2.9) | Your own mix. Changing any switch picks Custom by itself. |\n\nYou can also set each switch yourself. The preset has its own dial for how characters are *written*: **Character depth**.\n\n### Gates\nFor characters made with the **Character Creation Kit**. Such a card can hold one **gated progression block**, like `[THE THAW] \u2014 gated progression`. It is a road of phases. Each phase waits behind a **trigger**: one event that has to happen in the story.\n\nThe extension keeps the place on that road, so the story does not forget it or jump ahead.\n\n1. It reads the block from the character's own lorebook entry: the phases, their triggers, and what each one needs first.\n2. The model reports a gate only when its trigger **happened in the reply**. Most replies report nothing.\n3. The extension checks the report against the card's own order, then keeps the new phase.\n4. Before the next reply, it tells the model where each person stands. Only people in the scene get a full line.\n\nOn a person's card you see:\n\n- **Phase 2 \u00b7 The Debt**: the phase they are in now.\n- **\ud83d\udd13**: a gate that is open. Its trigger can fire next.\n- **The steps**: one circle per phase. Green is lived. Filled is now. Dashed is open. Grey is locked.\n- **The road on this card**: open it for every phase, its trigger in the card's words, and what moved.\n\nSometimes a report does not fit the card. A phase was skipped, two gates fired in one reply, the other side of a fork already fired, or someone fell back several phases at once. Then nothing moves. The card shows a yellow box with **Accept** and **Dismiss**. You decide.\n\n- **Set it yourself**: pick a phase and press **Set** if the tracker is wrong. **Undo mine** takes your changes back.\n- **Other gated cards**: people you have not met yet wait here, all in Phase 0.\n- A swipe, an edit or a **Return by Death** is followed: a gate fired in an undone loop is forgotten.\n- The story is also told what is **not true yet**: anything the card tags to a later phase, like `[Phase 5]`.\n\nThe card stays in charge. The extension adds no phase and no rule. It works with V7.0 and V8.0 cards. A V8.0 card's **PHASE MAP** line is read too: forks, optional phases and second roads.\n\nSettings \u2192 **Gates (card progression)** has the switches. **Always ask me first** makes every reported gate wait for your yes.\n\nHMS Reporter has a **Gates state** slot for this, and a block called **Staying who they are** that tells the story how a gated card works.\n\n### Phone\nYour device, your money, your contacts, your messages and notices.\nSend a text, call or transfer. It goes into the story as your turn, and the bot decides whether it reaches anyone.\n\n### Letters and notes\nEverything written that you read in the story: letters, notes, pages of a book, phone threads, signs and files. Newest first. Press one to read it again.\nIn the chat they look like the real thing: a letter on old paper with a seal, a yellow note, a book page, a phone thread, a wooden sign, a typed file.\nFrom HMS Reporter 1.6, each one is written in the writer's own voice: their words and schooling, what they share with you, the state they wrote it in, and their own sign-off.\nHMS Reporter 1.4 and later asks the model for them. With another preset, switch on **Ask the model for them** (Settings \u2192 Chat display \u2192 Letters, notes and books).\n\n**New in 2.9:**\n- **Seals.** A letter, book, document or contract can carry its writer's seal: the wax colour and an emblem pressed into it (a mask, a crown, a dragon, a key, a snowflake\u2026). A writer keeps the same seal every time. Under a letter, **\u2026's seal** lets you pick the wax and the emblem yourself; **No seal** goes back to the story's.\n- **Exam papers.** A marked paper with its subject, the student, a red circled mark out of 100, \u2713 and \u2717 by the answers, the examiner's red remarks, and a stamp: **Approved**, **Passed** or **Failed** (from the pass mark). A **Grades** list shows every mark and the average.\n- **Contracts.** Who is bound, the numbered terms, what happens if it is broken, the signatures and seals (Beatrice's contract with the library, Puck's with Emilia). The **Contracts** list shows which are in force. Contracts in force are told to the story with the statuses, so it keeps their terms. **Mark this contract as ended** stops that; **It still binds** undoes it. Switch the reminder off in Settings \u2192 Chat display \u2192 **Remind the story of contracts in force**.\n\n### Body\nWounds and conditions from the HUD, with how long each has lasted.\nWhen **Body & health** is on, that card shows them instead.\n\n### Body & health\nNew in 2.6. A body, not a health bar. It is on the **You** page.\nIt is made from how these games do it: Escape from Tarkov, Gray Zone Warfare, Project Zomboid, Barotrauma, Kenshi and RimWorld.\n\n- **Two ways.** Where the bot keeps wounds on its own HUD (Re:Zero, Mushoku Tensei), the card only **reads** them. It adds no wound and runs no clock. Where the bot keeps none (Classroom of the Elite, Harry Potter, SCP, classic chats), the extension **keeps** the body from the story.\n- **The body map.** An X-ray of your body. Each part is coloured by how hurt it is: red is raw, bright red is bleeding, blue is splinted, green is tended, orange is infected. A lock mark shows a part that stops you. Press a part to see only its wounds.\n- **What you can do.** Six bars, like RimWorld: Consciousness, Moving, Manipulation (hands), Breathing, Sight and Hearing. Hover a bar to see why it is low.\n- **Locks.** Things your body **cannot** do. Two broken legs: no standing, walking, running or jumping. A splinted leg: you limp, and you cannot run or jump. A broken hand cannot grip a sword. A hurt wing cannot fly. These come from **structure**, not pain. No painkiller, adrenaline, willpower or power lifts them. The story is told so.\n- **Pain** is different. A painkiller or adrenaline **masks** it: the card shows **Pain (masked)**. Pushing on a masked cut or sprain makes it worse. After adrenaline comes a crash.\n- **Wounds have a life.** Raw, then tended. A wound that bled hard is **fresh** for half an hour: a sprint or a hit tears it open, and it bleeds again. A dressing goes **dirty** after a day (half a day while bleeding or running hard). A dirty one can get **infected**. Change it to stop that. A tourniquet stops bleeding, but left on two hours the limb starts to die.\n- **The meters.** Blood, pain, water, food, hours awake, **sanity**, stress, and stamina for legs and arms. Which ones show depends on **How much it tracks**.\n- **Sanity** (new in 2.7). From 100 (sane) to 0 (insane), with a word: **Sane**, **Shaken**, **Fraying**, **Breaking**, **Insane**. It comes from the sanity the story already reports with your own state, a `Sanity:` line on the HUD, or HUD conditions like Despair, Trauma or Madness. Low sanity is told to the story: things at the edge of sight, voices, not knowing what is real.\n- **Organs** (new in 2.7). Brain, eyes, ears, heart, lungs, liver, stomach, spleen, kidneys and guts, drawn on the X-ray. A hurt one shows as a chip and lights up on the map.\n  - One eye lost: you still see, without depth. Both: **Blind**, a lock. A punctured lung lowers Breathing. A hurt heart is a lock on hard effort. A torn stomach keeps no food down.\n  - **The race's own organs** come first: a **Gate** (Re:Zero), the **horns** (an Oni), a **core** or heart stone (a slime, a dragon), a third eye. A broken Gate: you cannot cast through it. A broken horn: you cannot draw power through it. A cracked core: one more blow may end you.\n  - Undead have no soft organs. A slime has only its core. A spirit has no flesh.\n  - **Lost for good** lists limbs that are gone.\n- **Your measurements** (new in 2.7). Height, weight, bust, waist and hips. Press **Edit** and type them: `175`, `1.75 m`, `5 ft 9`, `62 kg` or `154 lb` all work. A `Height:`, `Weight:` or `Measurements:` line on the HUD wins. Pick cm and kg or feet and pounds in Settings. The story is only told them if you turn on **Tell the story your measurements**.\n  - Bust, waist and hips are **not kept for a character under 18** (an `Age:` line under 18, a Hogwarts student, a Classroom of the Elite student).\n- **Your race counts.** Undead do not bleed, tire, eat or feel pain, but their bones still break. A slime has no bones. A spirit does not bleed. A dragon or a beast stands on four legs: one broken leg leaves a hobble on three, and its hands are **Jaws and claws**.\n- **Treat with what you carry.** Bandages, a splint, a tourniquet, painkillers, water or food from your Carried list or the HUD's inventory. Press a body part first, then a button. It goes into your next message as what you did. The story decides how well it goes. **Undo the last** takes it back.\n- **Swipes and Return by Death.** The body follows the reply you keep. A loop undone by Return by Death takes its wounds with it.\n- **What the model is told.** Before each reply, a few lines: what you can still do, the locks, what hurts. **Nothing at all while you are fine.** HMS Reporter 1.5 has a **Body state** slot for it. With another preset it goes in as its own message.\n- **Vitality** (new in 2.8). How alive you are, in one word: **Hurt**, **Badly hurt**, **Critical**, **Dying**. Bleeding hard, it also shows how long until death without help (\u23f1). The story is told only when it is **Badly hurt** or worse.\n- **Lost limbs first** (new in 2.8). A lost arm, leg, hand or eye shows in a red box at the top of the card, and is not drawn on the chart. The story gets it first too, in capitals, so it never forgets.\n- **Arteries** (new in 2.8). The main arteries are drawn on the chart: neck, shoulders, arms, thighs and knees. An opened one is red and pulses, and the death clock runs. A tourniquet stops a limb's artery, never one in the neck, chest or groin.\n- **Female chart** (new in 2.8). The chart is male or female, from the HUD's `Gender:` or `Sex:` line. Press **\u2642 Male chart** or **\u2640 Female chart** to switch, or pick it in Settings \u2192 Body & health \u2192 **Body chart**.\n- **Cold and heat** (new in 2.8). From the HUD's `Weather:` line and where you are. Out in the cold and wet you shiver, then get hypothermia, then frostbite. Heat doubles thirst, then heatstroke. Indoors takes the edge off. A \ud83c\udf21 chip shows what it feels like. The dead, spirits, and fire or ice races keep to their own side.\n- **Sickness, poison and withdrawal** (new in 2.8). A cold or fever (a cough gives away where you hide), food poisoning, venom that slowly takes breath, and the crash after painkillers taken most days.\n- **Prosthetics** (new in 2.8). On a lost limb, pick what replaces it: a peg leg, a hook, a metal limb, a magic limb, a glass eye. It gives back part of what the limb did. A broken one says **broken**.\n- **Treated and Healed** (new in 2.8). If the card keeps a wound you already fixed, press **Treated** or **Healed** on it. The story is told on the next reply. **Undo the last** takes it back.\n- **Broken bones** (new in 2.9). A broken bone shows on the chart as a crack across the bone: white while it is not set, with two wooden splints once it is splinted, yellow while it mends, grey with a bend if it healed crooked. If you lose a limb, the bones of the rest still show.\n- **Dragons** (new in 2.8). A dragon's chart has wings, horns and a tail. The tail is drawn new: it curves out behind the hips.\n- **Time skips.** A skip of three hours or more counts as eating and drinking along the way.\n- **How much it tracks** (Settings \u2192 Body & health):\n  - **None** (2.9): the wounds only, no locks and no meters.\n  - **Light**: wounds and the locks only.\n  - **Medium** (default): adds blood, **water and food**, dressings and infection, painkillers, sleep, **sanity**, **cold and heat**, and **sickness**.\n  - **Heavy**: adds arm and leg stamina, next-day muscle strain, and stress.\n  - **Custom** (2.9): you set each part. Changing one part picks Custom by itself, and keeps the rest as they were.\n- Each world's preset sets its own: Re:Zero, Classroom of the Elite, Mushoku Tensei and Harry Potter **Medium**; SCP-4666 **Heavy**; Overlord, Undertale, Dark Souls and Skyrim **Light** (they keep their HP).\n\n### Injuries\nOnly for bots that keep no wounds on their HUD (Classroom of the Elite, Overlord).\nEach injury is raw until tended. Treated is not healed. The card shows healing time and warnings.\nWith Body & health on, the model also says how hard each wound bleeds, and the Body & health card shows what the wounds mean for your body.\n\n### Mind\nMind conditions, like Dread, and the Mental Council.\n\n### Survival\nOff at first. Tracks time since you slept, ate and drank, from the HUD clock. The bot decides what it means.\n\n### Magic\nMagic pools, traditions, cooldowns, and a spellbook that learns your spells.\n\n**The spell list** shows every spell your bot's lorebook describes, by school, with its rank, what it does and its chant.\n\n- **\u2713 Known**: the story showed you cast or learn it, or you marked it.\n- **Within reach**: your rank allows it.\n- **Next rank**: one rank above you.\n- **\ud83d\udd12 Locked**: further up, or a school or element you do not have.\n- **\u2726 Special**: unique, forbidden or lost. Rank does not open these.\n\nThe HUD decides. In Mushoku Tensei it reads `Magic School: Water: Saint, \u2026`. In Re:Zero it reads `Magic: Fire | Gate: C-Rank`: your elements, and the Gate as the cap. In Overlord it reads `System: Arcane (Evocation) LV 7`: your tradition, and the tier you can cast up to (LV 11 is Super-Tier). A melded spell needs its parts. `Casting Method: Voiceless` marks chants as optional.\n\n**Spirits (Re:Zero).** The Magic card also shows your **spirit affinity** and what it allows, and every **contract** from the HUD: the spirit, its element, its rank on the ladder (Lesser, Quasi, Spirit, Great), and the spirit arts it opens. A group code like `LIVING-GATE` or `SEVEN-STARS` opens into its spirits. A contract's own clauses from the lorebook show only for the one who made it. **Spirits you may meet** lists the ones you have not contracted yet.\n\n- A **spirit art** needs a contract: with that spirit when the art names one, or with a spirit of its element when it does not.\n\n**Powers.** The Magic card also lists every power the HUD prints, with the lorebook entry its line loads. It reads the power families of *How to Build a Magic System V2.5*:\n\n- **Gifts**: `[DIVINE PROTECTION: Soul of Language \u00b7 The Sword Saint]` (also `[BLESSING: \u2026]`).\n- **Staged powers**: `[AUTHORITY: The Unseen Hand - Dormant]` or `[AUTHORITY: Return by Death] (Awakened)`, with the state.\n- **Afflictions**: a curse on the `Condition:` line, like `Wolgarm Curse (Dormant)`.\n- **Meters** with a named stage: `Corruption: 34% | Stage 2: Guiding Hand`.\n- **Grades** with a `[ROW]` entry: `Gate: D-Rank` (what it allows, what strains, what is impossible).\n- **Pleas**: `Plea: The Old River \u2014 open`.\n\nPress a power to open its entry, field by field: what it does, the trigger, the limit, the price, what cancels it, who holds it. **The rules behind them** shows each family's core entry (the one keyed on the line's label, like `[AUTHORITY:`).\nA **Veiled** power shows only **what is seen**, never its true name, its rule or its reveal. A **Soft** power shows only its nature, its price and its signs. This costs nothing: it reads the lorebook the chat already loads.\n\n- **Usable and next / All**: choose what the list shows. **Find a spell** searches as you type.\n- **Study**: press it on a spell. The story gets a short reminder with the lorebook's effect and chant, and the rule that learning takes practice and rank. The card shows how the practice goes. The first clean cast makes it Known and writes \"Learned a spell\" in the Chronicle.\n- **\u2713 and \u2715**: mark a spell known or not known by hand.\n- A rank-up on the HUD shows which spells it opened. Fights are given the spells you know.\n\nThe world's own rules still decide what you can learn. The list only reads the lorebook and the HUD.\n\n### The look\n- **The wide window**: pick **Wide window** under Where the panel lives (top bar). The panel opens big, over the chat, with a menu on the left: **World**, **People**, **You**, **Map**, **Magic & Skills**, **Story**, **Letters**, then Guide, Test zone and Settings. Each page shows its cards in two columns. Close it with \u00d7, **Esc**, or by clicking outside it. The round button in the corner brings it back. The **\u21e5** button beside \u00d7 puts the panel back in the drawer (the normal view), from any page.\n- **The day dial** at the top shows the time, the day or date, and how long the last reply took in the story. The HUD card in the chat has a small one too, before the time.\n- **The clock face** is different in every world. Classroom of the Elite: a classroom **wall clock** with an hour hand and a minute hand. Re:Zero: a **time crystal** that glows a new colour through the day. Mushoku Tensei: a stone **sundial**. Overlord: the **YGGDRASIL ring**. Harry Potter: an **astrolabe**. SCP-4666: a **digital** clock. Skyrim: a carved **rune stone** with the northern lights at night. Dark Souls: a **bonfire** that burns low at night. Undertale: a **pixel box** with your SOUL on the hour. Any other bot: a round 24-hour dial. Pick one yourself: Settings \u2192 Look \u2192 **Clock face**.\n- **The weather report** sits next to the clock: an icon, the word, and the temperature in **\u00b0C**. It reads a `Weather:` or `Temperature:` line on the HUD. A temperature in \u00b0F is turned into \u00b0C. With **Sky above the clock** set to **Time, weather and season**, the model is also asked for the temperature.\n- **The weather in detail**: press the weather report. It opens: the temperature in \u00b0C and \u00b0F, what it feels like, the wind, rain or snow, what comes later, what it does to the scene, and what changed since the last reply. Then **the day**: sunrise, sunset and hours of daylight for the world's own latitude (polar night and midnight sun in the far north), how long until the next sunset or sunrise, the moon's phase and the weekday when the date has a year, and the season. Feels like, wind, later and the scene need **Sky \u2192 Time, weather and season** and **More weather detail** (on at first).\n- **Page shortcuts**: in the drawer, the floating window and the own window, a row of buttons at the top (World, People, You, Map, Magic, Story, Letters) jumps to that page's cards. Switch it off in Settings \u2192 Look.\n- **The sky above the clock**: a small window with the sky of the hour (dawn, day, dusk, night with stars). Set **Sky above the clock** to **Time, weather and season** and it also shows rain, snow, fog or storm, and the season on the ground: a winter night with snow on white hills. That asks the model for the weather (a few words). **Off** hides it.\n- **Themes**: each bot has its own, and there are four looks for any bot: **Lantern**, **Tidepool**, **Dusk** and **Paper**. The **SCP Foundation** theme looks like a typed report. **Harry Potter (Hogwarts)** is gold on dark parchment, with wax-seal pictures.\n- The cards under each reply can wear the same looks: Settings \u2192 Chat display \u2192 **Card colours**. A look has a shape too: the SCP report is square, Tidepool is round.\n- Under a reply, each person has a card and their thought sits in a **thought cloud**. In **Minds**, each feeling that moved is a small pill with its name: green is good news, red is bad news.\n- **Easy reading** also changes the cards in the chat: more space, no slanted type.\n- **Perch** is the mascot: a small fish in a top hat. He has left the top bar. He opens the guide, and he is the round button that brings the wide window back.\n- **Move Perch**: drag the round button anywhere on the screen. He stays there, even after a reload or a smaller window. The arrow keys move him too (Shift for big steps). Settings \u2192 Look \u2192 **The round button on the screen**: **Wide window only**, or **Always** (then he also opens the drawer, the floating window or the own window). **Put it back in the corner** resets him. Pick **Never** to hide him: then open the panel from its drawer tab (new in 2.8).\n- **On a phone** (new in 2.8): the wide window fills the screen, its menu shows icons only, and every page and Settings stack in one column.\n\n### Skills & traits\nYour skills, traits and attributes, read from the HUD. It is on the **Magic & Skills** page (2.8).\n- **Skills** are learned: they level up or evolve.\n- **Traits** you are born with: always on.\n- **Other**: titles, contracts, items and roles.\n\n### Quests\n- **The plot**: where the story stands, and its open threads.\n- **\ud83d\udd2b Planted details** (Chekhov's gun): small things the story planted that should pay off later. **Ripe** ones are free to pay off. A \ud83d\udd12 one waits for a time, a person or a condition. Press \u2715 to drop one that does not fit.\n- **Objectives**: what you are trying to do now. You can add your own. Yours are never sent to the model.\n- **Quests** from the HUD, with the goal, who gave it, where, the reward, and the time left.\n- **Your notes** are never sent to the model.\n- If a quest drops off the HUD while still live, press **Put back**.\n\n### Chronicle\nThe story's timeline: key moments, milestones, how people came to feel about you, and plot points.\nFilter it, star an entry, hide one, or add your own.\nSettled replies are written to the Memory Cortex. See part 9.\n\n### Picture prompt\nNew in 2.8. On the **Story** page. It writes a picture prompt from the HUD (place, time, weather) and the people in the scene. Pick **Full scene**, **One character** or **Action**, the shape, and the image tool (**Krea 2**, **Nano Banana**, **Qwen Image**). Press **Copy** and paste it into any image tool. It costs no tokens.\n\n### Chapters\nSummaries of parts of the story. Press **End chapter and summarise** when a part ends.\nSummaries go with every message, on top of the chat.\n\n### OOC guide\nAsk the bot's guide a question. See part 8.\n\n### Critical\nA red banner for real danger: health near zero, a condition at its worst, a wound left raw too long.\n\n### The fight tracker\nDuring an immersive fight: everyone's HP, MP and Stamina, effects, what each fighter just did, and a fight log.\n**Side by side** (new in 2.8) puts you next to up to three enemies: each pool, with the best in each row lit. Your stats show; theirs show **?** until you **Study** them.\n\n### Fights\n\n| Kind | How it works |\n| --- | --- |\n| **Immersive fight** | No window. You fight by writing in the chat. The panel tracks bodies, effects and moves. Enemies keep hidden plans. **Study** an enemy to learn its weak points. The bot's rules decide who wins. |\n| **Turn-based fight** | A D&D window: initiative, attack rolls, damage dice, saving throws. The extension rolls the dice. When it ends, the aftermath is posted to the chat as a normal reply, with the HUD. |\n| **Narrative window** | The old fight window. Hidden unless you switch it on in Settings \u2192 Fights \u2192 Legacy. |\n\n### In the chat itself\n\n- **The HUD card.** The HUD drawn as a neat card in the bot's colours. The saved reply keeps its plain text. **Show the HUD as text** opens the plain version.\n- **Internal states** under each reply: tabs for Scene, People, Minds, Bonds, Plot and Map. **Minds** shows what moved inside each person in that reply.\n- **Dialogue display** (off at first): an emoji for each speaker's feeling, a colour per speaker, or their name. **Tone of voice** draws a whispered line in italics, a biting one in bold.\n- **Let the model add its own emoji** (off at first): the model writes the emoji itself, any emoji, as many as it likes. This turns off the drawn ones.\n- **HUD style**: **Rows** (the whole card) or **Pills** (each line a small pill; press a long one to open it).\n- **Letters, notes and books** drawn as the real thing, right where they are in the reply.\n\n### Test zone\nA practice chat inside the extension. It runs the same code as a real chat and touches none of your chats.\n**Demo** plays scripted turns for each world and costs nothing. **Live** uses your model.\n\n- **Worlds**: Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim, and a classic chat with no HUD.\n- **The demo shows the new things**: the weather and \u00b0C on the clock, a letter, a note, a sign or a notice in the Letters card, and in Re:Zero a spirit contract. Re:Zero, Overlord and Mushoku Tensei come with a small demo lorebook, so the Magic card has a spell list. Your own lorebooks are not read here.\n- **2.5 in the demo**: Re:Zero shows **Powers** in the Magic card (Return by Death, Soul of Language, a Veiled condition, the Wolgarm Curse, the Gate row) and the **Race** card with **Try a race**. Classroom of the Elite has a slice of the CotE location book, so the **Atlas** and the **room map** show in the Delta classroom, and **Honami's gate** fires (The Fallen, Phase 1). Harry Potter has **Draconia Malfoy** at eleven: the Thaw, phases 0 to 3 only, and its first gate at the Owlery.\n- **2.6 in the demo**: Classroom of the Elite has two new turns. Turn 4: you fall on the stairs (a broken shin, a deep cut that bleeds hard, a stubbed toe). Turn 5: the infirmary (a splint, a bandage, two pills). Open the **You** page to see the **Body & health** card. In Re:Zero the card reads the HUD's own wounds. **Try a race** has dragons, serpents, a slime and a spirit, and the Body card follows the race you try.\n- **2.7 in the demo**: in Re:Zero, open **You \u2192 Race**. Try **Oni** and press **Out** on the horns. Try **True Dragon** and press **Human form**: the Body card stands up on two legs. Try **Slime** for the new look and its core. In Classroom of the Elite, turn 4 shows **Sanity 72% \u00b7 Shaken**.\n- **2.9 in the demo**: in Re:Zero, the Forbidden Library on the **Map** has its shelves, rug, table, ladder and lamp; the Great Hall has pillars and windows (try **3D**). In **Letters**: Roswaal's note with his violet seal, and two contracts (Beatrice's and Puck's). In **People**, star Rem and open her **History**. In Classroom of the Elite, **Letters** has a marked midterm paper, and the **You** page shows the broken shin as a crack, then splinted.\n- **2.8 in the demo**: in Re:Zero, open **Map \u2192 Floor plan** in Roswaal's mansion (the library and the upstairs hall) and try **Floor plan** and **3D**. Beatrice's card in **People** shows her **Body**. In SCP-4666, the last turn has the cold, an opened artery with its clock, the **female chart**, and three **Statuses**: Mari asleep, Lars missing, Henrik dead (beheaded). Open **People \u2192 \ud83d\udc80 Deceased** to see his chart. Undertale has a **RESET**: the whole run starts over. Skyrim has a vampire turn: the Race card lists it as an evolution.\n- **In the wide window** the test zone has the same page menu as a real chat. Each page has a strip at the top with **Next turn** and **Back to the test zone**.\n- **In the other windows** the page shortcuts sit under the controls.\n\n---\n\n## 7. Minds (from FrankenSIM)\n\n**Minds** is how the people of the story feel, think and act. It comes from **FrankenSIM 4 Mini by Wireless (Ryah)**, with permission. **TFDY** (Tenderness, Fury, Dread, Yearning) is by **Pyropia**. Thank you both.\n\n### How it works\n\n1. The model writes the story as usual.\n2. In the hidden block, it says only **what moved** inside each person in this reply, and why.\n3. The extension does the math: it keeps every number, caps each step, lets old feelings fade, and remembers.\n4. Before the next reply, it hands the state back to the model as memory.\n\nThe bot still wins. Its character cards say who someone is. Minds only remembers what the story showed.\n\n### Inside a person\n\n| Part | What it means |\n| --- | --- |\n| **Feeling** | What they feel now, named by where it leads (Parrott's list: love, joy, surprise, anger, sadness, fear), and at whom. |\n| **TFDY** | Their mood under everything: \ud83d\udc97 Tenderness, \ud83d\udd25 Fury, \ud83d\ude30 Dread, \ud83c\udf19 Yearning, from 0 to 4. Each rests at a level set by their temperament. |\n| **Shows** | How warm they act on the outside: \u2744\ufe0f frostbound, cool, temperate, warm, \ud83d\udd25 fervent. It can differ from what they feel. |\n| **Mask** | The face they wear: held, cracking or off. |\n| **Sides of them** | Five to seven sides from their card. One leads at a time. If the same one leads three replies running, the panel says so. |\n| **Still carrying** | A strong feeling from the last few replies that has not gone away. |\n\n### Toward you (and toward each other)\n\nTwelve feelings, each from 1 to 20:\n\n| Warm | Its mirror |\n| --- | --- |\n| \ud83c\udf36\ufe0f Desire | \ud83d\ude20 Hate |\n| \ud83c\udfb2 Play | \ud83e\udd4a Strife |\n| \ud83e\udd1d Friendship | \u2744\ufe0f Enmity |\n| \ud83d\udee0\ufe0f Partnership | \ud83e\udea8 Stuck |\n| \ud83c\udfe0 Belonging | \ud83c\udf2b\ufe0f Indifference |\n| \ud83d\udd4a\ufe0f Care | \ud83d\udc0d Envy |\n\n- **A wall** (\u26a0\ufe0f): a feeling and its mirror are both high (10 or more), like desire and hate. It comes out sideways.\n- **Gate** \ud83d\udeaa: how far they let themselves feel: dormant, attentive, aware, longing, open. It moves one step at a time, and only for an event.\n- **Shows it / Says it**: whether the feeling comes out in what they do and in what they say.\n- **Filters**: what holds the feeling back (social, values, fit, ties). Each can crack open step by step. Open never closes again.\n- **Owed** \u2696\ufe0f: a wrong done to them. It stays until it is made good.\n- **Mode**: stranger, warm, strained, hostile, lovers and more.\n\n### The math the extension does\n\n| Rule | What it means for you |\n| --- | --- |\n| **Most a feeling moves in one reply: 2** | One scene cannot flip a person. |\n| **Fading: one step every 3 quiet replies** | A feeling nothing feeds goes back toward where it rests. Big feelings fade a little faster. |\n| **Settling** | A feeling pushed the same way three times becomes part of who they are to you. |\n| **Never 0** | Nobody feels nothing. A first meeting starts at 3 or more. |\n| **Minors and family** | Never desire, never a romantic mode, whatever the model says. |\n| **Return by Death** | When time goes back, everyone forgets the undone loop: its feelings, what they learned there, and their plans. Planted details stay, because you saw them. |\n\nYou can change the step size and the fading speed in Settings \u2192 **Minds**.\n\n### Agendas, knowledge and planted details\n\n- **Agendas** \ud83d\udccd: what each person is doing, where, and until when, here or elsewhere. When the time passes, the panel says **over by**. Nobody jumps between places.\n- **Who knows what**: each fact a person learned, and how: \ud83d\udc41\ufe0f saw it, \ud83d\udc42 overheard, \ud83d\udde3\ufe0f told by someone, \ud83d\udd0e evidence, \u2709\ufe0f message, \ud83c\udf10 common knowledge, \ud83d\udcac gossip, \ud83e\udd14 guessed. A **false belief** is underlined in red. Press \u2715 if someone should not know a thing.\n- **Planted details** \ud83d\udd2b (Chekhov's gun): in the Quests card. The story decides when one pays off. Up to 20 are kept. Old light ones fade away.\n- **Building maps**: in the Map card, from the rooms the story drew.\n\n### Switch parts on and off\n\nSettings \u2192 **Modules** \u2192 **Minds (from FrankenSIM)** has five switches: Minds and feelings, Agendas, Who knows what, Chekhov's gun, Building maps. Settings \u2192 **Minds** has the details. **Undo my corrections** brings back facts and details you took out.\n\n**Cost:** with everything on, about 1,000 tokens of instructions and 300 to 600 tokens of state per reply, plus what the model writes in its hidden block.\n\n---\n\n## 8. Ask out of character (OOC)\n\nEach bot has a guide character who answers questions about the world, the rules and the commands.\n\n| Bot | Guide | Trigger |\n| --- | --- | --- |\n| Re:Zero | Echidna | `[OOC: your question]` |\n| Mushoku Tensei | Roxy | `OOC guide: your question` |\n| Overlord | Demiurge | `OOC guide: your question` |\n| Classroom of the Elite | Arisu Sakayanagi | `OOC guide: your question` (also `[OOC:` or `OOC:`) |\n| Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim | The one the bot names | The bot's own trigger. The OOC card reads it from the bot's lorebook. |\n\n### Two ways to ask\n\n1. **In the panel**: open the **OOC guide** card, type your question, press **Ask**. The answer stays in the panel. The story never sees it. It costs one model call.\n2. **In the chat**: press **Ask in the story**, or type the trigger yourself.\n\nYou can name another guide in the **Guide** box, if the bot allows it.\n\n### What happens on an OOC turn\n\n- No HUD, no story, and no time passes.\n- The extension adds nothing to that turn and does not read the answer as story.\n- Your next normal message picks the story up again.\n\n---\n\n## 9. Memory: what remembers what\n\n| Helper | Part | What it keeps | Reaches the model? |\n| --- | --- | --- | --- |\n| **Chronicle** | Extension | The timeline: moments, milestones, bonds, plot | Yes, through the Memory Cortex |\n| **Chapters** | Extension | Summaries of story parts; loops in Re:Zero | Yes, as \"the story so far\", once summarised |\n| **Map bank** | Extension | Every room drawn, per world | Only a short room plan when needed |\n| **Minds** | Extension | Feelings, agendas, who knows what, planted details | Yes, as the minds state before each reply |\n| **Memory Cortex** and **Chat Memory** | Lumiverse | People, places, links between them, older passages | Yes, through the preset's Memory block |\n| **Loom Summary** | Lumiverse | One summary of the story | Only if you switch on its block in the preset |\n\n### The Chronicle and the Memory Cortex\n\n- A reply is written to the Cortex only after you answer it. So a swipe never leaves a wrong memory.\n- Each entry becomes a fact on the people it is about, with an importance tag.\n- Choose how much is written: Settings \u2192 **Chronicle** \u2192 Write to the Memory Cortex. **Key moments, bonds, plot and milestones** is the default.\n- **Write now** writes at once. **Write everything again** is for after a Cortex rebuild. Nothing is written twice.\n- In Re:Zero, a loop undone by Return by Death is written as undone.\n\n### Tip\n\nUse **Chapters** or the **Loom Summary**, not both. Both would send a summary of the same story.\n\n---\n\n## 10. Settings, section by section\n\nSettings opens as a list of sections. Click one to open it. Every switch has a short note under it.\nEach heading has a small picture in your theme's colours. The box at the top finds a switch by name: type **clock** or **emoji** and only the sections with it stay.\n**Tabs** (new in 2.8) sit under the box: **All**, **Setup & Look**, **World & Maps**, **People & Minds**, **Body & Health**, **Magic & Skills**, **Fights & D&D**, **Memory & Chapters**, **Advanced**. Each shows only its sections.\n\n| Section | What it holds |\n| --- | --- |\n| **Play style** | World presets (one click per bot), play styles (HMS Narrative, D&D, Power scaling, Pure narrative, Gritty survival, Social and romance), and your own saved presets. **How much** (2.8): **None / Custom**, **Potato**, **Light**, **Medium**, **Heavy** or **Max**, on top of the world or style you pick. They match the preset's **Mode**. **None** sets nothing: every tracker stays as you have it. D&D is on only in the **D&D** style. Your own saved presets keep exactly what you saved. |\n| **Look** | The panel theme, density and text size, **Easy reading**, the day dial, **Clock face**, **Sky above the clock**, **More weather detail**, the labels in the wide window's menu, **Perch** and **The round button on the screen** (only when the wide window is closed, always, or **never**; with **Put it back in the corner**), and the page shortcuts. Where the panel lives (drawer, floating, own window, **wide window**) is in the top bar. |\n| **Modules** | Every feature in one list. Switch off what you do not use: it leaves the panel and the prompt, and costs no tokens. These are the same switches as in the sections below. The small arrow next to one opens its section. |\n| **HMS engine** | HMS mode (automatic, always, off), the hidden block, fetching a forgotten block, the guard for dropped lines, the pin reminder. |\n| **HMS systems** | How the HUD is read: pools and meters, wounds and conditions, abilities and attributes, people and their bars, the phone, the party, the survival clock, injuries, experience. |\n| **Minds (from FrankenSIM)** | Feelings (twelve feelings or the classic bars), between the others too, the step size, the fading speed, handing the state back, agendas, who knows what, Chekhov's gun, building maps, and the credits. |\n| **Characters** | The tracking level (None, Light, Standard, Full, Custom), every switch about people in one place, profiles for people without a card, your party's **bodies**, the **Statuses** switches, and undoing your profile changes. |\n| **Gates (card progression)** | Keeping each character's phase from their card's gated block, moving by itself or asking you first, handing the positions back, the list of cards it read, and undoing your own changes. |\n| **Body & health** | On or off, **How much it tracks** (None, Light, Medium, Heavy, Custom), each part on its own (locks, dressings, blood, sleep, water and food, stamina, strain, stress, **cold and heat**, **sickness**, sanity), the **Body chart** (from the HUD, male or female), **arteries**, **vitality**, using the Race card, **asking the model about your shape**, **Units** (cm and kg, or feet and pounds), **telling the story your measurements**, telling the story, asking the model for the body note, and where **HP** shows. |\n| **Maps** | New in 2.8. Everything that draws a map: **Floor plans** (how much to keep, who stands where, asking the model for new rooms), the **Atlas**, the **room map** and map bank, and **building maps**. |\n| **Magic & Skills** | New in 2.8. The Magic card, the spell list, studying, powers, and the skills and traits card. |\n| **Quests** | The Quests card, quest details, the plot, objectives, the quest journal, quest labels and states. |\n| **Chapters** | Automatic chapters for loops, arcs, days or months; summaries; whether they go with every message and with fights. |\n| **Chronicle** | On or off, asking the story for key moments (and, 2.9, **milestones in other people's lives**), and how much goes into the Memory Cortex. |\n| **Lorebook context** | Whether the extension's own calls get your lorebooks, which ones (fight calls, tracker and companion calls, portrait calls), how lore is found, and what the last call sent. |\n| **Engine core & memory** | Whether fights run on the bot's engine, and how much long-term memory they recall. |\n| **General** | The master switch, Together or Separate mode, the connection for the extension's own calls, and time limits. |\n| **Panels** | Which classic panels show, and bar colours. |\n| **Chat display** | Internal states under each reply, the map and map bank, the HUD card (**Card colours**, **HUD style**: Rows or **Pills**), **Letters, notes and books** (2.9: **Remind the story of contracts in force**), dialogue emoji, **Let the model add its own emoji**, colours and names, lock and plot buttons, weather effects, portraits. (Called Chat and panel extras before 2.4.) |\n| **Present characters setup** | What is asked about each character in the scene: details, thoughts, character bars. (Called Characters setup before 2.4.) |\n| **Fights** | **Fights on**, difficulty, how immersive fights resolve, fate dice, effects, moves, hidden plans, the legacy window. Links to Lorebook context and D&D. |\n| **D&D** | The D&D card, the roller, the HUD's scores, turn-based fights, **No cap on stats**. Off unless you pick the D&D style. |\n| **Story extras** | Extras from the original RPG Companion: immersive HTML, dialogue colouring, deception tags, the omniscience filter, choose your own adventure (off in HMS chats), song suggestions. |\n| **Tracker field presets** | Save and load whole tracker setups, mostly for classic chats. Link one to a character. |\n| **Custom prompts** | The words each feature sends, editable. Empty uses the built-in words. The switches for them are in Story extras. |\n| **Help & bug report** | **Open the guide**, and **Copy bug report** for Discord. No chat text unless you tick the box. |\n| **Reset** | Clear this chat's trackers, or reset all settings. |\n\n**Together or Separate?** Together (the default) gets the side-panel data in the same reply: one call. Separate makes a second call after each reply. Use Separate only if your model keeps forgetting the hidden block.\n\n---\n\n## 11. When something goes wrong\n\n| Problem | What to do |\n| --- | --- |\n| The World State card is empty. | It says why. Often the model wrote the HUD inside its thinking. Press **Read again**. The extension also moves a HUD out of the thinking by itself. |\n| A card did not update. | Press **Read again**. It is free. |\n| \"The reply left out the side-panel block.\" | The extension fetches it with a quick second call. If it happens a lot, use **Separate** mode (Settings \u2192 General). |\n| A HUD line vanished. | Press **Restore** in the World State card. Pin the line if it keeps happening. |\n| The reply has no HUD at all. | Press **Put the last HUD back**, or swipe for a new reply. |\n| The HUD header shows twice. | The extension keeps one by itself. If it keeps happening, set the preset's HUD header slider to **Never**. |\n| \"The Arc line loads no arc entry.\" | Press **Use** to put in the book's spelling. |\n| An OOC answer came back with a HUD or a story. | Check the trigger is at the very start of your message, like `[OOC: ...]`. |\n| No emoji or dialogue colours. | They are off at first: Settings \u2192 Chat display \u2192 Dialogue. |\n| A letter shows as plain text with [LETTER] around it. | The block was not closed with [/LETTER], or Letters, notes and books is off. With a preset that is not HMS Reporter 1.4, switch on Ask the model for them. |\n| The wide window is gone. | Press the round button in the bottom right corner. Or pick Drawer under Where the panel lives. |\n| The clock shows no temperature. | The HUD needs a `Weather:` or `Temperature:` line with a number and \u00b0C or \u00b0F. Or set Settings \u2192 Look \u2192 **Sky above the clock** to **Time, weather and season**. |\n| The test zone shows only the controls. | Press **Start**. In the wide window the cards are on the pages in the menu. |\n| I cannot find a setting. | Type its name in the box at the top of Settings. |\n| The New game card does not show. | It only shows on a new chat whose first message has catalog pages. |\n| The D&D card shows in a game without dice. | Use your world's preset, or switch D&D off in Settings \u2192 Modules. |\n| \"Your provider allows only one request at a time.\" | Wait for the reply to finish, then press **Refresh**, or **Read again** (free). |\n| A permission is missing. | Grant it in the Extensions panel. The part that needs it says which one. |\n| Someone knows something they could not know. | Open their card \u2192 Inside, feelings and what they know \u2192 press \u2715 on the fact. |\n| A planted detail does not fit the story. | Quests card \u2192 Planted details \u2192 press \u2715. |\n| The text is hard to read. | Settings \u2192 Look \u2192 **Easy reading**. It adds space between letters, words and lines and removes slanted type. **Text size** is next to it. |\n| I do not want the fish or the clock. | Settings \u2192 Look \u2192 switch off **Perch, the mascot** or **The day dial**. |\n| The spell list is empty. | The spells must be in a lorebook this chat uses. It reads `[SPELL \u2014 Name]` entries with `School:` and `Rank:`, an entry per spell with a `## Name` title and `Tier:` and `School:` lines (Re:Zero), lists under `## Water \u2014 Elementary Rank` (Mushoku Tensei) or `### 1st Tier` with a `**System:**` line (Overlord), lines like `Name [Fire Magic - Advanced]:`, spell indexes and the Master Spell Index. |\n| No spirits in the Magic card (Re:Zero). | The HUD needs a `[SPIRIT CONTRACT: \u2026]` line or a `Spirit Affinity:` line. |\n| A spell shows the wrong state. | Press \u2713 or \u2715 on it. In Re:Zero the card says where the Gate cap comes from: the bot's own Gate table, or a plain default. |\n| People pop up out of nowhere. | Keep **Comings and goings** on in the preset. With building maps on, the story is also told how many rooms away each person is. |\n| Someone is in the wrong phase. | Open their card \u2192 the road on this card \u2192 pick the phase \u2192 **Set**. If a yellow box is waiting, press **Accept** or **Dismiss**. |\n| A character with a gated card has no \ud83d\udddd\ufe0f line. | The card must be an entry in a lorebook this chat uses, with a line like `[THE THAW] \u2014 gated progression` and `PHASE 1 \u2014 NAME` headers. Settings \u2192 Gates (card progression) lists the cards it read. |\n| Someone's feelings look wrong. | They move at most 2 per reply, so give the story a few replies. If the relationship itself is wrong, use **Set the bond**. |\n| Too many tokens. | Settings \u2192 Play style \u2192 **How much: Light**, then Apply. Or switch off parts of Minds in Settings \u2192 Modules. |\n| The Atlas is missing in my chat. | Fixed in 2.7.1: one odd line in the location book no longer hides the whole map. If it is still missing, check **Atlas** is on in Settings \u2192 Modules and that the HUD has a `\u25c6` location line. |\n| Someone who is not here shows up in People. | From 2.7.1 they fold away under **Elsewhere**, or their card says **not in this scene**. The story still follows what they do. Turn **Agendas** off in Settings \u2192 Modules to stop that. |\n| I cannot get out of the wide window. | Press **Esc**, or **\u21e5** beside the \u00d7 at the top right. Or pick **Drawer** under Where the panel lives. |\n| I cannot get out of the test zone. | Press **Leave test zone** in the menu, or **Leave** in the strip at the top of a page. |\n| The cost chip says `~?`. | Nothing was measured in this chat yet. It fills in after the next reply, and from 2.7.1 it stays after a reload. |\n| The story let me run on a broken leg. | Check Settings \u2192 Body & health is on, with **Tell the story** on. With HMS Reporter, keep the **Body state** block on. Where the bot keeps its own wounds, the HUD must list the break on its `Injuries:` line. |\n| My HP is gone. | In worlds without hit points the Body & health card is your health. To bring HP back: Settings \u2192 Body & health \u2192 **HP** \u2192 **Always show HP**. |\n| The card says I am in the wrong form, or my horn is hidden when it is out. | Open **You \u2192 Race \u2192 Your shape now** and press the right button. It holds until the story or the HUD changes it. |\n| Bust, waist and hips are missing. | They are not kept for a character under 18. An `Age:` line of 18 or more on the HUD brings them back. |\n| The Body card shows a wound I already healed. | Where the extension keeps the body, the model's next note fixes it. You can also fix the Injuries card by hand. Where the bot keeps wounds, its HUD wins. |\n| The floor plan shows no room. | Settings \u2192 **Maps** \u2192 **How much to keep** must not be Off. The model draws a room the first time you enter it. |\n| Someone is asleep, dead or missing, but they are not. | Open their card in **People** \u2192 **Status of \u2026** \u2192 **Change**. |\n| The body chart is male, but my character is female. | Press **\u2642 Male chart** on the card to switch. Or add a `Gender:` line to the HUD, or pick it in Settings \u2192 Body & health \u2192 **Body chart**. |\n| The D&D card is gone. | From 2.8 it is off unless you pick the D&D style. Switch it on in Settings \u2192 Modules \u2192 **D&D**. |\n| The round button is in the way. | Settings \u2192 Look \u2192 **The round button on the screen** \u2192 **Never**. Then open the panel from its drawer tab. |\n| A wound I treated is still raw. | Press **Treated** or **Healed** on it in the Body & health card. |\n| A starred person never seems to move. | Their last line may have no end time. Wait six replies, or set the HUD clock forward: the story is asked again. |\n| The floor plan shows the wrong room. | Check the HUD's place line names the floor, like \"(Second Floor)\". Two rooms with one name are told apart by it. |\n| A contract the story ended is still told. | In **Letters**, open it and press **Mark this contract as ended**. |\n| Something else. | Settings \u2192 **Help & bug report** \u2192 **Copy bug report**, and paste it in the Discord. |\n\n### What it costs\n\n**The cost chip** (\u2699 ~N tokens, top bar) shows what the extension added to the last reply, measured, not guessed. Press it for the parts: the side-panel request (in the preset's slot or as its own message), notes, Minds, Gates, the people and the fight, each with its tokens, and the hidden block the model writes back. Your bot's own tokens (card, lorebook, history) are not in it. Fights, the OOC guide and chapter summaries are their own calls and are listed under it. The numbers are estimates (about 4 letters a token).\n\n- The hidden-block request is about 1,000 to 1,700 tokens per reply, depending on what is switched on.\n- Minds adds about 1,000 tokens of instructions and 300 to 600 tokens of state per reply. Switch parts off to save.\n- The character blocks in the preset add about 2,300 tokens. The preset's **Mode** decides: **Light** swaps them for one short paragraph, **Potato** for the short rules.\n- **Floor plans** (2.8): about 60 tokens for a new room, about 150 for a new floor plan, only when you reach a room the plan does not know. Off costs nothing.\n- **Statuses** (2.8): nothing while everyone is fine. One line per person who is not, and a short ask when one changes.\n- **Party bodies** (2.8): a few lines while a party member is hurt, and the wounds the model reports when they change.\n- **Milestones** (2.9): about 50 tokens of request; most replies answer [].\n- **Starred people** (2.9): about 90 tokens of request, plus a short agenda line for each in the story text.\n- **History** (2.9): up to three short lines each for the people in the scene.\n- **Contracts in force** (2.9): one line per contract (up to four), sent with the statuses.\n- **Floor plans** (2.9): a new room's request also carries the lorebook's words for it (up to about 225 tokens), and the list of things (about 90 tokens). Only when a room is new or people came or left.\n- **On you**, **Picture prompt**, **arteries** and **vitality** read what is already there: no tokens, except one vitality line once you are badly hurt.\n- A profile costs about 170 tokens, once, in the reply after someone new shows up. Reading cards costs nothing.\n- Studying a spell adds about 100 tokens while you study. The spell list itself costs nothing.\n- Gates adds about 150 tokens of instructions while a gated character is around, and one line of state per such character. A scene without one costs nothing.\n- **Written things** (letters, notes, books, texts) adds about 200 tokens per reply: the preset's block, or the extension's line if you switched on **Ask the model for them**. Drawing them costs nothing.\n- **Sky above the clock \u2192 Time, weather and season** adds about 25 tokens per reply: it asks for the weather and the temperature. **More weather detail** adds about 30 more (feels like, wind, rain or snow, later, the scene).\n- Powers in the Magic card and the Race card cost nothing: they read the lorebook the chat already loads.\n- **Body & health** costs nothing while you are fine. Hurt, the body note is about 60 to 150 tokens before a reply. Where the extension keeps the body, it asks for about 90 tokens more and the model writes back 10 to 40. Where the bot keeps its own wounds, nothing is asked.\n- **Your shape** (2.7) is asked only for a race that can hide parts or change form, and only when the HUD does not already say it: about 40 tokens. **Tell the story your measurements** is off by default; on, it is one line of about 15 tokens.\n- **How much** in Play style: **Potato** is about 150 to 300 tokens a reply, **Light** about 300 to 500, **Medium** about 700 to 1,100, **Heavy** about 1,300 to 2,000, **Max** about 2,000 to 3,000. **None** changes nothing.\n- Modules you switch off cost nothing.\n- Fights, the OOC guide and chapter summaries each make their own call when you use them.\n\n---\n\n## 12. Words used in this guide\n\n| Word | Meaning |\n| --- | --- |\n| **HMS** | The game engine inside the bot's card. |\n| **HUD** (WORLD STATE) | The block at the top of each reply: time, place, arc, powers and more. |\n| **The wall** | The `***` line under the HUD. The story starts after it. |\n| **STATE IS GOD** | The bots' rule: the HUD is true, and the story must agree with it. |\n| **Carrier line** | A HUD line whose words keep a lorebook entry loaded, like the Arc line. |\n| **Start handler** | The bot's start line, like `ReZero_Start_Handler`. Your first message begins with it. |\n| **Catalog** | The pages of the bot's first message: how to start, and all the commands. |\n| **Canvas** | The almost empty catalog page you type your start under. |\n| **OOC** | Out of character: a question to the bot's guide, outside the story. |\n| **Hidden block** | The small `<rpg_companion>` data after the story. The extension reads it and removes it. |\n| **Pin** | Keep a HUD line exactly as it is. |\n| **Guard** | The check for HUD lines that vanished. |\n| **Swipe** | Another version of a reply. The extension follows the swipe you keep. |\n| **Gated block** | The part of a character card that holds their road of phases: `[THE \u2026] \u2014 gated progression`. |\n| **Phase** | One step on that road. Phase 0 is the card as written. |\n| **Gate / trigger** | The event that opens a phase. It has to happen in the story, whole. |\n| **Lorebook** | The bot's world entries. A keyword in the chat loads an entry. |\n| **Memory Cortex** | Lumiverse's memory of people, places and their links. |\n| **Preset** | The prompt recipe Lumiverse sends to the model. Here: HMS Reporter beta. |\n| **Extension** | An add-on for Lumiverse. Here: RPG Companion HMS Edition. |\n| **Together / Separate** | Whether the side-panel data comes in the same reply, or from a second call. |\n| **Settled reply** | A reply you have answered. It can no longer be swiped away. |\n| **Minds** | How people feel, think and act, from FrankenSIM. The extension keeps the numbers. |\n| **TFDY** | Tenderness, Fury, Dread, Yearning: a person's mood under everything, 0 to 4. By Pyropia. |\n| **Shows (IW)** | How warm a person acts on the outside. FrankenSIM calls it Inner Weather. |\n| **The twelve feelings** | Desire, Play, Friendship, Partnership, Belonging, Care, and their mirrors Hate, Strife, Enmity, Stuck, Indifference, Envy. |\n| **Settles at** | Where a feeling rests. It moves slowly, when a feeling is pushed the same way again and again. |\n| **Wall** | A feeling and its mirror both high at once. |\n| **Gate** | How far a person lets themselves feel for someone. |\n| **Agenda** | What a person is doing, where, and until when. |\n| **Chekhov's gun** | A detail the story planted that should pay off later. |\n| **Lock** | Something your body cannot do because a part is broken or gone. No pill or power lifts it. |\n| **Capacity** | How well your body can do one thing: think, move, use hands, breathe, see, hear. 100% is whole. |\n| **Masked** | Pain hidden by a painkiller or adrenaline. The wound is still there. |\n| **Fresh wound** | A wound that bled hard and was just closed. A sprint or a hit tears it open. |\n| **Form** | The shape you are in now: your race's own, a human form, or another one. |\n| **Hidden part** | A horn, wings or a tail the race can tuck away. Out, it is drawn solid; hidden, dashed. |\n| **Evolution** | The race itself changing into a higher one, like Goblin to Hobgoblin. |\n| **Gate** | In Re:Zero, the organ mana passes through. Broken, you cannot cast. |\n| **Mode** | The preset's one dial: Potato, Light, Medium, Heavy, Max, or Custom. The extension's **How much** has the same steps. |\n| **Vitality** | How alive you are: Hurt, Badly hurt, Critical, Dying. |\n| **Status** | A badge for someone not as usual: asleep, out cold, dead, tied up, missing, charmed. |\n| **Floor plan** | The rooms of a place drawn from above, or in 3D. |\n| **Prosthetic** | A peg leg, a hook, a metal or magic limb, or a glass eye in place of a lost one. |\n| **Star** | A mark on a person's card: they live their own life off screen, and the story keeps up with them. |\n| **Milestone** | A turning point in a character's own life: a promotion, an oath, a loss, a new rank. |\n| **Contract** | A written pact: who is bound, the terms, the price of breaking it. It binds until it ends. |\n| **Seal** | A writer's own wax mark on a letter, book, document or contract. |\n\n---\n\n## 13. Credits\n\n**RPG Companion HMS Edition** and **HMS Reporter** are made by **Perch**, also known as **TenderTriper**.\nPerch is a creator on Janitor AI and runs a Discord server called **The Appa Stand**. Come say hi, share your games, and bring your bug reports there.\n\n- Janitor AI profile: [TenderTriper](https://janitorai.com/profiles/cc9e471a-d758-4147-8cd9-be31afa1995a_profile-of-tender-triper)\n- Discord, The Appa Stand: [discord.gg/k6DQPYQMFY](https://discord.gg/k6DQPYQMFY)\n\n**Cleanup, bug hunt and fixes** (100+ bugs, phone and tablet layouts) are by **\u2728 [H\u039bLF_R\u039eD\u039bCT\u039eD] (@innsaute)** on Discord ([Innsaute-Glitch](https://github.com/Innsaute-Glitch) on GitHub).\n**KordyInsie [\u4e16\u754cxx] (@worldxx7686)** on Discord reported bugs (the kitsune body and others), suggested features and ran the iPhone tests.\n\nBuilt on the work of others, with thanks:\n\n- **RPG Companion** by **Marinara** (Marysia, marinara_spaghetti), licensed AGPL-3.0. Panels, presets, dice, deception tags, immersive HTML, portraits and the prompt editor are hers.\n- **Minds** (feelings, agendas, who knows what, Chekhov's gun, building maps, tone tags) is from **FrankenSIM 4 Mini** by **Wireless (Ryah)**, with permission. Ideas from **Vexa**, its successor, are used with its author's permission.\n- **Floor plans** follow the room atlas of **Ryah | Wireless**, with permission.\n- **TFDY** (Tenderness, Fury, Dread, Yearning) is by **Pyropia**.\n- **Radiant's R. Prompt** (Core Engine v3.1.7 and Writing Style v3.1.5, made for **Megumin Suite**) is used in HMS Reporter's **Max** mode, with **Radiant's** permission. Ideas from it also improved the Reporter, Voices and Written things blocks. Its intimacy section is left out.\n- **Megumin Suite** gave ideas for the wide window, the cost chip and the round button on the screen. No code from it is used.\n- **Body & health** takes its ideas from **Escape from Tarkov**, **Gray Zone Warfare**, **Project Zomboid**, **Barotrauma**, **Kenshi** and **RimWorld**. No code or text from them is used.\n- **Lumiverse** is the app this all runs in.\n" /* GUIDE:END */;
+const GUIDE_MD = /* GUIDE:BEGIN */ "# HMS Guide\n\n**Primordia \u2014 The Living World Cradle** 2.9 beta (formerly RPG Companion HMS Edition) and **HMS Reporter beta 1.7**\n\nThis guide explains how an HMS game works, how to set it up, and what every part does.\nRead **Start here** first. Use the other parts when you need them.\n\n---\n\n## 1. Start here: three parts, one game\n\nAn HMS game has three parts. Each part has one job.\n\n| Part | What it is | Its job |\n| --- | --- | --- |\n| **The bot** | The character card and its lorebooks: Re:Zero, Mushoku Tensei, Classroom of the Elite, Overlord, Harry Potter, SCP-4666, Undertale, Dark Souls or Skyrim | The world and its rules. It writes the **WORLD STATE HUD** at the top of every reply. |\n| **HMS Reporter beta** | A preset: the prompt Lumiverse sends | How the story under the HUD is written: style, voices, length, thinking. |\n| **Primordia \u2014 The Living World Cradle** 2.9 beta | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |\n\n### Who is in charge\n\nWhen two parts disagree, this order wins:\n\n1. **The bot.** Its rules and its HUD are the law. The bots call this **STATE IS GOD**. Nothing may hide, change or replace the HUD.\n2. **The preset.** It only shapes the story under the HUD. It never changes a rule or a HUD line.\n3. **The extension.** It reads and shows. It asks the model for one small hidden block after the story, and hands back what it remembers about the people (Minds) before the next reply. It never writes a HUD of its own and never adds rules.\n\n### What a reply looks like\n\n```\n### WORLD STATE ###\nDay: 3 | Time: 14:10 (Afternoon)\n\u25c6 World of Re:Zero \u2192 Lugunica \u2192 Roswaal Mansion\nArc: Arc 2: A Week at the Mansion\n***\nThe story...\n<rpg_companion>{ ... }<\/rpg_companion>\n```\n\n- **The HUD** is the top part, from `### WORLD STATE ###` down to the `***` line. It belongs to the bot.\n- **The wall** is the `***` line.\n- **The story** comes under the wall. It follows the bot's rules, written in the preset's style.\n- **The hidden block** comes last. It belongs to the extension. You never see it: it is removed from the saved message.\n\n### Who owns what\n\n| Thing | Owner | Notes |\n| --- | --- | --- |\n| The HUD: time, place, arc, powers, money | Bot | The extension only reads it. |\n| Rules: death, power gaps, Return by Death, exams | Bot | Fights in the extension use the bot's own rules. |\n| Start commands and the catalog | Bot | The New game card only fills them in for you. |\n| OOC answers | Bot (its guide character) | The OOC card asks that same guide. |\n| Injuries in Re:Zero and Mushoku Tensei | Bot | These bots keep wounds on their HUD. The extension stays out. |\n| Injuries in Classroom of the Elite and Overlord | Extension | These bots keep no wounds. The Injuries card tracks them. |\n| How the story reads, its length, thinking | Preset | Set them under the sliders icon. |\n| Emoji and dialogue colours | Extension | Drawn on your screen. The preset never writes emoji. |\n| Side panel, map, Chronicle, people, quests | Extension | Read from the HUD and the hidden block. |\n| Who a character is | Bot (its character cards) | The cards always win. |\n| How characters are played from the inside | Preset (the Minds block) | From FrankenSIM. See part 7. |\n| The numbers: feelings, agendas, who knows what, planted details | Extension (Minds) | The model only says what moved. The extension keeps the rest. See part 7. |\n\n---\n\n## 2. Install and set up\n\nYou need **Lumiverse 1.2.0 or newer**.\n\n### Step 1: Remove the old RPG Companion\n\nIf you have the original RPG Companion extension, disable or remove it. Both would add to your prompt.\n\n### Step 2: Install the extension\n\n1. Open the drawer and go to **Extensions**.\n2. Click **Add Extension**.\n3. Pick one way:\n    - **Install from Source**: paste the extension's GitHub link.\n    - **Import Local** (owner or admin only): first put the `rpg_companion_hms` folder in `Lumiverse/data/extensions/`.\n4. Read the permissions and click **Install**.\n5. New extensions start switched off. Turn **Enable** on.\n6. Grant the permissions. You can skip any. That part then switches off and tells you why.\n\n| Permission | What it is for |\n| --- | --- |\n| interceptor | Adds the extension's small request to your prompt. |\n| generation | The extension's own model calls: fights, the OOC guide, chapter summaries, a missed side-panel block. |\n| chat_mutation | Keeps the hidden block out of saved replies, puts back HUD lines, and posts your new-game, phone and Move the world turns. |\n| world_books | Reads your lorebooks: the Atlas, the Arc line check, the OOC guide, lore for fights. |\n| memories | Uses Lumiverse's Memory Cortex: the Chronicle writes to it, fights read from it. |\n| image_gen | Character portraits only. |\n\n### Step 3: Import the preset\n\n1. Open the **Preset Manager** in Lumiverse.\n2. Import the file `HMS_Reporter_beta.json`. It comes with the extension, in its `preset` folder.\n3. Choose **HMS Reporter beta** as the preset for your HMS chats.\n\n### Step 4: Open the panel\n\nOpen a chat with an HMS bot. Then open the **Primordia** tab (labelled **RPG**) in the side drawer.\n\n### Step 5: Use your world's preset\n\nAfter the first reply, the panel offers **Use the [world] preset**. Click it.\nIt sets the right cards, fights and theme for that bot in one click.\nYou can also do this later in **Settings \u2192 Play style**.\nThere you also pick **How much**: **Light**, **Medium** or **Heavy**. Light is cheap and simple. Heavy tracks everything. So you can play light Re:Zero, or heavy Overlord.\n\n### Good settings to start with\n\n- Preset sliders: **Thinking: Normal**, **Prose length: Scene-led**, **Start replies with the HUD header: Auto**.\n- Lumiverse: switch on the **Memory Cortex** if you want the Chronicle to remember key moments.\n- Extension: keep **Together** mode (Settings \u2192 General).\n- Want emoji or coloured dialogue? Settings \u2192 **Chat display** \u2192 **Dialogue**. They are off at first.\n\n---\n\n## 3. Start a new game\n\n### The catalog\n\nEvery HMS bot opens on a **catalog**. Its first message has many pages. Swipe left and right to see them.\n\n- **The hub page** says how to start, and names the **start handler** line.\n- **The canvas page** is almost empty. You type your start under it.\n- **Command pages** list starts, add-ons and ready-made examples.\n\n### The start handler line\n\nYour first message must begin with the bot's start line, on a line of its own.\n\n| Bot | First line | Line to resume an old campaign |\n| --- | --- | --- |\n| Re:Zero | `ReZero_Start_Handler` | `ReZero_Start_Continuer` |\n| Mushoku Tensei | `MUSHOKU_TENSEI_START_HANDLER` | `MUSHOKU_TENSEI_START_CONTINUER` |\n| Classroom of the Elite | `Cote_Start_Handler` | `Cote_Start_Continuer` |\n| Overlord | `Overlord_Start_Handler` | `Overlord_Start_Continuer` |\n| Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim | The line the bot's hub page names | The bot's continuer line, if it has one |\n\nEvery bot names its own start line on its hub page. The **New game** card finds it for you, so you do not need to know it.\n\nThen come your commands. For example:\n\n```\nReZero_Start_Handler\nStart at Arc 3 with RBD, Hell Mode, Start with Echidna\n```\n\n### The New game card (the easy way)\n\nOn a new chat, the panel shows **New game**. It reads the catalog pages for you.\n\n1. Pick a page at the top.\n2. Pick one **start**.\n3. Pick any **add-ons**. Add-ons stack on a start.\n4. Fill any blanks, like `[Name]`.\n5. Read the warnings. For example: no start yet, an empty blank, or no Return by Death in Re:Zero. One click adds `with RBD`.\n6. Press **Start the game**.\n\nThe card turns the greeting to the canvas page and sends your command. You can also edit the command by hand, **Copy** it, or **Clear** it.\n\n### Resume an old campaign\n\nInside the New game card, open **Resume an old campaign instead**.\n\n1. Paste the last HUD from your old chat. This is your save file.\n2. If you have them, paste your last few messages and a summary of the story.\n3. Press **Resume the campaign**.\n\nThe card puts the bot's Continuer line first, as the bot asks.\n\n### After the first reply\n\n- The bot builds the HUD on turn 1. From then on it carries it in every reply.\n- **Arc line check.** The Arc line is a lookup key. If it is misspelled, the arc's lore never loads. The World State card warns you and offers the book's spelling in one click.\n\n---\n\n## 4. What happens each turn\n\n1. You write what you do, and send it.\n2. The preset builds the prompt: the bot's card and engine, your lore, memory, the chat, the minds state, and the extension's small request.\n3. The model writes the HUD, the `***` wall, the story, and the hidden block.\n4. The extension reads the reply:\n    - It reads the HUD and updates the cards.\n    - It reads the hidden block (people, feelings, agendas, what people learned, planted details, quests, phone, injuries), then removes it from the saved message.\n    - It does the Minds math: caps each step, lets old feelings fade, remembers debts.\n    - It checks for HUD lines that vanished, and puts back lines you pinned.\n    - It draws the HUD as a card in the chat, and dialogue colours and emoji if you switched them on.\n5. When you answer a reply, that reply is settled. The Chronicle then writes its key moments to the Memory Cortex.\n\n### The button row\n\n| Button | What it does |\n| --- | --- |\n| **Move the world** | You do nothing new. One story thread off screen moves one step. |\n| **Immersive fight** | Starts a fight you play in the chat. The panel tracks it. |\n| **Turn-based fight** | Opens the D&D fight window. Only when D&D is on. |\n| **Read again** | Reads the latest reply again. Free: no model call. Use it when a card did not update. |\n\n### The top bar\n\n| Item | What it does |\n| --- | --- |\n| Together mode / Separate mode / Paused | Shows how the extension gets its data. See Settings \u2192 General. |\n| **\u2699 ~N tokens** | About how many tokens the extension adds to each reply, on top of your bot and preset. Press it for the parts. See **What it costs** in part 11. |\n| **Refresh** | Asks the model again for the side-panel data. This costs a call. |\n| Drawer / Floating / Own window / Wide window | Where the panel lives: in the drawer, floating over the chat, in its own window for a second screen, or in the **wide window**: a big window over the chat with a menu down the left side. |\n| **Test zone** | A practice chat inside the extension. Demo mode costs nothing. |\n| **Guide** | This guide. |\n| **Settings** | All settings. |\n\n### Buttons in the chat input bar\n\n**Refresh side panel**, **Open Primordia**, **Start or resume a fight**, and **Move the world**.\n\n---\n\n## 5. HMS Reporter beta (the preset)\n\n### What it does\n\nHMS Reporter beta tells the model how to write the story under the wall. It always puts the bot first. It says: the core and its lorebook entries outrank everything in this preset.\n\n### One dial: Mode\n\nOpen the sliders icon (Prompt Variables). **Mode** is on the Frame block. It has the same steps as the extension's play styles, so you can pick the same word in both.\n\n| Mode | What the model does | For |\n| --- | --- | --- |\n| **Potato** | Short rules. No long plan. The long craft blocks step aside. About 5,000 tokens less than Medium. | Small or cheap models. |\n| **Light** | A short plan, and one short paragraph about the characters. About 2,900 tokens less than Medium. | Fast play. |\n| **Medium** (default) | A full plan and every character block. | Most games. |\n| **Heavy** | A deep plan (the world off screen, the player's action ten steps out) and a whole-sheet look at each person. | Long campaigns. |\n| **Max** | Heavy, plus **Radiant's R. Prompt**: the Core Engine v3.1.7 with its planning pass, and the Writing Style v3.1.5. About 29,000 tokens more. | Big models with big contexts. |\n| **Custom** | The **Thinking** and **Character depth** dials decide, as in 1.5. | Tweaking by hand. |\n\nRadiant's prompt is used with Radiant's permission. In Max it runs inside the HMS bot: the bot's HUD is the \"RPG panel\" Radiant talks about, and the extension's hidden block takes the place of Megumin's HUD. Radiant's intimacy section is left out (the HMS bots have characters under 18 and it has no age guard). Radiant's gore section is its own block, off at first.\n\n### The blocks, top to bottom\n\n| Block | On at first? | What it does |\n| --- | --- | --- |\n| Frame | On | Says who is in charge and the reply shape: HUD, wall, story, then the hidden block if one is asked for. Explains OOC messages. Holds the **Mode** and **Start replies with the HUD header** dials. |\n| Game card | On | The bot's description and its system prompt. |\n| HMS core (personality field) | On | The bot's engine: its rules and its HUD. |\n| Scenario | On | The card's scenario, if it has one. |\n| Player persona | On | Your persona. |\n| Example messages | On | Style examples only. |\n| Potato mode: the short rules | On | Only in Potato: the short version of everything below. |\n| Reporter: how the prose reads | On | Lead with what changed. Use exact details. Show only what you can see. End where the world hands it back. Cut stock phrases. Clothes stay put, small physical friction, no saying a thing twice, fix a slip quietly (ideas from Radiant). |\n| The player's character | On | The model never writes your choices, words or thoughts. A Narrative Mode from the bot can change this. |\n| Pacing | On | A reply is not a whole scene. Ordinary life first. No rushed days and no invented deadlines. The bot's clock and arcs still fire on time. |\n| Written things (letters, notes, texts) | On | New in 1.7: exam papers (a mark out of 100, a stamp), contracts (terms, the price of breaking one, signatures) and seals. A letter, a note, a book page or a phone thread is shown as its own block, in the writer's own voice: their words, their schooling, what they share with you, their state when they wrote it, their own sign-off. |\n| Character depth | Medium | The digest for Light (one short paragraph about people). Holds the **Character depth** dial for Custom. |\n| Voices and groups | On | People speak briefly and in their own voice. Nobody reads minds. Each person feels from their own state; someone busy answers late; people talk past each other (ideas from Radiant). |\n| Minds (from FrankenSIM) | On | How to play each character from the inside. See part 7. |\n| Staying who they are (growth and change) | On | People stay themselves. Change is slow and earned. A card is a baseline, not a cage: who they are depends on who they are with. |\n| Reading a character card (Creation Kit) | On | How a card built in sections fits together. |\n| Comings and goings (the world off screen) | On | People have their own day. Arriving needs a reason, and so does staying. |\n| New people (minor characters) | On | A shopkeeper or a guard gets a real person. |\n| How Radiant's prompt fits HMS (Max) | Max only | The note that maps Radiant's rules onto an HMS bot. |\n| Radiant: Critical Rules, Meta-rules, World and knowledge, People and bodies, OOC and boundaries, Writing Style (Max) | Max only | Radiant's R. Prompt, read as it is from `preset/radiant/`. |\n| Radiant: Gore (Max, off by default) | Off | Radiant's gore section. |\n| Mature content (adults only) | Off | Adult scenes between adults only. Minors and family bonds always stay non-explicit. |\n| Gore | Off | Shows violence without softening it. |\n| World info (before) and (after) | On | Your lorebook entries. |\n| Memory (Chat Memory and Memory Cortex) | On | Lumiverse's long-term memory. |\n| Story summary (Loom Summary) | Off | Lumiverse's own summary. Turn it on only if you use it instead of Chapters. |\n| Chat history | On | The chat itself. |\n| Card's post-history instructions | On | Anything the card puts after the chat. |\n| Minds state (RPG Companion) | On | What the extension remembers about the people. Empty without the extension, with Minds off, and on OOC turns. |\n| Gates state (RPG Companion) | On | The phase each gated character is in. |\n| Body state (RPG Companion) | On | Your body: lost limbs first, in capitals, then how alive you are, wounds, the hard locks. Empty while you are fine. |\n| Statuses (RPG Companion) | On | 1.7: also the contracts in force, so the story keeps their terms. New in 1.6. Who is asleep, out cold, dead, tied up, missing or charmed, and what the party's wounds stop them doing. Empty while everyone is fine. |\n| Studying a spell (RPG Companion) | On | New in 1.6. While you study a spell: what the lorebook says about it. Empty otherwise. |\n| Radiant: planning pass (Max) | Max only | Radiant's planning pass. |\n| Fight craft | Fights only | Loads by itself during fights: on attack words (attacking, blocking, casting a named spell) or a fight on the HUD. |\n| Side panel (RPG Companion) | On | The extension's request goes here. Empty without the extension and on OOC turns. |\n| Before you write | On | The plan for this Mode, the length, and the dialogue marker reminder. On an OOC turn: answer out of character. |\n\n### Your settings: the sliders icon\n\n| Setting | Choices | Tip |\n| --- | --- | --- |\n| Mode | Potato, Light, Medium (default), Heavy, Max, Custom | See the table above. Pick the same step as the extension's play style. |\n| Thinking | Off, Light, Normal, Deep | Used only when Mode is Custom. |\n| Character depth | Light, Standard, Full | Used only when Mode is Custom. **Light** saves about 2,300 tokens. |\n| Think out loud | On or off | For models that cannot think by themselves. Also switch on Auto-parse thoughts in Lumiverse, so the plan folds away. |\n| Prose length | Brief, Scene-led (default), Long, Very long | The HUD never counts toward the length. |\n| Start replies with the HUD header | Auto (default), Always, Never | Auto helps Kimi and DeepSeek, from the first turn. Use Always only if a model keeps skipping the HUD, with thinking off. |\n\n### Using another preset\n\nThe extension works with any preset. Without HMS Reporter, it adds its own short messages before your turn (the body, the statuses, Minds), and its hidden-block request at the end. With HMS Reporter, those go in the preset's slots instead, and nothing is sent twice. A preset of your own can carry the same slots: `{{rpgc_request}}`, `{{rpgc_minds}}`, `{{rpgc_gates}}`, `{{rpgc_health}}`, `{{rpgc_status}}`, `{{rpgc_study}}` and `{{rpgc_chronicle}}`. Put each inside `{{if::{{matches::{{rpgc_on}}::^1$}}}} \u2026 {{/if}}`, so it is empty without the extension.\n\n### Model tips\n\n- **Small or cheap models:** Potato in both the preset and the extension. Thinking stays off by itself.\n- **GLM, DeepSeek, Kimi:** Medium. Turn the model's own reasoning down if replies are slow; the preset's plan is enough.\n- **Claude, Gemini, big models:** Heavy, or Max for long campaigns with room for 30,000 more tokens.\n- If a model keeps skipping the HUD, set **Start replies with the HUD header** to Always and thinking off.\n\n### OOC messages\n\nStart a message with the bot's OOC trigger, like `[OOC: ...]` or `OOC guide: ...`.\nThe preset then asks for an answer out of character: no HUD, no story, no hidden block, and no time passes.\n\n---\n\n## 6. The extension's cards\n\nThe panel shows one card per thing. A card only shows when it has something to show.\nClick a card's title to fold or unfold it.\n\n### New game\nOnly on a new chat. See part 3.\n\n### World State\nThe HUD, line by line.\n\n- **Pin** a line (the pin icon) to keep it exactly as it is. If the model drops or changes it, the extension puts it back. The model is also reminded.\n- **The guard.** If a line vanishes, you see it with **Restore**. A carrier line (one that keeps lore loaded, like the Arc line) is marked, because losing it hides lore.\n- Lines that end by their own rules (a healed injury, a passed exam) show as **cleared**, with a put-back button.\n- If a reply has no HUD at all, press **Put the last HUD back**.\n- The **Arc line check** warns when the Arc line loads no arc lore, and fixes it in one click.\n\n### The world card\nOne card per world: **Re:Zero**, **Overlord**, **Classroom of the Elite**, **Mushoku Tensei**, **SCP-4666**, **Harry Potter**, **Undertale**, **Dark Souls** and **Skyrim**.\nIt shows that world's own stats from the HUD, explained from your lorebooks. Some examples:\n\n- Re:Zero: deaths and the save point. Authorities, Divine Protections, curses, spirit contracts and affinity are in the **Magic** card.\n- Overlord: levels and classes, with a check that they add up.\n- Classroom of the Elite: the calendar, class standings, Private Points, the exam.\n- Mushoku Tensei: sword styles and magic ranks, and the Man-God's advice.\n- Harry Potter: the school year and term, your house, the four house-point hourglasses, your wand, your four studies (LV of 7), extra spells and your Patronus.\n- SCP-4666: the night of twelve and its phase, the mode, the household (or how many of the team still stand), conditions and the coin.\n- Undertale: LV, EXP and NEXT, gold, your SOUL's colour and trait, the route and kills, the SAVE point, AT and DF.\n- Dark Souls: level and souls, Estus, humanity or hollowing, your bloodstain, the last bonfire, your covenant and deaths.\n- Skyrim: level and the next level, race and standing stone, dragon souls and perks, shouts, skills, bounties, factions, gold and carry weight.\n\n### Map\nWhere everyone stands in the room. It is off at first: Settings \u2192 **Maps** \u2192 **Track positions**. (The test zone always draws it.)\nA room is drawn once, then only people move. The **map bank** keeps every drawn room for that world, so a place is never paid for twice.\n\n**Whole building.** When two or more rooms of one building are drawn, press **Whole building**. The extension joins the rooms by their doors, floor by floor. It costs no tokens. People not in your room show where their agenda puts them. A room no door leads to yet is drawn with a dashed line. See part 7.\n\n### Atlas\nThe bot's location book as a map. It shows where you are, the rooms around you, and details for any place: how watched it is, opening hours, who is usually there.\nClick a place to go in, **Up** to go out.\nIf a line in the location book cannot be read, that line is left out and the rest of the map still shows. The card says how many were left out.\nThe **Re:Zero** test zone has a small Atlas too: the capital, the market square, Roswaal's mansion and its rooms.\n\n### Floor plans\nNew in 2.8. A plan of the rooms, after the room atlas of **Ryah | Wireless**. It is on the **Map** page. Pick how much in Settings \u2192 **Maps** \u2192 **How much to keep**:\n\n| Choice | What you see |\n| --- | --- |\n| **The room you are in** (default) | One room: its size, its doors and ways out, who stands where. |\n| **Every room (2D)** | Each floor from above, with the ways between rooms. Press a room to see it. |\n| **Every floor, in 3D** | The floors as a cutaway, stairs between them. |\n| **Off** | No plan, no tokens. |\n\n- The model reports a room only when you reach one the plan does not know yet. Known rooms cost nothing again.\n- A bot that prints its own room atlas (`<state:locations>`) is read as it is. The model is asked nothing.\n- A person on the plan who has a status (asleep, out cold, dead) carries its badge. See **Statuses**.\n- **Floor** buttons switch floors. The key: entered, seen, you are here, a way between rooms, a way out.\n\n**New in 2.9:**\n- **Things in the rooms.** Beds, tables, desks, chairs, shelves, chests, a fireplace, a board, rugs, statues, a throne, lamps, graves, cages, plants, **water**, **pillars**, **windows** on their wall, and **stairs** up or down. They are drawn in all three views: pillars stand up in 3D, water is blue. The room's details list them under **In it**. A room that only says \"a bed and a desk\" still gets them, set along the walls.\n- **Where people stand.** The plan asks again whenever someone comes in or leaves, not only every eighth reply. With the **room map** on (Settings \u2192 Maps \u2192 Track positions), the plan takes its spots and furniture every reply, for free.\n- **Which room and floor.** It reads every part of the HUD's place, and a floor like \"(Second Floor)\" picks between two rooms of one name. When you move somewhere the plan does not have yet, it says so (\"not on the plan yet\") instead of keeping you in the old room, and asks the story for it.\n- **The lorebook.** When the plan asks for a new room, it sends the lorebook's own words for it, and its size: a size the lorebook gives (\"15 x 10 m\") wins. For **Every room** and **3D**, it also sends the floors the lorebook names, so rooms land on the right floor and stairs join them.\n\n### You\nYour own state: health and other pools, meters, mood, stress and sanity.\nLevel and experience show only in worlds that have levels.\n**HP** shows only in worlds built on hit points: Overlord, Skyrim, Dark Souls, Undertale and D&D games. In the other worlds the **Body & health** card is your health instead. Change this in Settings \u2192 Body & health \u2192 **HP**.\n**Standard issue** lists things the bot assumes you have. **Carried** lists small things you got in the story. You can add or remove them.\n\n### On you\nNew in 2.8. Your bag, in one card on the **You** page: money first, then weapons, armour, clothes, tools, food and the rest, each in its group.\nIt reads the HUD's own lines (Inventory, Items, Equipment, Weapons, Pockets, Gold). It costs no tokens. The **Treat** buttons on the Body & health card use the same list.\n\n### Race\nYour race, from the `Race:` line on the HUD, explained from the bot's race book.\n\n- **The line.** It reads every form of the race line: `Race: Oni (Demon Race \u00b7 Demi-Human) \u2014 Hornless | Origin: Native`, a tower of floors like `Race: (Human) \u25b2 Half-Elf Lv 3 \u25b2 Elf`, and Overlord's `Racial Lvl: Skeleton Mage (15) / Elder Lich (10)`. Each floor shows in a row, the latest one lit.\n- **The sketch.** A small body picture drawn from the words in the race's entry: horns, wings, a tail, ears, scales or fur, extra arms, size, bones. New in 2.9: **ram horns** that curl and **antlers**; **insect or fairy wings**, and two or three pairs (a seraph); **fox tails**, up to nine, fanned out (a kitsune); a scorpion's **stinger**; **fins**, **gills**, **antennae**, **tusks** and **six arms**. A part the book says stays hidden (an Oni's horn, a succubus's wings) is drawn **dashed**, with \"hidden until shown\". A race much taller or shorter than a human gets a dashed human outline beside it, for scale. It is a sketch, not the canon look.\n- **The book.** The race's entry opens below: lifespan, build, what marks the race, the resting state, the signature tell, **In play**, laws like the Oni's **Horn Law**, and how each nation sees them.\n- **Bodies not built like a person.** The sketch knows the body plan: a **dragon** (four legs, wings, a long neck and tail), a **beast** on four legs, a **serpent** (with all its heads), a **naga** (a person above, a serpent below), a **centaur**, an **insect**, a **slime** and a **spirit**. A big one gets a small human beside it, for scale: a True Dragon is so big a human barely reaches its knee. A dragon the book calls flightless (an Earth Dragon) has no wings.\n- The body plan also changes the **Body & health** card: four legs, a wing to break, no bones, no blood.\n- **Your shape now** (new in 2.7). The sketch shows the body you are in **now**, not just what the race can be.\n  - **Form.** A dragon in human form is drawn as a person, with its horns, wings and tail out (2.8). A slime that took a person's shape is a person made of jelly. Press **Own form** or **Human form**, or type another one (a wolf, mist) and press **Set**.\n  - **Hidden parts.** Each part the race can hide has its own row: **Hidden** or **Out**. An Oni's horn out is drawn solid. A broken horn says **broken**.\n  - **Who decides.** The HUD wins when it says it (`Race: True Dragon (Human Form)`, `Form: Wolf`, `\u2014 Horn Manifested`, `\u2014 Hornless`). Then what you set here. Then the story's own small note. What you set holds until the story changes it. **Undo what I set** takes your picks back.\n  - The **Body & health** card follows the shape: a dragon in human form stands on two legs and has hands. Wings that are tucked away cannot be hurt.\n- **Dragons in human form** (new in 2.8). A dragon in human form keeps its **horns**, **wings** and **tail**, even when its race entry names only some of them. They stay **out** in human form, drawn on the sketch and on the body chart. Each has its own **Hidden** or **Out** row, to tuck one away.\n- **Evolution** (new in 2.7). When the race on the HUD changes (Goblin to Hobgoblin, a new floor on the tower), the card says **Evolved this reply** and keeps the list with the day and time. A form is not an evolution. Return by Death undoes one on the loop it undoes.\n- **Size in the book.** If the race's entry gives a size (\"roughly one meter long\"), the card shows it.\n- The **slime** is now a round, shiny dome with a core.\n- In the test zone, **Try a race** shows Human, Oni, Succubus, Elf, Wolf-Human, Dwarf, Dragonkin, Elder Lich, and from 2.6 True Dragon, Flying Dragon, Earth Dragon, Wolgarm, Black Serpent, Serpent-Human, Slime and Spirit. Trying another race starts in its own form.\n\n### D&D\nA character sheet and a dice roller. Your roll goes into your next message.\nFrom 2.8 it is **off** unless you pick the **D&D** play style, or switch it on in Settings \u2192 Modules.\n**No cap on stats** (Settings \u2192 D&D) lets a god or a dragon go past 30, up to 999.\n\n### People\nEveryone you have met. Each person shows:\n\n- **Standing**: how close they feel to you, from Nemesis to Devoted. It is never romance.\n- **Bond**: what kind of relationship it is: classmate, mentor, family, partner.\n- **The \ud83e\udde0 line**: what they feel right now and at whom, how warm they show themselves, and their three strongest feelings toward you. A \u26a0\ufe0f means a wall, a \u2696\ufe0f means you owe them.\n- **\ud83d\udccd** what they are doing and until when.\n- **The \ud83d\udddd\ufe0f line**: the phase they are in on their own card, and which gate is open next. See **Gates** below.\n- **Not in this scene.** A living-world bot also reports what people far away feel and do. They are not shown as standing next to you. Someone you have never dealt with folds away under **Elsewhere** at the bottom. Someone you know keeps their card, marked **not in this scene**, with where they are.\n- **Inside, feelings and what they know**: open it for the rest. See part 7.\n- **In the scene**: how they look and act now, and their thoughts.\n\nThe classic bars (Affection, Trust and the rest) come back if you set Settings \u2192 Minds \u2192 **Feelings toward you** to Classic bars.\n\nUse **Set the bond** if the story reads a relationship wrong.\nMinors are protected: never a romantic bond, never any desire.\nParty members show how they are holding up. Add them with **Add to party**.\n\n### Statuses\nNew in 2.8. Who is not as usual. A person can carry a badge on their card in **People**:\n\n- **Body**: \ud83d\ude34 Asleep, \ud83d\ude35 Knocked out, \ud83d\udcab Stunned, \ud83d\uddff Paralysed (or turned to stone), \ud83c\udfe5 Coma, \ud83e\ude78 Bleeding out, \ud83d\udc80 Dead, \ud83e\ude79 Crippled, \ud83e\udd15 Injured, \ud83d\ude48 Blinded, \ud83d\ude49 Deafened, \ud83e\udd10 Silenced, \ud83d\udd25 On fire, \ud83e\udd76 Freezing, \ud83d\ude2e\u200d\ud83d\udca8 Exhausted, \ud83c\udf7d\ufe0f Starving.\n- **Where they are**: \ud83e\udea2 Tied up, \u26d3\ufe0f Prisoner, \ud83d\udd12 Sealed away, \ud83c\udfe0 Confined, \ud83d\udeab Expelled, \u2753 Missing, \ud83d\udcf5 Unreachable, \ud83e\udee5 Hiding, \ud83e\uddf3 Away, \ud83c\udfaf Hunted, \ud83c\udfad In disguise.\n- **Mind and magic**: \ud83e\udd22 Sick, \u2620\ufe0f Poisoned, \ud83c\udf11 Cursed, \ud83c\udf7a Drunk, \ud83d\udc8a Drugged, \ud83d\udcdc Under contract, \ud83d\ude31 Panicked, \ud83d\ude28 Frightened, \ud83d\ude20 Furious, \ud83d\udda4 Grieving, \ud83c\udf27\ufe0f Withdrawn, \ud83e\udd2f Berserk, \ud83c\udf00 Controlled, \ud83d\udc97 Charmed, \ud83c\udf2b\ufe0f Name eaten, \ud83c\udf2b\ufe0f Memory gone, \u2728 Blessed, \ud83d\udc7b Invisible, \ud83d\udc09 Transformed.\n\nThe ones marked new in 2.9: Stunned, Paralysed, Injured, Blinded, Deafened, Silenced, On fire, Freezing, Exhausted, Starving, Sealed away, Confined, Away, Hunted, Under contract, Frightened, Furious, Grieving, Withdrawn, Blessed, Invisible. \"Bound by a pact\" is a contract, not Tied up.\n\nWhat a status changes:\n\n- **Asleep or knocked out**: they see and hear nothing, and learn nothing, until they wake. It ends by itself when its time runs out.\n- **Dead**: they learn nothing, and their plans stop.\n- **Tied up, prisoner, missing, sealed away, confined, paralysed**: they cannot act or move freely, and their plans wait.\n- **Stunned, on fire**: they cannot act this moment.\n- **Memory gone**: what they knew, and how they felt about everyone, is wiped in Minds. They start fresh.\n- **Name eaten**: everyone else forgets them: the others' feelings toward them, and what the others knew about them.\n- The story is told, one line per person, before each reply. **Nothing is sent while everyone is fine.**\n- **Change** under **Status of \u2026** sets one by hand, if the story got it wrong.\n\n**\ud83d\udc80 Deceased.** The dead fold away at the bottom of People. Each card says how they died, from the story: \"Dead: beheaded; found at the gate in the snow.\" If the story never said, it reads \"Dead. The story has not said how.\"\n\nSettings \u2192 **Characters** \u2192 **Statuses** has the switches.\n\n### Off screen: people with lives of their own\nNew in 2.9. Press the **\u2606** on a person's card in **People** to star them. Starred people live their own lives out of your sight: work, training, errands, friends, plans, rest. They do not wait around for you.\n\n- The **Off screen** card on the People page shows each one: where they are, what they are doing, until when, what they mean to do next, and where they were before.\n- When what they were doing is over, or nothing was said about them for six replies, the story is asked what they do next. The story is told about them first, marked \u2605.\n- Up to 12 people. Press the \u2605 again to stop.\n\n### History\nNew in 2.9. Each person's card has a **\ud83d\udcdc History** fold:\n\n- What passed between you: when you met, how their standing and bond changed and why, the key moments, your own notes.\n- Their **milestones** \ud83c\udfc1: turning points in their own life, seen or not (a promotion, an oath, a loss, a new rank, joining a group). The story reports them, and they go into the Chronicle and Memory too.\n- **Between them**: how the people of the story feel about each other, and what moved it (\"Ram \u2192 Rem: belonging +1 \u2014 Rem covered for her\").\n- The story is told a short history of the people in the scene, so it remembers what you have been through together.\n- Settings \u2192 Chronicle \u2192 **\u2026 and milestones in other people's lives** switches milestones off.\n\n### Party bodies\nNew in 2.8. Your party members get a body chart, like yours. Open their card in **People** \u2192 **\ud83e\ude7a Body**.\n\n- Their wounds and **lost limbs**, drawn on the chart. A lost limb is not drawn: you see it is gone.\n- **Male or female** chart, from what the story says. Press **\u2642 Male chart** or **\u2640 Female chart** to switch. In 2.9 the female chart's organs sit inside her narrower waist.\n- **How they died.** A dead person's chart shows the cause. Beheaded: the head is missing from the chart.\n- The model reports their wounds only when they change.\n- Switch it off in Settings \u2192 **Characters** \u2192 **Their bodies**.\n\n### Characters: the card and the story\nEverything the extension keeps about a person shows on their card in **People**.\n\n- **\ud83d\udcc7 Has a card**: this person has a character card in the lorebook. You see its first facts, like age and role. The card is who they are.\n- **\ud83e\udeaa Profile**: this person has no card. The story wrote a short profile once: looks, voice, manner. The extension keeps it, so a shopkeeper stays the same shopkeeper. Their secret is a spoiler you open yourself.\n- **\u270e** changes one field. **Forget and ask again** drops the profile, and the story writes a new one.\n\n**Settings \u2192 Characters** has one choice for how much is tracked:\n\n| Level | What you get |\n| --- | --- |\n| **None** (2.9) | Nothing about the people is kept or asked for. No tokens. |\n| **Light** | Who is here, how they stand with you, and the phase on their card. The fewest tokens. |\n| **Standard** | Adds their thoughts, their feelings toward you, what they are doing, and profiles. |\n| **Full** | Adds feelings between the others, who knows what, and your party's masks and needs. |\n| **Custom** (2.9) | Your own mix. Changing any switch picks Custom by itself. |\n\nYou can also set each switch yourself. The preset has its own dial for how characters are *written*: **Character depth**.\n\n### Gates\nFor characters made with the **Character Creation Kit**. Such a card can hold one **gated progression block**, like `[THE THAW] \u2014 gated progression`. It is a road of phases. Each phase waits behind a **trigger**: one event that has to happen in the story.\n\nThe extension keeps the place on that road, so the story does not forget it or jump ahead.\n\n1. It reads the block from the character's own lorebook entry: the phases, their triggers, and what each one needs first.\n2. The model reports a gate only when its trigger **happened in the reply**. Most replies report nothing.\n3. The extension checks the report against the card's own order, then keeps the new phase.\n4. Before the next reply, it tells the model where each person stands. Only people in the scene get a full line.\n\nOn a person's card you see:\n\n- **Phase 2 \u00b7 The Debt**: the phase they are in now.\n- **\ud83d\udd13**: a gate that is open. Its trigger can fire next.\n- **The steps**: one circle per phase. Green is lived. Filled is now. Dashed is open. Grey is locked.\n- **The road on this card**: open it for every phase, its trigger in the card's words, and what moved.\n\nSometimes a report does not fit the card. A phase was skipped, two gates fired in one reply, the other side of a fork already fired, or someone fell back several phases at once. Then nothing moves. The card shows a yellow box with **Accept** and **Dismiss**. You decide.\n\n- **Set it yourself**: pick a phase and press **Set** if the tracker is wrong. **Undo mine** takes your changes back.\n- **Other gated cards**: people you have not met yet wait here, all in Phase 0.\n- A swipe, an edit or a **Return by Death** is followed: a gate fired in an undone loop is forgotten.\n- The story is also told what is **not true yet**: anything the card tags to a later phase, like `[Phase 5]`.\n\nThe card stays in charge. The extension adds no phase and no rule. It works with V7.0 and V8.0 cards. A V8.0 card's **PHASE MAP** line is read too: forks, optional phases and second roads.\n\nSettings \u2192 **Gates (card progression)** has the switches. **Always ask me first** makes every reported gate wait for your yes.\n\nHMS Reporter has a **Gates state** slot for this, and a block called **Staying who they are** that tells the story how a gated card works.\n\n### Phone\nYour device, your money, your contacts, your messages and notices.\nSend a text, call or transfer. It goes into the story as your turn, and the bot decides whether it reaches anyone.\n\n### Letters and notes\nEverything written that you read in the story: letters, notes, pages of a book, phone threads, signs and files. Newest first. Press one to read it again.\nIn the chat they look like the real thing: a letter on old paper with a seal, a yellow note, a book page, a phone thread, a wooden sign, a typed file.\nFrom HMS Reporter 1.6, each one is written in the writer's own voice: their words and schooling, what they share with you, the state they wrote it in, and their own sign-off.\nHMS Reporter 1.4 and later asks the model for them. With another preset, switch on **Ask the model for them** (Settings \u2192 Chat display \u2192 Letters, notes and books).\n\n**New in 2.9:**\n- **Seals.** A letter, book, document or contract can carry its writer's seal: the wax colour and an emblem pressed into it (a mask, a crown, a dragon, a key, a snowflake\u2026). A writer keeps the same seal every time. Under a letter, **\u2026's seal** lets you pick the wax and the emblem yourself; **No seal** goes back to the story's.\n- **Exam papers.** A marked paper with its subject, the student, a red circled mark out of 100, \u2713 and \u2717 by the answers, the examiner's red remarks, and a stamp: **Approved**, **Passed** or **Failed** (from the pass mark). A **Grades** list shows every mark and the average.\n- **Contracts.** Who is bound, the numbered terms, what happens if it is broken, the signatures and seals (Beatrice's contract with the library, Puck's with Emilia). The **Contracts** list shows which are in force. Contracts in force are told to the story with the statuses, so it keeps their terms. **Mark this contract as ended** stops that; **It still binds** undoes it. Switch the reminder off in Settings \u2192 Chat display \u2192 **Remind the story of contracts in force**.\n\n### Body\nWounds and conditions from the HUD, with how long each has lasted.\nWhen **Body & health** is on, that card shows them instead.\n\n### Body & health\nNew in 2.6. A body, not a health bar. It is on the **You** page.\nIt is made from how these games do it: Escape from Tarkov, Gray Zone Warfare, Project Zomboid, Barotrauma, Kenshi and RimWorld.\n\n- **Two ways.** Where the bot keeps wounds on its own HUD (Re:Zero, Mushoku Tensei), the card only **reads** them. It adds no wound and runs no clock. Where the bot keeps none (Classroom of the Elite, Harry Potter, SCP, classic chats), the extension **keeps** the body from the story.\n- **The body map.** An X-ray of your body. Each part is coloured by how hurt it is: red is raw, bright red is bleeding, blue is splinted, green is tended, orange is infected. A lock mark shows a part that stops you. Press a part to see only its wounds.\n- **What you can do.** Six bars, like RimWorld: Consciousness, Moving, Manipulation (hands), Breathing, Sight and Hearing. Hover a bar to see why it is low.\n- **Locks.** Things your body **cannot** do. Two broken legs: no standing, walking, running or jumping. A splinted leg: you limp, and you cannot run or jump. A broken hand cannot grip a sword. A hurt wing cannot fly. These come from **structure**, not pain. No painkiller, adrenaline, willpower or power lifts them. The story is told so.\n- **Pain** is different. A painkiller or adrenaline **masks** it: the card shows **Pain (masked)**. Pushing on a masked cut or sprain makes it worse. After adrenaline comes a crash.\n- **Wounds have a life.** Raw, then tended. A wound that bled hard is **fresh** for half an hour: a sprint or a hit tears it open, and it bleeds again. A dressing goes **dirty** after a day (half a day while bleeding or running hard). A dirty one can get **infected**. Change it to stop that. A tourniquet stops bleeding, but left on two hours the limb starts to die.\n- **The meters.** Blood, pain, water, food, hours awake, **sanity**, stress, and stamina for legs and arms. Which ones show depends on **How much it tracks**.\n- **Sanity** (new in 2.7). From 100 (sane) to 0 (insane), with a word: **Sane**, **Shaken**, **Fraying**, **Breaking**, **Insane**. It comes from the sanity the story already reports with your own state, a `Sanity:` line on the HUD, or HUD conditions like Despair, Trauma or Madness. Low sanity is told to the story: things at the edge of sight, voices, not knowing what is real.\n- **Organs** (new in 2.7). Brain, eyes, ears, heart, lungs, liver, stomach, spleen, kidneys and guts, drawn on the X-ray. A hurt one shows as a chip and lights up on the map.\n  - One eye lost: you still see, without depth. Both: **Blind**, a lock. A punctured lung lowers Breathing. A hurt heart is a lock on hard effort. A torn stomach keeps no food down.\n  - **The race's own organs** come first: a **Gate** (Re:Zero), the **horns** (an Oni), a **core** or heart stone (a slime, a dragon), a third eye. A broken Gate: you cannot cast through it. A broken horn: you cannot draw power through it. A cracked core: one more blow may end you.\n  - Undead have no soft organs. A slime has only its core. A spirit has no flesh.\n  - **Lost for good** lists limbs that are gone.\n- **Your measurements** (new in 2.7). Height, weight, bust, waist and hips. Press **Edit** and type them: `175`, `1.75 m`, `5 ft 9`, `62 kg` or `154 lb` all work. A `Height:`, `Weight:` or `Measurements:` line on the HUD wins. Pick cm and kg or feet and pounds in Settings. The story is only told them if you turn on **Tell the story your measurements**.\n  - Bust, waist and hips are **not kept for a character under 18** (an `Age:` line under 18, a Hogwarts student, a Classroom of the Elite student).\n- **Your race counts.** Undead do not bleed, tire, eat or feel pain, but their bones still break. A slime has no bones. A spirit does not bleed. A dragon or a beast stands on four legs: one broken leg leaves a hobble on three, and its hands are **Jaws and claws**.\n- **Treat with what you carry.** Bandages, a splint, a tourniquet, painkillers, water or food from your Carried list or the HUD's inventory. Press a body part first, then a button. It goes into your next message as what you did. The story decides how well it goes. **Undo the last** takes it back.\n- **Swipes and Return by Death.** The body follows the reply you keep. A loop undone by Return by Death takes its wounds with it.\n- **What the model is told.** Before each reply, a few lines: what you can still do, the locks, what hurts. **Nothing at all while you are fine.** HMS Reporter 1.5 has a **Body state** slot for it. With another preset it goes in as its own message.\n- **Vitality** (new in 2.8). How alive you are, in one word: **Hurt**, **Badly hurt**, **Critical**, **Dying**. Bleeding hard, it also shows how long until death without help (\u23f1). The story is told only when it is **Badly hurt** or worse.\n- **Lost limbs first** (new in 2.8). A lost arm, leg, hand or eye shows in a red box at the top of the card, and is not drawn on the chart. The story gets it first too, in capitals, so it never forgets.\n- **Arteries** (new in 2.8). The main arteries are drawn on the chart: neck, shoulders, arms, thighs and knees. An opened one is red and pulses, and the death clock runs. A tourniquet stops a limb's artery, never one in the neck, chest or groin.\n- **Female chart** (new in 2.8). The chart is male or female, from the HUD's `Gender:` or `Sex:` line. Press **\u2642 Male chart** or **\u2640 Female chart** to switch, or pick it in Settings \u2192 Body & health \u2192 **Body chart**.\n- **Cold and heat** (new in 2.8). From the HUD's `Weather:` line and where you are. Out in the cold and wet you shiver, then get hypothermia, then frostbite. Heat doubles thirst, then heatstroke. Indoors takes the edge off. A \ud83c\udf21 chip shows what it feels like. The dead, spirits, and fire or ice races keep to their own side.\n- **Sickness, poison and withdrawal** (new in 2.8). A cold or fever (a cough gives away where you hide), food poisoning, venom that slowly takes breath, and the crash after painkillers taken most days.\n- **Prosthetics** (new in 2.8). On a lost limb, pick what replaces it: a peg leg, a hook, a metal limb, a magic limb, a glass eye. It gives back part of what the limb did. A broken one says **broken**.\n- **Treated and Healed** (new in 2.8). If the card keeps a wound you already fixed, press **Treated** or **Healed** on it. The story is told on the next reply. **Undo the last** takes it back.\n- **Broken bones** (new in 2.9). A broken bone shows on the chart as a crack across the bone: white while it is not set, with two wooden splints once it is splinted, yellow while it mends, grey with a bend if it healed crooked. If you lose a limb, the bones of the rest still show.\n- **Dragons** (new in 2.8). A dragon's chart has wings, horns and a tail. The tail is drawn new: it curves out behind the hips.\n- **Time skips.** A skip of three hours or more counts as eating and drinking along the way.\n- **How much it tracks** (Settings \u2192 Body & health):\n  - **None** (2.9): the wounds only, no locks and no meters.\n  - **Light**: wounds and the locks only.\n  - **Medium** (default): adds blood, **water and food**, dressings and infection, painkillers, sleep, **sanity**, **cold and heat**, and **sickness**.\n  - **Heavy**: adds arm and leg stamina, next-day muscle strain, and stress.\n  - **Custom** (2.9): you set each part. Changing one part picks Custom by itself, and keeps the rest as they were.\n- Each world's preset sets its own: Re:Zero, Classroom of the Elite, Mushoku Tensei and Harry Potter **Medium**; SCP-4666 **Heavy**; Overlord, Undertale, Dark Souls and Skyrim **Light** (they keep their HP).\n\n### Injuries\nOnly for bots that keep no wounds on their HUD (Classroom of the Elite, Overlord).\nEach injury is raw until tended. Treated is not healed. The card shows healing time and warnings.\nWith Body & health on, the model also says how hard each wound bleeds, and the Body & health card shows what the wounds mean for your body.\n\n### Mind\nMind conditions, like Dread, and the Mental Council.\n\n### Survival\nOff at first. Tracks time since you slept, ate and drank, from the HUD clock. The bot decides what it means.\n\n### Magic\nMagic pools, traditions, cooldowns, and a spellbook that learns your spells.\n\n**The spell list** shows every spell your bot's lorebook describes, by school, with its rank, what it does and its chant.\n\n- **\u2713 Known**: the story showed you cast or learn it, or you marked it.\n- **Within reach**: your rank allows it.\n- **Next rank**: one rank above you.\n- **\ud83d\udd12 Locked**: further up, or a school or element you do not have.\n- **\u2726 Special**: unique, forbidden or lost. Rank does not open these.\n\nThe HUD decides. In Mushoku Tensei it reads `Magic School: Water: Saint, \u2026`. In Re:Zero it reads `Magic: Fire | Gate: C-Rank`: your elements, and the Gate as the cap. In Overlord it reads `System: Arcane (Evocation) LV 7`: your tradition, and the tier you can cast up to (LV 11 is Super-Tier). A melded spell needs its parts. `Casting Method: Voiceless` marks chants as optional.\n\n**Spirits (Re:Zero).** The Magic card also shows your **spirit affinity** and what it allows, and every **contract** from the HUD: the spirit, its element, its rank on the ladder (Lesser, Quasi, Spirit, Great), and the spirit arts it opens. A group code like `LIVING-GATE` or `SEVEN-STARS` opens into its spirits. A contract's own clauses from the lorebook show only for the one who made it. **Spirits you may meet** lists the ones you have not contracted yet.\n\n- A **spirit art** needs a contract: with that spirit when the art names one, or with a spirit of its element when it does not.\n\n**Powers.** The Magic card also lists every power the HUD prints, with the lorebook entry its line loads. It reads the power families of *How to Build a Magic System V2.5*:\n\n- **Gifts**: `[DIVINE PROTECTION: Soul of Language \u00b7 The Sword Saint]` (also `[BLESSING: \u2026]`).\n- **Staged powers**: `[AUTHORITY: The Unseen Hand - Dormant]` or `[AUTHORITY: Return by Death] (Awakened)`, with the state.\n- **Afflictions**: a curse on the `Condition:` line, like `Wolgarm Curse (Dormant)`.\n- **Meters** with a named stage: `Corruption: 34% | Stage 2: Guiding Hand`.\n- **Grades** with a `[ROW]` entry: `Gate: D-Rank` (what it allows, what strains, what is impossible).\n- **Pleas**: `Plea: The Old River \u2014 open`.\n\nPress a power to open its entry, field by field: what it does, the trigger, the limit, the price, what cancels it, who holds it. **The rules behind them** shows each family's core entry (the one keyed on the line's label, like `[AUTHORITY:`).\nA **Veiled** power shows only **what is seen**, never its true name, its rule or its reveal. A **Soft** power shows only its nature, its price and its signs. This costs nothing: it reads the lorebook the chat already loads.\n\n- **Usable and next / All**: choose what the list shows. **Find a spell** searches as you type.\n- **Study**: press it on a spell. The story gets a short reminder with the lorebook's effect and chant, and the rule that learning takes practice and rank. The card shows how the practice goes. The first clean cast makes it Known and writes \"Learned a spell\" in the Chronicle.\n- **\u2713 and \u2715**: mark a spell known or not known by hand.\n- A rank-up on the HUD shows which spells it opened. Fights are given the spells you know.\n\nThe world's own rules still decide what you can learn. The list only reads the lorebook and the HUD.\n\n### The look\n- **The wide window**: pick **Wide window** under Where the panel lives (top bar). The panel opens big, over the chat, with a menu on the left: **World**, **People**, **You**, **Map**, **Magic & Skills**, **Story**, **Letters**, then Guide, Test zone and Settings. Each page shows its cards in two columns. Close it with \u00d7, **Esc**, or by clicking outside it. The round button in the corner brings it back. The **\u21e5** button beside \u00d7 puts the panel back in the drawer (the normal view), from any page.\n- **The day dial** at the top shows the time, the day or date, and how long the last reply took in the story. The HUD card in the chat has a small one too, before the time.\n- **The clock face** is different in every world. Classroom of the Elite: a classroom **wall clock** with an hour hand and a minute hand. Re:Zero: a **time crystal** that glows a new colour through the day. Mushoku Tensei: a stone **sundial**. Overlord: the **YGGDRASIL ring**. Harry Potter: an **astrolabe**. SCP-4666: a **digital** clock. Skyrim: a carved **rune stone** with the northern lights at night. Dark Souls: a **bonfire** that burns low at night. Undertale: a **pixel box** with your SOUL on the hour. Any other bot: a round 24-hour dial. Pick one yourself: Settings \u2192 Look \u2192 **Clock face**.\n- **The weather report** sits next to the clock: an icon, the word, and the temperature in **\u00b0C**. It reads a `Weather:` or `Temperature:` line on the HUD. A temperature in \u00b0F is turned into \u00b0C. With **Sky above the clock** set to **Time, weather and season**, the model is also asked for the temperature.\n- **The weather in detail**: press the weather report. It opens: the temperature in \u00b0C and \u00b0F, what it feels like, the wind, rain or snow, what comes later, what it does to the scene, and what changed since the last reply. Then **the day**: sunrise, sunset and hours of daylight for the world's own latitude (polar night and midnight sun in the far north), how long until the next sunset or sunrise, the moon's phase and the weekday when the date has a year, and the season. Feels like, wind, later and the scene need **Sky \u2192 Time, weather and season** and **More weather detail** (on at first).\n- **Page shortcuts**: in the drawer, the floating window and the own window, a row of buttons at the top (World, People, You, Map, Magic, Story, Letters) jumps to that page's cards. Switch it off in Settings \u2192 Look.\n- **The sky above the clock**: a small window with the sky of the hour (dawn, day, dusk, night with stars). Set **Sky above the clock** to **Time, weather and season** and it also shows rain, snow, fog or storm, and the season on the ground: a winter night with snow on white hills. That asks the model for the weather (a few words). **Off** hides it.\n- **Themes**: each bot has its own, and there are four looks for any bot: **Lantern**, **Tidepool**, **Dusk** and **Paper**. The **SCP Foundation** theme looks like a typed report. **Harry Potter (Hogwarts)** is gold on dark parchment, with wax-seal pictures.\n- The cards under each reply can wear the same looks: Settings \u2192 Chat display \u2192 **Card colours**. A look has a shape too: the SCP report is square, Tidepool is round.\n- Under a reply, each person has a card and their thought sits in a **thought cloud**. In **Minds**, each feeling that moved is a small pill with its name: green is good news, red is bad news.\n- **Easy reading** also changes the cards in the chat: more space, no slanted type.\n- **Perch** is the mascot: a small fish in a top hat. He has left the top bar. He opens the guide. The round button that brings the wide window back carries the Primordia seal.\n- **Move the round button**: drag it anywhere on the screen. It stays there, even after a reload or a smaller window. The arrow keys move it too (Shift for big steps). Settings \u2192 Look \u2192 **The round button on the screen**: **Wide window only**, or **Always** (then it also opens the drawer, the floating window or the own window). **Put it back in the corner** resets it. Pick **Never** to hide it: then open the panel from its drawer tab (new in 2.8).\n- **On a phone** (new in 2.8): the wide window fills the screen, its menu shows icons only, and every page and Settings stack in one column.\n\n### Skills & traits\nYour skills, traits and attributes, read from the HUD. It is on the **Magic & Skills** page (2.8).\n- **Skills** are learned: they level up or evolve.\n- **Traits** you are born with: always on.\n- **Other**: titles, contracts, items and roles.\n\n### Quests\n- **The plot**: where the story stands, and its open threads.\n- **\ud83d\udd2b Planted details** (Chekhov's gun): small things the story planted that should pay off later. **Ripe** ones are free to pay off. A \ud83d\udd12 one waits for a time, a person or a condition. Press \u2715 to drop one that does not fit.\n- **Objectives**: what you are trying to do now. You can add your own. Yours are never sent to the model.\n- **Quests** from the HUD, with the goal, who gave it, where, the reward, and the time left.\n- **Your notes** are never sent to the model.\n- If a quest drops off the HUD while still live, press **Put back**.\n\n### Chronicle\nThe story's timeline: key moments, milestones, how people came to feel about you, and plot points.\nFilter it, star an entry, hide one, or add your own.\nSettled replies are written to the Memory Cortex. See part 9.\n\n### Picture prompt\nNew in 2.8. On the **Story** page. It writes a picture prompt from the HUD (place, time, weather) and the people in the scene. Pick **Full scene**, **One character** or **Action**, the shape, and the image tool (**Krea 2**, **Nano Banana**, **Qwen Image**). Press **Copy** and paste it into any image tool. It costs no tokens.\n\n### Chapters\nSummaries of parts of the story. Press **End chapter and summarise** when a part ends.\nSummaries go with every message, on top of the chat.\n\n### OOC guide\nAsk the bot's guide a question. See part 8.\n\n### Critical\nA red banner for real danger: health near zero, a condition at its worst, a wound left raw too long.\n\n### The fight tracker\nDuring an immersive fight: everyone's HP, MP and Stamina, effects, what each fighter just did, and a fight log.\n**Side by side** (new in 2.8) puts you next to up to three enemies: each pool, with the best in each row lit. Your stats show; theirs show **?** until you **Study** them.\n\n### Fights\n\n| Kind | How it works |\n| --- | --- |\n| **Immersive fight** | No window. You fight by writing in the chat. The panel tracks bodies, effects and moves. Enemies keep hidden plans. **Study** an enemy to learn its weak points. The bot's rules decide who wins. |\n| **Turn-based fight** | A D&D window: initiative, attack rolls, damage dice, saving throws. The extension rolls the dice. When it ends, the aftermath is posted to the chat as a normal reply, with the HUD. |\n| **Narrative window** | The old fight window. Hidden unless you switch it on in Settings \u2192 Fights \u2192 Legacy. |\n\n### In the chat itself\n\n- **The HUD card.** The HUD drawn as a neat card in the bot's colours. The saved reply keeps its plain text. **Show the HUD as text** opens the plain version.\n- **Internal states** under each reply: tabs for Scene, People, Minds, Bonds, Plot and Map. **Minds** shows what moved inside each person in that reply.\n- **Dialogue display** (off at first): an emoji for each speaker's feeling, a colour per speaker, or their name. **Tone of voice** draws a whispered line in italics, a biting one in bold.\n- **Let the model add its own emoji** (off at first): the model writes the emoji itself, any emoji, as many as it likes. This turns off the drawn ones.\n- **HUD style**: **Rows** (the whole card) or **Pills** (each line a small pill; press a long one to open it).\n- **Letters, notes and books** drawn as the real thing, right where they are in the reply.\n\n### Test zone\nA practice chat inside the extension. It runs the same code as a real chat and touches none of your chats.\n**Demo** plays scripted turns for each world and costs nothing. **Live** uses your model.\n\n- **Worlds**: Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim, and a classic chat with no HUD.\n- **The demo shows the new things**: the weather and \u00b0C on the clock, a letter, a note, a sign or a notice in the Letters card, and in Re:Zero a spirit contract. Re:Zero, Overlord and Mushoku Tensei come with a small demo lorebook, so the Magic card has a spell list. Your own lorebooks are not read here.\n- **2.5 in the demo**: Re:Zero shows **Powers** in the Magic card (Return by Death, Soul of Language, a Veiled condition, the Wolgarm Curse, the Gate row) and the **Race** card with **Try a race**. Classroom of the Elite has a slice of the CotE location book, so the **Atlas** and the **room map** show in the Delta classroom, and **Honami's gate** fires (The Fallen, Phase 1). Harry Potter has **Draconia Malfoy** at eleven: the Thaw, phases 0 to 3 only, and its first gate at the Owlery.\n- **2.6 in the demo**: Classroom of the Elite has two new turns. Turn 4: you fall on the stairs (a broken shin, a deep cut that bleeds hard, a stubbed toe). Turn 5: the infirmary (a splint, a bandage, two pills). Open the **You** page to see the **Body & health** card. In Re:Zero the card reads the HUD's own wounds. **Try a race** has dragons, serpents, a slime and a spirit, and the Body card follows the race you try.\n- **2.7 in the demo**: in Re:Zero, open **You \u2192 Race**. Try **Oni** and press **Out** on the horns. Try **True Dragon** and press **Human form**: the Body card stands up on two legs. Try **Slime** for the new look and its core. In Classroom of the Elite, turn 4 shows **Sanity 72% \u00b7 Shaken**.\n- **2.9 in the demo**: in Re:Zero, the Forbidden Library on the **Map** has its shelves, rug, table, ladder and lamp; the Great Hall has pillars and windows (try **3D**). In **Letters**: Roswaal's note with his violet seal, and two contracts (Beatrice's and Puck's). In **People**, star Rem and open her **History**. In Classroom of the Elite, **Letters** has a marked midterm paper, and the **You** page shows the broken shin as a crack, then splinted.\n- **2.8 in the demo**: in Re:Zero, open **Map \u2192 Floor plan** in Roswaal's mansion (the library and the upstairs hall) and try **Floor plan** and **3D**. Beatrice's card in **People** shows her **Body**. In SCP-4666, the last turn has the cold, an opened artery with its clock, the **female chart**, and three **Statuses**: Mari asleep, Lars missing, Henrik dead (beheaded). Open **People \u2192 \ud83d\udc80 Deceased** to see his chart. Undertale has a **RESET**: the whole run starts over. Skyrim has a vampire turn: the Race card lists it as an evolution.\n- **In the wide window** the test zone has the same page menu as a real chat. Each page has a strip at the top with **Next turn** and **Back to the test zone**.\n- **In the other windows** the page shortcuts sit under the controls.\n\n---\n\n## 7. Minds (from FrankenSIM)\n\n**Minds** is how the people of the story feel, think and act. It comes from **FrankenSIM 4 Mini by Wireless (Ryah)**, with permission. **TFDY** (Tenderness, Fury, Dread, Yearning) is by **Pyropia**. Thank you both.\n\n### How it works\n\n1. The model writes the story as usual.\n2. In the hidden block, it says only **what moved** inside each person in this reply, and why.\n3. The extension does the math: it keeps every number, caps each step, lets old feelings fade, and remembers.\n4. Before the next reply, it hands the state back to the model as memory.\n\nThe bot still wins. Its character cards say who someone is. Minds only remembers what the story showed.\n\n### Inside a person\n\n| Part | What it means |\n| --- | --- |\n| **Feeling** | What they feel now, named by where it leads (Parrott's list: love, joy, surprise, anger, sadness, fear), and at whom. |\n| **TFDY** | Their mood under everything: \ud83d\udc97 Tenderness, \ud83d\udd25 Fury, \ud83d\ude30 Dread, \ud83c\udf19 Yearning, from 0 to 4. Each rests at a level set by their temperament. |\n| **Shows** | How warm they act on the outside: \u2744\ufe0f frostbound, cool, temperate, warm, \ud83d\udd25 fervent. It can differ from what they feel. |\n| **Mask** | The face they wear: held, cracking or off. |\n| **Sides of them** | Five to seven sides from their card. One leads at a time. If the same one leads three replies running, the panel says so. |\n| **Still carrying** | A strong feeling from the last few replies that has not gone away. |\n\n### Toward you (and toward each other)\n\nTwelve feelings, each from 1 to 20:\n\n| Warm | Its mirror |\n| --- | --- |\n| \ud83c\udf36\ufe0f Desire | \ud83d\ude20 Hate |\n| \ud83c\udfb2 Play | \ud83e\udd4a Strife |\n| \ud83e\udd1d Friendship | \u2744\ufe0f Enmity |\n| \ud83d\udee0\ufe0f Partnership | \ud83e\udea8 Stuck |\n| \ud83c\udfe0 Belonging | \ud83c\udf2b\ufe0f Indifference |\n| \ud83d\udd4a\ufe0f Care | \ud83d\udc0d Envy |\n\n- **A wall** (\u26a0\ufe0f): a feeling and its mirror are both high (10 or more), like desire and hate. It comes out sideways.\n- **Gate** \ud83d\udeaa: how far they let themselves feel: dormant, attentive, aware, longing, open. It moves one step at a time, and only for an event.\n- **Shows it / Says it**: whether the feeling comes out in what they do and in what they say.\n- **Filters**: what holds the feeling back (social, values, fit, ties). Each can crack open step by step. Open never closes again.\n- **Owed** \u2696\ufe0f: a wrong done to them. It stays until it is made good.\n- **Mode**: stranger, warm, strained, hostile, lovers and more.\n\n### The math the extension does\n\n| Rule | What it means for you |\n| --- | --- |\n| **Most a feeling moves in one reply: 2** | One scene cannot flip a person. |\n| **Fading: one step every 3 quiet replies** | A feeling nothing feeds goes back toward where it rests. Big feelings fade a little faster. |\n| **Settling** | A feeling pushed the same way three times becomes part of who they are to you. |\n| **Never 0** | Nobody feels nothing. A first meeting starts at 3 or more. |\n| **Minors and family** | Never desire, never a romantic mode, whatever the model says. |\n| **Return by Death** | When time goes back, everyone forgets the undone loop: its feelings, what they learned there, and their plans. Planted details stay, because you saw them. |\n\nYou can change the step size and the fading speed in Settings \u2192 **Minds**.\n\n### Agendas, knowledge and planted details\n\n- **Agendas** \ud83d\udccd: what each person is doing, where, and until when, here or elsewhere. When the time passes, the panel says **over by**. Nobody jumps between places.\n- **Who knows what**: each fact a person learned, and how: \ud83d\udc41\ufe0f saw it, \ud83d\udc42 overheard, \ud83d\udde3\ufe0f told by someone, \ud83d\udd0e evidence, \u2709\ufe0f message, \ud83c\udf10 common knowledge, \ud83d\udcac gossip, \ud83e\udd14 guessed. A **false belief** is underlined in red. Press \u2715 if someone should not know a thing.\n- **Planted details** \ud83d\udd2b (Chekhov's gun): in the Quests card. The story decides when one pays off. Up to 20 are kept. Old light ones fade away.\n- **Building maps**: in the Map card, from the rooms the story drew.\n\n### Switch parts on and off\n\nSettings \u2192 **Modules** \u2192 **Minds (from FrankenSIM)** has five switches: Minds and feelings, Agendas, Who knows what, Chekhov's gun, Building maps. Settings \u2192 **Minds** has the details. **Undo my corrections** brings back facts and details you took out.\n\n**Cost:** with everything on, about 1,000 tokens of instructions and 300 to 600 tokens of state per reply, plus what the model writes in its hidden block.\n\n---\n\n## 8. Ask out of character (OOC)\n\nEach bot has a guide character who answers questions about the world, the rules and the commands.\n\n| Bot | Guide | Trigger |\n| --- | --- | --- |\n| Re:Zero | Echidna | `[OOC: your question]` |\n| Mushoku Tensei | Roxy | `OOC guide: your question` |\n| Overlord | Demiurge | `OOC guide: your question` |\n| Classroom of the Elite | Arisu Sakayanagi | `OOC guide: your question` (also `[OOC:` or `OOC:`) |\n| Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim | The one the bot names | The bot's own trigger. The OOC card reads it from the bot's lorebook. |\n\n### Two ways to ask\n\n1. **In the panel**: open the **OOC guide** card, type your question, press **Ask**. The answer stays in the panel. The story never sees it. It costs one model call.\n2. **In the chat**: press **Ask in the story**, or type the trigger yourself.\n\nYou can name another guide in the **Guide** box, if the bot allows it.\n\n### What happens on an OOC turn\n\n- No HUD, no story, and no time passes.\n- The extension adds nothing to that turn and does not read the answer as story.\n- Your next normal message picks the story up again.\n\n---\n\n## 9. Memory: what remembers what\n\n| Helper | Part | What it keeps | Reaches the model? |\n| --- | --- | --- | --- |\n| **Chronicle** | Extension | The timeline: moments, milestones, bonds, plot | Yes, through the Memory Cortex |\n| **Chapters** | Extension | Summaries of story parts; loops in Re:Zero | Yes, as \"the story so far\", once summarised |\n| **Map bank** | Extension | Every room drawn, per world | Only a short room plan when needed |\n| **Minds** | Extension | Feelings, agendas, who knows what, planted details | Yes, as the minds state before each reply |\n| **Memory Cortex** and **Chat Memory** | Lumiverse | People, places, links between them, older passages | Yes, through the preset's Memory block |\n| **Loom Summary** | Lumiverse | One summary of the story | Only if you switch on its block in the preset |\n\n### The Chronicle and the Memory Cortex\n\n- A reply is written to the Cortex only after you answer it. So a swipe never leaves a wrong memory.\n- Each entry becomes a fact on the people it is about, with an importance tag.\n- Choose how much is written: Settings \u2192 **Chronicle** \u2192 Write to the Memory Cortex. **Key moments, bonds, plot and milestones** is the default.\n- **Write now** writes at once. **Write everything again** is for after a Cortex rebuild. Nothing is written twice.\n- In Re:Zero, a loop undone by Return by Death is written as undone.\n\n### Tip\n\nUse **Chapters** or the **Loom Summary**, not both. Both would send a summary of the same story.\n\n---\n\n## 10. Settings, section by section\n\nSettings opens as a list of sections. Click one to open it. Every switch has a short note under it.\nEach heading has a small picture in your theme's colours. The box at the top finds a switch by name: type **clock** or **emoji** and only the sections with it stay.\n**Tabs** (new in 2.8) sit under the box: **All**, **Setup & Look**, **World & Maps**, **People & Minds**, **Body & Health**, **Magic & Skills**, **Fights & D&D**, **Memory & Chapters**, **Advanced**. Each shows only its sections.\n\n| Section | What it holds |\n| --- | --- |\n| **Play style** | World presets (one click per bot), play styles (HMS Narrative, D&D, Power scaling, Pure narrative, Gritty survival, Social and romance), and your own saved presets. **How much** (2.8): **None / Custom**, **Potato**, **Light**, **Medium**, **Heavy** or **Max**, on top of the world or style you pick. They match the preset's **Mode**. **None** sets nothing: every tracker stays as you have it. D&D is on only in the **D&D** style. Your own saved presets keep exactly what you saved. |\n| **Look** | The panel theme, density and text size, **Easy reading**, the day dial, **Clock face**, **Sky above the clock**, **More weather detail**, the labels in the wide window's menu, **Perch** and **The round button on the screen** (only when the wide window is closed, always, or **never**; with **Put it back in the corner**), and the page shortcuts. Where the panel lives (drawer, floating, own window, **wide window**) is in the top bar. |\n| **Modules** | Every feature in one list. Switch off what you do not use: it leaves the panel and the prompt, and costs no tokens. These are the same switches as in the sections below. The small arrow next to one opens its section. |\n| **HMS engine** | HMS mode (automatic, always, off), the hidden block, fetching a forgotten block, the guard for dropped lines, the pin reminder. |\n| **HMS systems** | How the HUD is read: pools and meters, wounds and conditions, abilities and attributes, people and their bars, the phone, the party, the survival clock, injuries, experience. |\n| **Minds (from FrankenSIM)** | Feelings (twelve feelings or the classic bars), between the others too, the step size, the fading speed, handing the state back, agendas, who knows what, Chekhov's gun, building maps, and the credits. |\n| **Characters** | The tracking level (None, Light, Standard, Full, Custom), every switch about people in one place, profiles for people without a card, your party's **bodies**, the **Statuses** switches, and undoing your profile changes. |\n| **Gates (card progression)** | Keeping each character's phase from their card's gated block, moving by itself or asking you first, handing the positions back, the list of cards it read, and undoing your own changes. |\n| **Body & health** | On or off, **How much it tracks** (None, Light, Medium, Heavy, Custom), each part on its own (locks, dressings, blood, sleep, water and food, stamina, strain, stress, **cold and heat**, **sickness**, sanity), the **Body chart** (from the HUD, male or female), **arteries**, **vitality**, using the Race card, **asking the model about your shape**, **Units** (cm and kg, or feet and pounds), **telling the story your measurements**, telling the story, asking the model for the body note, and where **HP** shows. |\n| **Maps** | New in 2.8. Everything that draws a map: **Floor plans** (how much to keep, who stands where, asking the model for new rooms), the **Atlas**, the **room map** and map bank, and **building maps**. |\n| **Magic & Skills** | New in 2.8. The Magic card, the spell list, studying, powers, and the skills and traits card. |\n| **Quests** | The Quests card, quest details, the plot, objectives, the quest journal, quest labels and states. |\n| **Chapters** | Automatic chapters for loops, arcs, days or months; summaries; whether they go with every message and with fights. |\n| **Chronicle** | On or off, asking the story for key moments (and, 2.9, **milestones in other people's lives**), and how much goes into the Memory Cortex. |\n| **Lorebook context** | Whether the extension's own calls get your lorebooks, which ones (fight calls, tracker and companion calls, portrait calls), how lore is found, and what the last call sent. |\n| **Engine core & memory** | Whether fights run on the bot's engine, and how much long-term memory they recall. |\n| **General** | The master switch, Together or Separate mode, the connection for the extension's own calls, and time limits. |\n| **Panels** | Which classic panels show, and bar colours. |\n| **Chat display** | Internal states under each reply, the map and map bank, the HUD card (**Card colours**, **HUD style**: Rows or **Pills**), **Letters, notes and books** (2.9: **Remind the story of contracts in force**), dialogue emoji, **Let the model add its own emoji**, colours and names, lock and plot buttons, weather effects, portraits. (Called Chat and panel extras before 2.4.) |\n| **Present characters setup** | What is asked about each character in the scene: details, thoughts, character bars. (Called Characters setup before 2.4.) |\n| **Fights** | **Fights on**, difficulty, how immersive fights resolve, fate dice, effects, moves, hidden plans, the legacy window. Links to Lorebook context and D&D. |\n| **D&D** | The D&D card, the roller, the HUD's scores, turn-based fights, **No cap on stats**. Off unless you pick the D&D style. |\n| **Story extras** | Extras from the original RPG Companion: immersive HTML, dialogue colouring, deception tags, the omniscience filter, choose your own adventure (off in HMS chats), song suggestions. |\n| **Tracker field presets** | Save and load whole tracker setups, mostly for classic chats. Link one to a character. |\n| **Custom prompts** | The words each feature sends, editable. Empty uses the built-in words. The switches for them are in Story extras. |\n| **Help & bug report** | **Open the guide**, and **Generate report** then **Copy** for Discord. No chat text unless you tick the box. |\n| **Reset** | Clear this chat's trackers, or reset all settings. |\n\n**Together or Separate?** Together (the default) gets the side-panel data in the same reply: one call. Separate makes a second call after each reply. Use Separate only if your model keeps forgetting the hidden block.\n\n---\n\n## 11. When something goes wrong\n\n| Problem | What to do |\n| --- | --- |\n| The World State card is empty. | It says why. Often the model wrote the HUD inside its thinking. Press **Read again**. The extension also moves a HUD out of the thinking by itself. |\n| A card did not update. | Press **Read again**. It is free. |\n| \"The reply left out the side-panel block.\" | The extension fetches it with a quick second call. If it happens a lot, use **Separate** mode (Settings \u2192 General). |\n| A HUD line vanished. | Press **Restore** in the World State card. Pin the line if it keeps happening. |\n| The reply has no HUD at all. | Press **Put the last HUD back**, or swipe for a new reply. |\n| The HUD header shows twice. | The extension keeps one by itself. If it keeps happening, set the preset's HUD header slider to **Never**. |\n| \"The Arc line loads no arc entry.\" | Press **Use** to put in the book's spelling. |\n| An OOC answer came back with a HUD or a story. | Check the trigger is at the very start of your message, like `[OOC: ...]`. |\n| No emoji or dialogue colours. | They are off at first: Settings \u2192 Chat display \u2192 Dialogue. |\n| A letter shows as plain text with [LETTER] around it. | The block was not closed with [/LETTER], or Letters, notes and books is off. With a preset that is not HMS Reporter 1.4, switch on Ask the model for them. |\n| The wide window is gone. | Press the round button in the bottom right corner. Or pick Drawer under Where the panel lives. |\n| The clock shows no temperature. | The HUD needs a `Weather:` or `Temperature:` line with a number and \u00b0C or \u00b0F. Or set Settings \u2192 Look \u2192 **Sky above the clock** to **Time, weather and season**. |\n| The test zone shows only the controls. | Press **Start**. In the wide window the cards are on the pages in the menu. |\n| I cannot find a setting. | Type its name in the box at the top of Settings. |\n| The New game card does not show. | It only shows on a new chat whose first message has catalog pages. |\n| The D&D card shows in a game without dice. | Use your world's preset, or switch D&D off in Settings \u2192 Modules. |\n| \"Your provider allows only one request at a time.\" | Wait for the reply to finish, then press **Refresh**, or **Read again** (free). |\n| A permission is missing. | Grant it in the Extensions panel. The part that needs it says which one. |\n| Someone knows something they could not know. | Open their card \u2192 Inside, feelings and what they know \u2192 press \u2715 on the fact. |\n| A planted detail does not fit the story. | Quests card \u2192 Planted details \u2192 press \u2715. |\n| The text is hard to read. | Settings \u2192 Look \u2192 **Easy reading**. It adds space between letters, words and lines and removes slanted type. **Text size** is next to it. |\n| I do not want the fish or the clock. | Settings \u2192 Look \u2192 switch off **Perch, the mascot** or **The day dial**. |\n| The spell list is empty. | The spells must be in a lorebook this chat uses. It reads `[SPELL \u2014 Name]` entries with `School:` and `Rank:`, an entry per spell with a `## Name` title and `Tier:` and `School:` lines (Re:Zero), lists under `## Water \u2014 Elementary Rank` (Mushoku Tensei) or `### 1st Tier` with a `**System:**` line (Overlord), lines like `Name [Fire Magic - Advanced]:`, spell indexes and the Master Spell Index. |\n| No spirits in the Magic card (Re:Zero). | The HUD needs a `[SPIRIT CONTRACT: \u2026]` line or a `Spirit Affinity:` line. |\n| A spell shows the wrong state. | Press \u2713 or \u2715 on it. In Re:Zero the card says where the Gate cap comes from: the bot's own Gate table, or a plain default. |\n| People pop up out of nowhere. | Keep **Comings and goings** on in the preset. With building maps on, the story is also told how many rooms away each person is. |\n| Someone is in the wrong phase. | Open their card \u2192 the road on this card \u2192 pick the phase \u2192 **Set**. If a yellow box is waiting, press **Accept** or **Dismiss**. |\n| A character with a gated card has no \ud83d\udddd\ufe0f line. | The card must be an entry in a lorebook this chat uses, with a line like `[THE THAW] \u2014 gated progression` and `PHASE 1 \u2014 NAME` headers. Settings \u2192 Gates (card progression) lists the cards it read. |\n| Someone's feelings look wrong. | They move at most 2 per reply, so give the story a few replies. If the relationship itself is wrong, use **Set the bond**. |\n| Too many tokens. | Settings \u2192 Play style \u2192 **How much: Light**, then Apply. Or switch off parts of Minds in Settings \u2192 Modules. |\n| The Atlas is missing in my chat. | Fixed in 2.7.1: one odd line in the location book no longer hides the whole map. If it is still missing, check **Atlas** is on in Settings \u2192 Modules and that the HUD has a `\u25c6` location line. |\n| Someone who is not here shows up in People. | From 2.7.1 they fold away under **Elsewhere**, or their card says **not in this scene**. The story still follows what they do. Turn **Agendas** off in Settings \u2192 Modules to stop that. |\n| I cannot get out of the wide window. | Press **Esc**, or **\u21e5** beside the \u00d7 at the top right. Or pick **Drawer** under Where the panel lives. |\n| I cannot get out of the test zone. | Press **Leave test zone** in the menu, or **Leave** in the strip at the top of a page. |\n| The cost chip says `~?`. | Nothing was measured in this chat yet. It fills in after the next reply, and from 2.7.1 it stays after a reload. |\n| The story let me run on a broken leg. | Check Settings \u2192 Body & health is on, with **Tell the story** on. With HMS Reporter, keep the **Body state** block on. Where the bot keeps its own wounds, the HUD must list the break on its `Injuries:` line. |\n| My HP is gone. | In worlds without hit points the Body & health card is your health. To bring HP back: Settings \u2192 Body & health \u2192 **HP** \u2192 **Always show HP**. |\n| The card says I am in the wrong form, or my horn is hidden when it is out. | Open **You \u2192 Race \u2192 Your shape now** and press the right button. It holds until the story or the HUD changes it. |\n| Bust, waist and hips are missing. | They are not kept for a character under 18. An `Age:` line of 18 or more on the HUD brings them back. |\n| The Body card shows a wound I already healed. | Where the extension keeps the body, the model's next note fixes it. You can also fix the Injuries card by hand. Where the bot keeps wounds, its HUD wins. |\n| The floor plan shows no room. | Settings \u2192 **Maps** \u2192 **How much to keep** must not be Off. The model draws a room the first time you enter it. |\n| Someone is asleep, dead or missing, but they are not. | Open their card in **People** \u2192 **Status of \u2026** \u2192 **Change**. |\n| The body chart is male, but my character is female. | Press **\u2642 Male chart** on the card to switch. Or add a `Gender:` line to the HUD, or pick it in Settings \u2192 Body & health \u2192 **Body chart**. |\n| The D&D card is gone. | From 2.8 it is off unless you pick the D&D style. Switch it on in Settings \u2192 Modules \u2192 **D&D**. |\n| The round button is in the way. | Settings \u2192 Look \u2192 **The round button on the screen** \u2192 **Never**. Then open the panel from its drawer tab. |\n| A wound I treated is still raw. | Press **Treated** or **Healed** on it in the Body & health card. |\n| A starred person never seems to move. | Their last line may have no end time. Wait six replies, or set the HUD clock forward: the story is asked again. |\n| The floor plan shows the wrong room. | Check the HUD's place line names the floor, like \"(Second Floor)\". Two rooms with one name are told apart by it. |\n| A contract the story ended is still told. | In **Letters**, open it and press **Mark this contract as ended**. |\n| Something else. | Settings \u2192 **Help & bug report** \u2192 **Generate report**, then **Copy**, and paste it in the Discord. |\n\n### What it costs\n\n**The cost chip** (\u2699 ~N tokens, top bar) shows what the extension added to the last reply, measured, not guessed. Press it for the parts: the side-panel request (in the preset's slot or as its own message), notes, Minds, Gates, the people and the fight, each with its tokens, and the hidden block the model writes back. Your bot's own tokens (card, lorebook, history) are not in it. Fights, the OOC guide and chapter summaries are their own calls and are listed under it. The numbers are estimates (about 4 letters a token).\n\n- The hidden-block request is about 1,000 to 1,700 tokens per reply, depending on what is switched on.\n- Minds adds about 1,000 tokens of instructions and 300 to 600 tokens of state per reply. Switch parts off to save.\n- The character blocks in the preset add about 2,300 tokens. The preset's **Mode** decides: **Light** swaps them for one short paragraph, **Potato** for the short rules.\n- **Floor plans** (2.8): about 60 tokens for a new room, about 150 for a new floor plan, only when you reach a room the plan does not know. Off costs nothing.\n- **Statuses** (2.8): nothing while everyone is fine. One line per person who is not, and a short ask when one changes.\n- **Party bodies** (2.8): a few lines while a party member is hurt, and the wounds the model reports when they change.\n- **Milestones** (2.9): about 50 tokens of request; most replies answer [].\n- **Starred people** (2.9): about 90 tokens of request, plus a short agenda line for each in the story text.\n- **History** (2.9): up to three short lines each for the people in the scene.\n- **Contracts in force** (2.9): one line per contract (up to four), sent with the statuses.\n- **Floor plans** (2.9): a new room's request also carries the lorebook's words for it (up to about 225 tokens), and the list of things (about 90 tokens). Only when a room is new or people came or left.\n- **On you**, **Picture prompt**, **arteries** and **vitality** read what is already there: no tokens, except one vitality line once you are badly hurt.\n- A profile costs about 170 tokens, once, in the reply after someone new shows up. Reading cards costs nothing.\n- Studying a spell adds about 100 tokens while you study. The spell list itself costs nothing.\n- Gates adds about 150 tokens of instructions while a gated character is around, and one line of state per such character. A scene without one costs nothing.\n- **Written things** (letters, notes, books, texts) adds about 200 tokens per reply: the preset's block, or the extension's line if you switched on **Ask the model for them**. Drawing them costs nothing.\n- **Sky above the clock \u2192 Time, weather and season** adds about 25 tokens per reply: it asks for the weather and the temperature. **More weather detail** adds about 30 more (feels like, wind, rain or snow, later, the scene).\n- Powers in the Magic card and the Race card cost nothing: they read the lorebook the chat already loads.\n- **Body & health** costs nothing while you are fine. Hurt, the body note is about 60 to 150 tokens before a reply. Where the extension keeps the body, it asks for about 90 tokens more and the model writes back 10 to 40. Where the bot keeps its own wounds, nothing is asked.\n- **Your shape** (2.7) is asked only for a race that can hide parts or change form, and only when the HUD does not already say it: about 40 tokens. **Tell the story your measurements** is off by default; on, it is one line of about 15 tokens.\n- **How much** in Play style: **Potato** is about 150 to 300 tokens a reply, **Light** about 300 to 500, **Medium** about 700 to 1,100, **Heavy** about 1,300 to 2,000, **Max** about 2,000 to 3,000. **None** changes nothing.\n- Modules you switch off cost nothing.\n- Fights, the OOC guide and chapter summaries each make their own call when you use them.\n\n---\n\n## 12. Words used in this guide\n\n| Word | Meaning |\n| --- | --- |\n| **HMS** | The game engine inside the bot's card. |\n| **HUD** (WORLD STATE) | The block at the top of each reply: time, place, arc, powers and more. |\n| **The wall** | The `***` line under the HUD. The story starts after it. |\n| **STATE IS GOD** | The bots' rule: the HUD is true, and the story must agree with it. |\n| **Carrier line** | A HUD line whose words keep a lorebook entry loaded, like the Arc line. |\n| **Start handler** | The bot's start line, like `ReZero_Start_Handler`. Your first message begins with it. |\n| **Catalog** | The pages of the bot's first message: how to start, and all the commands. |\n| **Canvas** | The almost empty catalog page you type your start under. |\n| **OOC** | Out of character: a question to the bot's guide, outside the story. |\n| **Hidden block** | The small `<rpg_companion>` data after the story. The extension reads it and removes it. |\n| **Pin** | Keep a HUD line exactly as it is. |\n| **Guard** | The check for HUD lines that vanished. |\n| **Swipe** | Another version of a reply. The extension follows the swipe you keep. |\n| **Gated block** | The part of a character card that holds their road of phases: `[THE \u2026] \u2014 gated progression`. |\n| **Phase** | One step on that road. Phase 0 is the card as written. |\n| **Gate / trigger** | The event that opens a phase. It has to happen in the story, whole. |\n| **Lorebook** | The bot's world entries. A keyword in the chat loads an entry. |\n| **Memory Cortex** | Lumiverse's memory of people, places and their links. |\n| **Preset** | The prompt recipe Lumiverse sends to the model. Here: HMS Reporter beta. |\n| **Extension** | An add-on for Lumiverse. Here: Primordia (formerly RPG Companion HMS Edition). |\n| **Together / Separate** | Whether the side-panel data comes in the same reply, or from a second call. |\n| **Settled reply** | A reply you have answered. It can no longer be swiped away. |\n| **Minds** | How people feel, think and act, from FrankenSIM. The extension keeps the numbers. |\n| **TFDY** | Tenderness, Fury, Dread, Yearning: a person's mood under everything, 0 to 4. By Pyropia. |\n| **Shows (IW)** | How warm a person acts on the outside. FrankenSIM calls it Inner Weather. |\n| **The twelve feelings** | Desire, Play, Friendship, Partnership, Belonging, Care, and their mirrors Hate, Strife, Enmity, Stuck, Indifference, Envy. |\n| **Settles at** | Where a feeling rests. It moves slowly, when a feeling is pushed the same way again and again. |\n| **Wall** | A feeling and its mirror both high at once. |\n| **Gate** | How far a person lets themselves feel for someone. |\n| **Agenda** | What a person is doing, where, and until when. |\n| **Chekhov's gun** | A detail the story planted that should pay off later. |\n| **Lock** | Something your body cannot do because a part is broken or gone. No pill or power lifts it. |\n| **Capacity** | How well your body can do one thing: think, move, use hands, breathe, see, hear. 100% is whole. |\n| **Masked** | Pain hidden by a painkiller or adrenaline. The wound is still there. |\n| **Fresh wound** | A wound that bled hard and was just closed. A sprint or a hit tears it open. |\n| **Form** | The shape you are in now: your race's own, a human form, or another one. |\n| **Hidden part** | A horn, wings or a tail the race can tuck away. Out, it is drawn solid; hidden, dashed. |\n| **Evolution** | The race itself changing into a higher one, like Goblin to Hobgoblin. |\n| **Gate** | In Re:Zero, the organ mana passes through. Broken, you cannot cast. |\n| **Mode** | The preset's one dial: Potato, Light, Medium, Heavy, Max, or Custom. The extension's **How much** has the same steps. |\n| **Vitality** | How alive you are: Hurt, Badly hurt, Critical, Dying. |\n| **Status** | A badge for someone not as usual: asleep, out cold, dead, tied up, missing, charmed. |\n| **Floor plan** | The rooms of a place drawn from above, or in 3D. |\n| **Prosthetic** | A peg leg, a hook, a metal or magic limb, or a glass eye in place of a lost one. |\n| **Star** | A mark on a person's card: they live their own life off screen, and the story keeps up with them. |\n| **Milestone** | A turning point in a character's own life: a promotion, an oath, a loss, a new rank. |\n| **Contract** | A written pact: who is bound, the terms, the price of breaking it. It binds until it ends. |\n| **Seal** | A writer's own wax mark on a letter, book, document or contract. |\n\n---\n\n## 13. Credits\n\n**Primordia** (formerly RPG Companion HMS Edition) and **HMS Reporter** are made by **Perch**, also known as **TenderTriper**.\nPerch is a creator on Janitor AI and runs a Discord server called **The Appa Stand**. Come say hi, share your games, and bring your bug reports there.\n\n- Janitor AI profile: [TenderTriper](https://janitorai.com/profiles/cc9e471a-d758-4147-8cd9-be31afa1995a_profile-of-tender-triper)\n- Discord, The Appa Stand: [discord.gg/k6DQPYQMFY](https://discord.gg/k6DQPYQMFY)\n\n**Cleanup, bug hunt and fixes** (100+ bugs, phone and tablet layouts) are by **\u2728 [H\u039bLF_R\u039eD\u039bCT\u039eD] (@innsaute)** on Discord ([Innsaute-Glitch](https://github.com/Innsaute-Glitch) on GitHub).\n**KordyInsie [\u4e16\u754cxx] (@worldxx7686)** on Discord reported bugs (the kitsune body and others), suggested features and ran the iPhone tests.\n\nBuilt on the work of others, with thanks:\n\n- **RPG Companion** by **Marinara** (Marysia, marinara_spaghetti), licensed AGPL-3.0. Panels, presets, dice, deception tags, immersive HTML, portraits and the prompt editor are hers.\n- **Minds** (feelings, agendas, who knows what, Chekhov's gun, building maps, tone tags) is from **FrankenSIM 4 Mini** by **Wireless (Ryah)**, with permission. Ideas from **Vexa**, its successor, are used with its author's permission.\n- **Floor plans** follow the room atlas of **Ryah | Wireless**, with permission.\n- **TFDY** (Tenderness, Fury, Dread, Yearning) is by **Pyropia**.\n- **Radiant's R. Prompt** (Core Engine v3.1.7 and Writing Style v3.1.5, made for **Megumin Suite**) is used in HMS Reporter's **Max** mode, with **Radiant's** permission. Ideas from it also improved the Reporter, Voices and Written things blocks. Its intimacy section is left out.\n- **Megumin Suite** gave ideas for the wide window, the cost chip and the round button on the screen. No code from it is used.\n- **Body & health** takes its ideas from **Escape from Tarkov**, **Gray Zone Warfare**, **Project Zomboid**, **Barotrauma**, **Kenshi** and **RimWorld**. No code or text from them is used.\n- **Lumiverse** is the app this all runs in.\n" /* GUIDE:END */;
 
 // ─────────────────────────── utilities ───────────────────────────
 
@@ -1555,15 +1708,32 @@ let touchHintEl = null, touchHintT = 0;
 // FE-14: the finders (Find a setting / in the guide / on this page) repaint the whole panel, which is slow on a phone, so they
 // wait for a pause in the typing rather than repainting on every key (phone typing runs about 300-400 ms a key).
 const FIND_PAUSE_MS = 600;
-function showTouchHint(text) {
+// C4 ("Stay and scroll", decisions.md 2026-12-01): the hint shows the whole title, so a long one (an Atlas place text) is a box that scrolls
+// under the finger. How long it stays: 2.6 s, plus 40 ms for every character beyond the 60 that one line holds, at most 15 s; scrolling it
+// starts that time again. A tap on it closes it, and so does the next touch anywhere else, which goes on to do its own job (the listener
+// only watches; it stops nothing).
+let touchHintOff = null;
+function closeTouchHint() {
     clearTimeout(touchHintT);
+    if (touchHintOff) { touchHintOff(); touchHintOff = null; }
     if (touchHintEl) touchHintEl.remove();
-    touchHintEl = document.createElement('div');
-    touchHintEl.className = 'rpgc-longhint';
-    touchHintEl.setAttribute('role', 'status');
-    touchHintEl.textContent = text;
-    document.body.appendChild(touchHintEl);
-    touchHintT = setTimeout(() => { if (touchHintEl) touchHintEl.remove(); touchHintEl = null; }, 2600);
+    touchHintEl = null;
+}
+function showTouchHint(text) {
+    closeTouchHint();
+    const el = touchHintEl = document.createElement('div');
+    el.className = 'rpgc-longhint';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    const stay = Math.min(15000, 2600 + 40 * Math.max(0, String(text).length - 60));
+    const arm = () => { clearTimeout(touchHintT); touchHintT = setTimeout(closeTouchHint, stay); };
+    arm();
+    const away = (e) => { if (!el.contains(e.target)) closeTouchHint(); };
+    el.addEventListener('click', closeTouchHint);
+    el.addEventListener('scroll', arm, { passive: true });
+    document.addEventListener('pointerdown', away, true);
+    touchHintOff = () => document.removeEventListener('pointerdown', away, true);
 }
 // S-1 / H2S-20: the click that ends a long hold is eaten however long the hold lasts. There is one eater for the whole page. It is
 // released by the document (not by the held node, which render() may have replaced mid-hold): a short moment after the touch ends
@@ -1720,8 +1890,9 @@ function emptyState(icon, text) {
     return el;
 }
 function section(id, title, openState, extra, ...content) {
+    // the title is an element of its own, so a long one wraps beside the fold marker instead of dropping below it (QA-2)
     const d = h('details', { class: 'rpgc-sec' },
-        h('summary', null, String(id).startsWith('s-') ? setIcon(id) : null, title, extra ? h('span', { class: 'rpgc-sum-extra' }, extra) : null),
+        h('summary', null, String(id).startsWith('s-') ? setIcon(id) : null, h('span', { class: 'rpgc-sec-title' }, title), extra ? h('span', { class: 'rpgc-sum-extra' }, extra) : null),
         h('div', { class: 'rpgc-body' }, ...content));
     // Settings sections start closed, so Settings opens as a short list of headings; cards start open.
     d.open = String(id).startsWith('s-') ? openState[id] === true : openState[id] !== false;
@@ -1887,9 +2058,9 @@ export function setup(ctx) {
     const removeStyle = ctx.dom.addStyle(CSS);
     const tab = ctx.ui.registerDrawerTab({
         id: 'rpg-companion-hms',
-        title: 'RPG Companion (HMS)',
+        title: 'Primordia — The Living World Cradle',
         shortName: 'RPG',
-        headerTitle: 'RPG Companion HMS Edition 2.9 beta',
+        headerTitle: 'Primordia — The Living World Cradle',
         description: 'The side panel for HMS bots: the HUD as cards, people, quests, the map, fights, the Chronicle, and a guide',
         keywords: ['rpg', 'hms', 'tracker', 'hud', 'quests', 'dice', 'guide'],
         iconSvg: ICON_SVG
@@ -1910,7 +2081,7 @@ export function setup(ctx) {
 
     const refreshAction = ctx.ui.registerInputBarAction({ id: 'rpgh-refresh', label: 'Refresh side panel', iconSvg: SMALL_ICON });
     refreshAction.onClick(() => requestRefresh());
-    const openAction = ctx.ui.registerInputBarAction({ id: 'rpgh-open', label: 'Open RPG Companion' });
+    const openAction = ctx.ui.registerInputBarAction({ id: 'rpgh-open', label: 'Open Primordia' });
     openAction.onClick(() => tab.activate());
     const fightAction = ctx.ui.registerInputBarAction({ id: 'rpgh-fight', label: 'Start or resume a fight' });
     fightAction.onClick(() => openFightChooser());
@@ -2326,9 +2497,11 @@ export function setup(ctx) {
         updateWeather();
     }
 
-    // Perch, the mascot of TenderTriper (Perch): a small picture kept inside the file, so it needs no network.
+    // Perch, the mascot of TenderTriper (Perch), and the Primordia seal of the round button: small pictures kept inside the file,
+    // so they need no network. PERCH_L and PRIMORDIA_SEAL are made from assets/ by tools/ui_images.py (do not edit them by hand).
     const PERCH_S = 'data:image/webp;base64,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';
-    const PERCH_L = 'data:image/webp;base64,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';
+    const PERCH_L = 'data:image/webp;base64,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';
+    const PRIMORDIA_SEAL = 'data:image/webp;base64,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';
     const perchOn = () => S()?.uiMascot !== false;
     function perchCard(title, text, pic = true) {
         return h('div', { class: 'rpgc-perch-card' }, pic && perchOn() ? h('img', { src: PERCH_L, alt: 'Perch, a green fish in a top hat', loading: 'lazy' }) : null, h('div', null, h('b', null, title), h('span', { class: 'rpgc-note' }, text)));
@@ -4212,7 +4385,7 @@ export function setup(ctx) {
         return [
             h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn', onclick: () => { state.showHistory = false; renderEncounter(); } }, 'Back')),
             logs.length ? logs.slice().reverse().map(lg => h('details', { class: 'rpgc-sec' },
-                h('summary', null, `${new Date(lg.at).toLocaleString()} — ${ENC_RESULT_WORDS[lg.result] || lg.result || 'ended'}`),
+                h('summary', null, h('span', { class: 'rpgc-sec-title' }, `${new Date(lg.at).toLocaleString()} — ${ENC_RESULT_WORDS[lg.result] || lg.result || 'ended'}`)),
                 h('div', { class: 'rpgc-body' },
                     h('div', { class: 'rpgc-enc-log' }, (lg.log || []).map(e => h('div', null, h('div', { class: 'player' }, e.action), h('div', null, e.result), e.roll ? h('div', { class: 'roll' }, `\uD83C\uDFB2 ${e.roll.formula}: ${e.roll.value} — ${e.roll.band}`) : null))),
                     lg.summary ? h('p', { class: 'rpgc-note' }, lg.summary) : null)))
@@ -4501,7 +4674,7 @@ export function setup(ctx) {
         if (g.cleared && g.cleared.length) {
             parts.push(h('div', { class: 'rpgc-cleared' },
                 h('span', { class: 'rpgc-note' }, 'Cleared this turn, as their own rules allow: '),
-                g.cleared.map(x => h('span', { class: 'rpgc-chip' }, x.text.length > 60 ? x.text.slice(0, 57) + '\u2026' : x.text,
+                g.cleared.map(x => h('span', { class: 'rpgc-chip' }, x.text,
                     h('button', { class: 'rpgc-mini', title: 'If it should still be there, put it back', 'aria-label': `Put back ${x.text}`, onclick: () => send({ type: 'hud_restore', chatId: state.chatId, key: x.key }) }, '\u21BA')))));
         }
         if (g.missing && g.missing.length) {
@@ -5733,7 +5906,7 @@ export function setup(ctx) {
             const t = p.threads.find(x => x.name.toLowerCase() === ct.name.toLowerCase());
             const last = t && t.items.length ? t.items[t.items.length - 1] : null;
             return h('li', null,
-                h('button', { class: 'rpgc-linkbtn grow', onclick: () => { state.phoneWith = ct.name; render(); } }, h('b', null, ct.name), last ? h('span', { class: 'prev' }, ` ${last.dir === 'in' ? '' : 'You: '}${String(last.text || last.kind).slice(0, 40)}`) : null),
+                h('button', { class: 'rpgc-linkbtn grow', onclick: () => { state.phoneWith = ct.name; render(); } }, h('b', null, ct.name), last ? h('span', { class: 'prev' }, ` ${last.dir === 'in' ? '' : 'You: '}${String(last.text || last.kind)}`) : null),
                 ct.from === 'you' ? h('span', { class: 'rpgc-chip', title: 'Added by you, not by the story' }, 'yours') : ct.from === 'met' ? h('span', { class: 'rpgc-chip', title: 'Someone you have met' }, 'met') : ct.from === 'inbox' ? h('span', { class: 'rpgc-chip', title: 'They messaged you, so you can answer' }, ct.how === 'group chat' ? 'group' : 'messaged you') : null,
                 ct.from === 'you' ? h('button', { class: 'rpgc-mini', 'aria-label': `Remove ${ct.name}`, onclick: () => send({ type: 'comms', chatId: state.chatId, op: 'remove_contact', name: ct.name }) }, '\u2715') : null);
         })));
@@ -6022,7 +6195,7 @@ export function setup(ctx) {
                 [['off', 'Off'], ['time', 'The sky follows the time of day'], ['full', 'Time, weather and season (asks the model for the weather and the temperature)']], v => { s.uiDialSky = v; saveSettings(); }) : null,
             s.uiDial !== false && s.uiDialSky === 'full' ? toggle('More weather detail', () => s.uiWeatherDetail !== false, v => { s.uiWeatherDetail = v; }, 'With the full sky, the model also gives what the weather feels like, the wind, rain or snow, what comes later and what it does to the scene (about 50 tokens a reply). Press the weather under the clock to read it.') : null,
             toggle('Labels in the wide window\u2019s menu', () => s.uiWideRail !== false, v => { s.uiWideRail = v; render(); }, 'Off leaves only the icons, for more room. Pick the wide window under Where the panel lives, at the top.'),
-            toggle('Perch, the mascot', () => s.uiMascot !== false, v => { s.uiMascot = v; render(); }, 'A small fish in a top hat. He opens the guide, and he is the round button that brings the wide window back.'),
+            toggle('Perch, the mascot', () => s.uiMascot !== false, v => { s.uiMascot = v; render(); }, 'A small fish in a top hat. He opens the guide.'),
             selectRow('The round button on the screen', perchFloatMode(),
                 [['wide', 'Only when the wide window is closed'], ['always', 'Always, in every window (opens the panel)'], ['off', 'Never (open the panel from its drawer tab)']], v => { s.uiPerchFloat = v; saveSettings(); paintLaunch(); syncPerchButton(); }),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'rpgc-note' }, 'Drag the round button anywhere; it stays there. The arrow keys move it too.'),
@@ -7497,7 +7670,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             // the same breakpoints as the Body card's sanity words (below 40 is Breaking, below 20 Insane)
             if (y.sanity !== null && y.sanity !== undefined) out.push(h('div', { class: 'rpgc-vital ' + (y.sanity < 20 ? 'critical' : y.sanity < 40 ? 'low' : 'ok') }, h('div', { class: 'head' }, h('span', { class: 'lbl' }, 'Sanity'), h('span', { class: 'num' }, `${y.sanity} / 100`)), levelBar(y.sanity, y.sanity < 20 ? 'critical' : y.sanity < 40 ? 'low' : 'ok')));
             x = y.xp || {};
-            if (x.mode === 'hud' || x.total || x.level) {
+            // QA-3: XP taken down to 0 by hand keeps its row, its empty meter and its buttons
+            if (x.mode === 'hud' || x.total || x.level || x.adjusted) {
                 const lv = x.level || x.derivedLevel;
                 const span = x.mode === 'hud' ? x.max : (x.nextAt ? x.nextAt - (x.prevAt || 0) : null);
                 const into = x.mode === 'hud' ? x.total : x.total - (x.prevAt || 0);
@@ -7518,7 +7692,11 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             if (conds.length || wounds.length) out.push(h('p', { class: 'rpgc-note' }, [...wounds, ...conds].join(' \u00B7 ')));
         }
         if (showVitals) for (const n of sys.notes) out.push(h('p', { class: 'rpgc-note' }, n));
-        if (showYou && y.equipment) out.push(h('p', { class: 'rpgc-note' }, y.equipment));
+        if (showYou && y.equipment) {
+            // M5: the "Equipment:" label of the HUD line is its own span (the small-caps label of R1 You); the visible text is unchanged
+            const eq = /^(\s*equipment\s*:)([\s\S]*)$/i.exec(y.equipment);
+            out.push(h('p', { class: 'rpgc-note' }, ...(eq ? [h('span', { class: 'lbl' }, eq[1]), eq[2]] : [y.equipment])));
+        }
         if (showYou) out.push(...renderCarried(y));
         if (!out.length) return null;
         const worst = showVitals ? sys.vitals.find(v => v.health) : null;
@@ -7530,7 +7708,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     function mapBox(svg, vars, label) {
         const box = h('div', { class: 'rpgc-map', role: 'img', 'aria-label': label || 'Map' });
         box.innerHTML = svg;
-        if (vars) box.setAttribute('style', `${vars};background:var(--rh-bg);color:var(--rh-fg);border:1px solid var(--rh-line);border-radius:10px;padding:6px 4px`);
+        // the chat palette's variables; the panel's rules put the theme's tokens over them and draw the box (D17)
+        if (vars) box.setAttribute('style', vars);
         return box;
     }
     function viewBanked(key) {
@@ -7581,7 +7760,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     }
 
     // ─────────── Atlas: the bot's location book as a map you can walk through ───────────
-    const SURV = { full: ['#d9534f', '\uD83D\uDCF9', 'covered, no blind spot'], watched: ['#e0902f', '\uD83D\uDCF9', 'watched'], partial: ['#c9a300', '\uD83D\uDCF9', 'blind spots'], blind: ['#3fae6a', '\uD83D\uDD76\uFE0F', 'no cameras'], unknown: ['#9a9ab0', '\uD83D\uDCF9', 'see notes'] };
+    // the level's colour: the theme's status text colours (red, amber, green), amber leaning red for "watched"
+    const SURV = { full: ['var(--hud-danger-text)', '\uD83D\uDCF9', 'covered, no blind spot'], watched: ['color-mix(in srgb, var(--hud-warn-text) 55%, var(--hud-danger-text))', '\uD83D\uDCF9', 'watched'], partial: ['var(--hud-warn-text)', '\uD83D\uDCF9', 'blind spots'], blind: ['var(--hud-ok-text)', '\uD83D\uDD76\uFE0F', 'no cameras'], unknown: ['var(--hud-text-2)', '\uD83D\uDCF9', 'see notes'] };
     function survBadge(sv) {
         if (!sv || !SURV[sv.level]) return null;
         const [c, ic, lbl] = SURV[sv.level];
@@ -7603,6 +7783,96 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     const pEsc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
     const PLAN_U = 8;                       // drawing units per metre
     const pNice = (id) => String(id || '').replace(/_/g, ' ').replace(/\b\p{L}/gu, c => c.toUpperCase());
+    // Names on a plan are wrapped, never cut (C3); a name that does not fit its room gets a number and goes whole in the key under the plan (M6).
+    // A wide letter (CJK, kana, Hangul, fullwidth forms, emoji) is about 1 em, so it counts 1.8 Latin letters; letters are whole graphemes.
+    const PLAN_WIDE = 1.8;
+    const PLAN_WIDE_RE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦️‍]|[\u{1F000}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+    let planSeg = null;
+    function planClusters(s) {
+        s = String(s || '');
+        try {
+            if (planSeg === null) planSeg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : false;
+            if (planSeg) return [...planSeg.segment(s)].map(x => x.segment);
+        } catch { planSeg = false; }
+        return [...s];
+    }
+    function planWidth(s) { let w = 0; for (const c of planClusters(s)) w += PLAN_WIDE_RE.test(c) ? PLAN_WIDE : 1; return w; }
+    // The name's lines (broken at spaces, and between wide letters) of at most `cols` Latin letters' width; null when it needs more than
+    // `max` lines or one unit is wider than a line.
+    function planWrapFit(name, cols, max) {
+        const lines = []; let cur = '', cw = 0;
+        for (const word of String(name || '').split(/\s+/).filter(Boolean)) {
+            const units = []; let run = '';
+            for (const c of planClusters(word)) { if (PLAN_WIDE_RE.test(c)) { if (run) units.push(run); run = ''; units.push(c); } else run += c; }
+            if (run) units.push(run);
+            units.forEach((u, i) => {
+                const uw = planWidth(u), gap = i === 0 && cur ? 1 : 0;
+                if (cur && cw + gap + uw > cols) { lines.push(cur); cur = ''; cw = 0; } else if (gap) { cur += ' '; cw += 1; }
+                cur += u; cw += uw;
+            });
+        }
+        if (cur) lines.push(cur);
+        return lines.length && lines.length <= max && lines.every(l => planWidth(l) <= cols + 1e-9) ? lines : null;
+    }
+    // How the floor plan labels a room: its name on up to three lines at its own font size, or null (a number). A pure function of the room.
+    function planFloorLabel(r) {
+        const [a, b, c, d] = r.box, w = (c - a) * PLAN_U, hh = (d - b) * PLAN_U;
+        const fs = Math.max(6, Math.min(13, (w / Math.max(4, r.name.length)) * 1.7, hh / 2.4)), lh = fs * 1.15, yRel = Math.min(hh / 2 + fs * 0.35, fs * 1.25 + 2);
+        const lines = w > 26 && hh > 12 ? planWrapFit(r.name, Math.max(1, Math.floor((w - 4) / (fs * 0.55))), 3) : null;
+        return lines && yRel + (lines.length - 1) * lh <= hh - 2 ? { lines, fs, lh, yRel } : null;
+    }
+    // How the 3D view labels a room: its name on up to three lines inside the room's drawn floor (the label is centred, at 7.5 px, and every
+    // line has to stay inside the floor's outline at its own height), or null (a number). A pure function of the room.
+    const PLAN_ISO_U = 5.2, PLAN_ISO_C = Math.cos(Math.PI / 6);
+    function planIsoLabel(r) {
+        const [a, b, c, d] = r.box, u = PLAN_ISO_U, C = PLAN_ISO_C;
+        const poly = [[a, b], [c, b], [c, d], [a, d]].map(([x, y]) => [(x - y) * C * u, (x + y) * 0.5 * u]);
+        const cx = (poly[0][0] + poly[2][0]) / 2, cy = (poly[0][1] + poly[2][1]) / 2;
+        const ends = (y) => {                       // where the outline is at height y
+            let lo = Infinity, hi = -Infinity;
+            for (let i = 0; i < 4; i++) {
+                const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % 4];
+                if (y < Math.min(y1, y2) || y > Math.max(y1, y2)) continue;
+                if (y1 === y2) { lo = Math.min(lo, x1, x2); hi = Math.max(hi, x1, x2); continue; }
+                const x = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
+                lo = Math.min(lo, x); hi = Math.max(hi, x);
+            }
+            return [lo, hi];
+        };
+        for (let n = 1; n <= 3; n++) {
+            let room = Infinity;
+            for (const y of [cy + 3 - (n - 1) * 4 - 6, cy + 3 + (n - 1) * 4 + 2]) { const [lo, hi] = ends(y); room = Math.min(room, cx - lo, hi - cx); }
+            const cols = (2 * room - 3) / (7.5 * 0.55);
+            const lines = cols >= 1 ? planWrapFit(r.name, cols, n) : null;
+            if (lines) return lines;
+        }
+        return null;
+    }
+    // The numbers of one building (a map): every name that needs one in any of its drawings, the floor plan of each floor, the 3D view and the
+    // doors of the room you are in, in the plan's own order (floor by floor, room by room), counted 1..n. It depends on the plan alone, so
+    // the same plan has the same numbers in every view, in every chat and in whatever order it is looked at; a drawing's key lists only the
+    // numbers it uses.
+    function planNumbers(P, map) {
+        const names = [];
+        const need = (n) => { n = String(n); if (!names.includes(n)) names.push(n); };
+        const zs = [...new Set(planRoomsOf(P, map).filter(r => r.box).map(r => r.z))].sort((p, q) => p - q);
+        for (const z of zs) for (const r of planRoomsOf(P, map, z)) if (r.box && (!planFloorLabel(r) || !planIsoLabel(r))) need(r.name);
+        const here = P.here && P.here.map === map ? P.rooms.find(r => r.id === P.here.id && r.map === map) : null;
+        for (const d of (here && here.doors) || []) { const n = planNameOf(P, d.to); if (['N', 'S', 'E', 'W'].includes(d.dir) && !planWrapFit(n, 18, 3)) need(n); }
+        return new Map(names.map((n, i) => [n, i + 1]));
+    }
+    // a name's number, noted in `keys` (what this drawing numbered; its key lists only those)
+    function planKeyNo(keys, name, nums) {
+        const n = String(name);
+        let no = nums.get(n);
+        if (!no) { no = nums.size + 1; nums.set(n, no); }
+        if (!keys.some(k => k.no === no)) keys.push({ no, name: n });
+        return no;
+    }
+    // the key under a plan: "1 Upper Corridor", one line each, in number order
+    function planKeyEl(keys) {
+        return keys.length ? h('ul', { class: 'rpgc-plan-names', 'aria-label': 'Names of the numbered rooms' }, [...keys].sort((a, b) => a.no - b.no).map(k => h('li', null, h('b', null, String(k.no)), ' ' + k.name))) : null;
+    }
     function planRoomsOf(P, map, z) { return P.rooms.filter(r => r.map === map && (z === undefined || r.z === z)); }
     function planNameOf(P, id) { const r = P.rooms.find(x => x.id === id); return r ? r.name : (id === 'outside' ? 'Outside' : pNice(id)); }
     function planWhoDot(p, x, y, u) {
@@ -7666,7 +7936,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         return `<g class="pth">${o}</g>`;
     }
     /** One room by itself, from its size: its doors on their walls and the people in it. */
-    function planRoomSvg(P, r) {
+    function planRoomSvg(P, r, keys = []) {
         const W = r.box ? r.box[2] - r.box[0] : r.w, L = r.box ? r.box[3] - r.box[1] : r.l;
         if (!(W > 0 && L > 0)) return '';
         const u = Math.max(4, Math.min(16, 220 / Math.max(W, L))), pad = 14;
@@ -7677,7 +7947,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         for (let i = 1; i < L; i++) s += `<path class="pg${i % 5 ? '' : ' b'}" d="M${pad} ${pad + i * u}h${W * u}"/>`;
         s += planThingsSvg(r.things, pad, pad, u, W, L);
         s += `<rect class="pwall" x="${pad}" y="${pad}" width="${W * u}" height="${L * u}" rx="2"/>`;
-        const side = {};
+        const side = {}, nums = planNumbers(P, r.map);
         for (const d of r.doors || []) {
             if (!['N', 'S', 'E', 'W'].includes(d.dir)) continue;
             side[d.dir] = (side[d.dir] || 0) + 1;
@@ -7690,13 +7960,16 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             const dl = Math.min(u * 1.2, 14);
             s += `<g class="pdoor"><title>${pEsc(`${d.dir} → ${planNameOf(P, d.to)}`)}</title><path d="${along ? `M${x - dl / 2} ${y}h${dl}` : `M${x} ${y - dl / 2}v${dl}`}"/></g>`;
             const tx = along ? x : (d.dir === 'E' ? x - 3 : x + 3), ty = along ? (d.dir === 'N' ? y + 10 : y - 4) : y + 3;
-            s += `<text class="pdt" x="${tx}" y="${ty}" text-anchor="${along ? 'middle' : d.dir === 'E' ? 'end' : 'start'}">${pEsc(planNameOf(P, d.to)).slice(0, 18)}</text>`;
+            // the room behind the door: its name on up to three lines, or a number when it needs more (the name is then in the key)
+            const dn = planNameOf(P, d.to), dlines = planWrapFit(dn, 18, 3) || [String(planKeyNo(keys, dn, nums))], lh = 9;
+            const ty0 = along ? (d.dir === 'N' ? ty : ty - (dlines.length - 1) * lh) : ty - (dlines.length - 1) * lh / 2;
+            s += `<text class="pdt" x="${tx}" y="${ty0}" text-anchor="${along ? 'middle' : d.dir === 'E' ? 'end' : 'start'}">${dlines.length > 1 ? dlines.map((ln, k) => `<tspan x="${tx}" dy="${k ? lh : 0}">${pEsc(ln)}</tspan>`).join('') : pEsc(dlines[0])}</text>`;
         }
         for (const p of r.who || []) if (p.x !== null && p.y !== null && p.x !== undefined) s += planWhoDot(p, pad + Math.max(0.5, Math.min(W - 0.5, p.x)) * u, pad + Math.max(0.5, Math.min(L - 0.5, p.y)) * u, u);
         return s + '</svg>';
     }
     /** A floor: every room with a box, the doors, the ways between rooms (the "roads"), the way out, the people. */
-    function planFloorSvg(P, map, z, sel) {
+    function planFloorSvg(P, map, z, sel, keys = []) {
         const rooms = planRoomsOf(P, map, z).filter(r => r.box);
         if (!rooms.length) return '';
         let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -7709,7 +7982,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         for (let gx = Math.ceil(x1 / 5) * 5; gx <= x2; gx += 5) s += `<path class="${gx % 10 ? '' : 'b'}" d="M${X(gx)} 0V${vh.toFixed(0)}"/>`;
         for (let gy = Math.ceil(y1 / 5) * 5; gy <= y2; gy += 5) s += `<path class="${gy % 10 ? '' : 'b'}" d="M0 ${Y(gy)}H${vw.toFixed(0)}"/>`;
         s += '</g>';
-        const hereId = P.here && P.here.map === map ? P.here.id : null;
+        const hereId = P.here && P.here.map === map ? P.here.id : null, nums = planNumbers(P, map);
         const ctr = (r) => [(r.box[0] + r.box[2]) / 2, (r.box[1] + r.box[3]) / 2];
         const byId = new Map(rooms.map(r => [r.id, r]));
         // the ways between rooms: centre, door, centre
@@ -7727,9 +8000,16 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         for (const r of rooms) {
             const [a, b, c, d] = r.box, w = (c - a) * u, hh = (d - b) * u;
             const cls = ['proom', r.entered ? 'in' : 'seen', r.id === hereId ? 'here' : '', r.id === sel ? 'sel' : ''].filter(Boolean).join(' ');
-            const fs = Math.max(6, Math.min(13, (w / Math.max(4, r.name.length)) * 1.7, hh / 2.4));
-            // the name near the top of the room, so the people standing in it do not cover it
-            const label = w > 26 && hh > 12 ? `<text x="${X((a + c) / 2)}" y="${(Number(Y(b)) + Math.min(hh / 2 + fs * 0.35, fs * 1.25 + 2)).toFixed(1)}" font-size="${fs.toFixed(1)}">${pEsc(r.name.length * fs * 0.55 > w - 4 ? r.name.slice(0, Math.max(3, Math.floor((w - 4) / (fs * 0.55)) - 1)) + '…' : r.name)}</text>` : '';
+            // The name near the top of the room, so the people standing in it do not cover it. It wraps onto up to three lines at its font size;
+            // a room too small for that shows a number, and its whole name is in the key under the plan.
+            const top = Number(Y(b)), cx = X((a + c) / 2), L = planFloorLabel(r);
+            let label;
+            if (L) {
+                label = `<text x="${cx}" y="${(top + L.yRel).toFixed(1)}" font-size="${L.fs.toFixed(1)}">${L.lines.length > 1 ? L.lines.map((ln, k) => `<tspan x="${cx}" dy="${k ? L.lh.toFixed(1) : 0}">${pEsc(ln)}</tspan>`).join('') : pEsc(L.lines[0])}</text>`;
+            } else {
+                const no = String(planKeyNo(keys, r.name, nums)), nfs = Math.max(5, Math.min(10, hh * 0.8, w / (no.length * 0.62)));
+                label = `<text x="${cx}" y="${(top + hh / 2 + nfs * 0.35).toFixed(1)}" font-size="${nfs.toFixed(1)}">${no}</text>`;
+            }
             const vert = (r.doors || []).filter(x => x.dir === 'Up' || x.dir === 'Down').map(x => x.dir === 'Up' ? '▲' : '▼');
             s += `<g class="${cls}" data-room="${pEsc(r.id)}" tabindex="0" role="button" aria-label="${pEsc(r.name)}${r.id === hereId ? ', you are here' : ''}"><title>${pEsc(r.name)}${r.has ? ' — ' + pEsc(r.has) : ''}</title><rect x="${X(a)}" y="${Y(b)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="2"/>${label}${vert.length ? `<text class="pstair" x="${(Number(X(c)) - 3).toFixed(1)}" y="${(Number(Y(b)) + 9).toFixed(1)}" text-anchor="end">${[...new Set(vert)].join('')}</text>` : ''}</g>`;
         }
@@ -7754,7 +8034,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         return s + '</svg>';
     }
     /** The floors of a building as an isometric cutaway: low front walls, so you see into every room. */
-    function planIsoSvg(P, map, zSel, sel) {
+    function planIsoSvg(P, map, zSel, sel, keys = []) {
         const all = planRoomsOf(P, map).filter(r => r.box);
         if (!all.length) return '';
         const zs = [...new Set(all.map(r => r.z))].sort((a, b) => a - b).slice(-5);
@@ -7773,7 +8053,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const pad = 16, ox = -mnX + pad, oy = -mnY + pad;
         const P2 = (x, y, hh) => { const [a, b] = iso(x, y, hh); return `${(a + ox).toFixed(1)},${(b + oy).toFixed(1)}`; };
         const hereId = P.here && P.here.map === map ? P.here.id : null;
-        const labels = {};
+        const labels = {}, nums = planNumbers(P, map);
         let s = `<svg viewBox="0 0 ${(mxX - mnX + pad * 2).toFixed(0)} ${(mxY - mnY + pad * 2).toFixed(0)}" class="planiso" role="group" aria-label="The floors in 3D">`;
         for (const z of zs) {
             const b0 = base[z];
@@ -7801,12 +8081,12 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
                     const me = /^(you|me)$/i.test(p.name);
                     s += `<g class="pw${me ? ' me' : ''}"><title>${pEsc(p.name)}</title><path d="M${(px + ox).toFixed(1)} ${(py + oy + 5).toFixed(1)}v-6"/><circle cx="${(px + ox).toFixed(1)}" cy="${(py + oy - 2).toFixed(1)}" r="2.6"/></g>`;
                 }
-                // the room's name is drawn after every room, so a room in front never covers it; a long name wraps onto lines instead of being cut
-                if ((c - a) * (d - b) >= 60) {
+                // the room's name is drawn after every room, so a room in front never covers it; a name wraps onto up to three lines instead
+                // of being cut, and one that needs more shows a number (the whole name is in the key under the plan): the same rule as the
+                // floor plan, whatever the room's area
+                {
                     const [tx, ty] = iso((a + c) / 2, (b + d) / 2, b0);
-                    const lines = []; let cur = '';
-                    for (const w of String(r.name).split(/\s+/).filter(Boolean)) { if (cur && (cur + ' ' + w).length > 13) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; }
-                    if (cur) lines.push(cur);
+                    const lines = planIsoLabel(r) || [String(planKeyNo(keys, r.name, nums))];
                     const y0 = ty + oy + 3 - (lines.length - 1) * 4;
                     (labels[z] = labels[z] || []).push(`<text x="${(tx + ox).toFixed(1)}" y="${y0.toFixed(1)}">${lines.map((ln, k) => `<tspan x="${(tx + ox).toFixed(1)}" dy="${k ? 8 : 0}">${pEsc(ln)}</tspan>`).join('')}</text>`);
                 }
@@ -7866,8 +8146,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         if (view === 'room') {
             if (!here) out.push(h('p', { class: 'rpgc-note' }, P.lost ? `You are at ${P.lost}: not on the plan yet${P.owner === 'bot' ? '' : '. The story draws it on the next reply'}.` : P.place ? `The HUD says ${P.place}. The plan has no room by that name yet${P.owner === 'bot' ? '' : '; the model adds it when it is next asked'}.` : 'No room yet.'));
             else {
-                const pic = planRoomSvg(P, here);
-                if (pic) { const box = h('div', { class: 'rpgc-plan' }); box.innerHTML = pic; out.push(box); }
+                const keys = [], pic = planRoomSvg(P, here, keys);
+                if (pic) { const box = h('div', { class: 'rpgc-plan' }); box.innerHTML = pic; out.push(box, planKeyEl(keys)); }
                 out.push(planDetail(P, here));
             }
         } else if (F) {
@@ -7875,10 +8155,11 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             const fsel = floors.filter(f => f.map === F.map).length > 1 || P.maps.length > 1
                 ? h('div', { class: 'rpgc-row rpgc-filters', role: 'group', 'aria-label': 'Floor' }, floors.map(f => h('button', { class: 'rpgc-btn' + (f.key === fk ? ' primary' : ''), 'aria-pressed': f.key === fk ? 'true' : 'false', onclick: () => { state.planFloor = f.key; state.planSel = null; render(); } }, f.label))) : null;
             const box = h('div', { class: 'rpgc-plan' + (view === '3d' ? ' iso' : ''), onclick: pick, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } } });
-            box.innerHTML = view === '3d' ? planIsoSvg(P, F.map, F.z, sel) : planFloorSvg(P, F.map, F.z, sel);
+            const keys = [];
+            box.innerHTML = view === '3d' ? planIsoSvg(P, F.map, F.z, sel, keys) : planFloorSvg(P, F.map, F.z, sel, keys);
             if (!box.innerHTML) box.appendChild(h('p', { class: 'rpgc-note' }, 'No room on this floor has a size yet.'));
             const unplaced = planRoomsOf(P, F.map, F.z).filter(r => !r.box);
-            out.push(fsel, box,
+            out.push(fsel, box, planKeyEl(keys),
                 h('div', { class: 'rpgc-plan-key rpgc-note' }, h('span', { class: 'k in' }), 'entered ', h('span', { class: 'k seen' }), 'seen ', h('span', { class: 'k here' }), 'you are here ',
                     view === 'plan' ? [h('span', { class: 'k way' }), 'way between rooms ', h('span', { class: 'k exit' }), 'way out'] : h('span', null, '↕ stairs between floors')),
                 sel ? planDetail(P, P.rooms.find(r => r.id === sel && r.map === F.map)) : null,
@@ -7912,15 +8193,13 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const focus = focusId != null ? idx.get(focusId) : null;
         if (!focus) return section('atlas', 'Atlas', state.open, `${info.count} places`, trail);
         const selId = state.atlasSel != null && idx.has(state.atlasSel) ? state.atlasSel : (hereId != null && focus.children.includes(hereId) ? hereId : focus.id);
-        // a tile's tooltip stays short (the old lengths); the full text is in the detail below
-        const clipTip = (t, n) => (t && t.length > n ? t.slice(0, t.lastIndexOf(' ', n)) + '\u2026' : t || '');
         const tile = (id) => {
             const n = idx.get(id);
             if (!n) return null;
             const kids = n.children.filter(c => idx.has(c)).length;
             const sv = n.surv && SURV[n.surv.level];
             const cls = ['rpgc-atlas-tile', n.generic ? 'generic' : '', n.stub ? 'stub' : '', id === hereId ? 'here' : onPath.has(id) ? 'onpath' : '', id === selId ? 'sel' : ''].filter(Boolean).join(' ');
-            return h('button', { class: cls, title: clipTip((focus.notes && focus.notes[id]) || n.summary || n.name, (focus.notes && focus.notes[id]) ? 90 : 260),
+            return h('button', { class: cls, title: (focus.notes && focus.notes[id]) || n.summary || n.name,
                 onclick: () => { state.atlasSel = id; if (n.children.length) state.atlasFocus = id; render(); } },
                 sv ? h('span', { class: 'bar', style: `background:${sv[0]}` }) : null,
                 h('span', { class: 'nm' }, id === hereId ? '\uD83D\uDCCD ' : '', n.name),
@@ -7941,26 +8220,15 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const floors = ordered.length > 1 || (ordered[0] && ordered[0].label);
         const body = ordered.map(g => h('div', { class: 'rpgc-atlas-floor' }, floors ? h('span', { class: 'lbl' }, g.label || 'On this level') : null, h('div', { class: 'rpgc-atlas-grid' }, g.ids.map(tile))));
         const sel = idx.get(selId) || focus;
-        // Long book text shows a short preview and "More"; "More" opens the whole text in a box that scrolls.
-        // What is open is kept while the same place stays selected (in the same chat and book version).
-        const moreKey = `${state.chatId}|${A.version}|${sel.id}`;
-        if (!state.atlasMore || state.atlasMore.key !== moreKey) state.atlasMore = { key: moreKey, open: new Set() };
-        const fold = (tag, id, text, max, head = [], lead = '') => {
-            const full = String(text || '');
-            if (full.length <= max) return h(tag, null, ...head, lead + full);
-            const open = state.atlasMore.open.has(id);
-            const cut = full.lastIndexOf(' ', max);
-            const btn = h('button', { class: 'rpgc-mini rpgc-atlas-more', 'aria-expanded': open ? 'true' : 'false', onclick: () => { if (open) state.atlasMore.open.delete(id); else state.atlasMore.open.add(id); render(); } }, open ? 'Less' : 'More');
-            const shown = open ? h('div', { class: 'rpgc-atlas-full', tabindex: '0' }, full) : full.slice(0, cut > 0 ? cut : max) + '\u2026';
-            if (tag === 'li') return h('li', null, ...head, lead, shown, btn);
-            return h('div', { class: 'rpgc-atlas-fold' }, open ? shown : h(tag, null, shown), btn);
-        };
+        // The book's text is always whole (C1). It wraps: a short text as a line of the detail, a longer one in its own box, which scrolls
+        // when it is taller than about 60% of the screen. `max` is the length from which a text gets the box.
+        const full = (text, max) => !text ? null : String(text).length <= max ? h('p', null, String(text)) : h('div', { class: 'rpgc-atlas-full', tabindex: '0' }, String(text));
         const det = h('div', { class: 'rpgc-atlas-det' },
             h('div', { class: 'rpgc-atlas-head' }, h('b', null, sel.name), sel.kind ? h('span', { class: 'rpgc-chip' }, `Tier ${sel.tier} \u00B7 ${sel.kind.toLowerCase()}`) : null, sel.level ? h('span', { class: 'rpgc-chip' }, sel.level) : null, survBadge(sel.surv)),
-            sel.summary ? fold('p', 'summary', sel.summary, 260) : null,
-            sel.surv && sel.surv.text ? [h('span', { class: 'k' }, 'Surveillance'), fold('p', 'surv', sel.surv.text, 320)] : null,
-            Object.entries(sel.meta || {}).map(([k, v]) => [h('span', { class: 'k' }, k.charAt(0) + k.slice(1).toLowerCase()), fold('p', 'meta:' + k, v, 220)]),
-            sel.anchors && sel.anchors.length ? [h('span', { class: 'k' }, 'Scene anchors'), h('ul', { style: 'margin:2px 0 0 16px;padding:0' }, sel.anchors.map((a, i) => a.note ? fold('li', 'anchor:' + i, a.note, 90, [h('b', null, a.name)], ' \u2014 ') : h('li', null, h('b', null, a.name), '')))] : null,
+            sel.summary ? full(sel.summary, 260) : null,
+            sel.surv && sel.surv.text ? [h('span', { class: 'k' }, 'Surveillance'), full(sel.surv.text, 320)] : null,
+            Object.entries(sel.meta || {}).map(([k, v]) => [h('span', { class: 'k' }, k.charAt(0) + k.slice(1).toLowerCase()), full(v, 220)]),
+            sel.anchors && sel.anchors.length ? [h('span', { class: 'k' }, 'Scene anchors'), h('ul', { style: 'margin:2px 0 0 16px;padding:0' }, sel.anchors.map(a => a.note ? h('li', null, h('b', null, a.name), ' \u2014 ' + a.note) : h('li', null, h('b', null, a.name), '')))] : null,
             sel.linked && sel.linked.length ? [h('span', { class: 'k' }, 'Linked'), h('p', null, sel.linked.join(' \u00B7 '))] : null,
             sel.stub ? h('p', { class: 'rpgc-note' }, 'Listed in the book without an entry of its own.') : null,
             A.maps && A.maps[sel.id] ? [h('button', { class: 'rpgc-btn', style: 'margin-top:6px', onclick: () => viewBanked(A.maps[sel.id]) }, state.mapView && state.mapView.key === A.maps[sel.id] ? 'Hide the saved map' : '\uD83D\uDDFA\uFE0F Saved map'),
@@ -8017,8 +8285,11 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         return section('magic', 'Magic', state.open, [L ? `${L.counts.known} known \u00B7 ${L.total} listed` : m.spellbook.length ? `${m.spellbook.length} spells` : null, pw, sp].filter(Boolean).join(' \u00B7 ') || null, ...out);
     }
 
-    // ───────── Body & health: an X-ray body map, what the body can still do, the locks, what hurts, the Treat tray ─────────
-    const HL_COLOR = { amputated: '#4a4a52', locked: '#b3122e', bleed: '#ff3b3b', infected: '#e2671f', dirty: '#e0a33a', raw: '#e0443e', sprain: '#e6c13a', bruise: '#9b6bd6', splint: '#4a9be0', treated: '#4fbf7a', permanent: '#8a8a92' };
+    // ───────── Body & health: the zone figure, what the body can still do, the locks, what hurts, the Treat tray ─────────
+    // a wound's state draws its zone in one of four statuses (Glass HUD contract §c3: ok, warn, danger, missing); the wound
+    // list's dot (--hz) takes the colour its zone has on the figure
+    const HL_ZSTATUS = { amputated: 'missing', locked: 'danger', bleed: 'danger', infected: 'danger', dirty: 'warn', raw: 'danger', sprain: 'warn', bruise: 'warn', splint: 'danger', treated: 'warn', permanent: 'ok' };
+    const HL_COLOR = Object.fromEntries(Object.entries(HL_ZSTATUS).map(([k, s]) => [k, `var(--hud-${s})`]));
     const HL_RANK = ['amputated', 'locked', 'bleed', 'infected', 'dirty', 'raw', 'sprain', 'bruise', 'splint', 'treated', 'permanent'];
     const HL_STATUS_WORD = { amputated: 'gone', locked: 'broken, unset', bleed: 'bleeding', infected: 'infected', dirty: 'dirty dressing', raw: 'raw', sprain: 'sprain or strain', bruise: 'bruised', splint: 'splinted', treated: 'tended', permanent: 'healed wrong / permanent' };
     function hlStatusOf(a) {
@@ -8034,169 +8305,431 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         if (a.kind === 'bruise') return 'bruise';
         return 'raw';
     }
-    // zone shapes; the character faces you, so their right side is on your left (as on a medical chart)
-    const HL_SHAPES = {
-        head: '<ellipse cx="100" cy="28" rx="14" ry="17"/>', neck: '<rect x="93" y="45" width="14" height="10" rx="3"/>',
-        chest: '<path d="M74 56Q100 50 126 56L124 100L76 100Z"/>', stomach: '<path d="M76 100L124 100L122 128L78 128Z"/>', pelvis: '<path d="M78 128L122 128L126 146L100 153L74 146Z"/>',
-        r_upper_arm: '<path d="M74 57L61 60L54 104L66 106Z"/>', r_forearm: '<path d="M54 106L66 108L59 150L48 147Z"/>', r_hand: '<ellipse cx="52" cy="160" rx="6.5" ry="9.5"/>',
-        r_thigh: '<path d="M75 147L99 153L97 206L81 206Z"/>', r_shin: '<path d="M81 208L97 208L94 264L84 264Z"/>', r_foot: '<path d="M83 266L95 266L97 281L75 283Z"/>',
-        r_wing: '<path d="M70 62C42 34 14 40 4 76C16 72 22 82 26 92C36 84 44 90 50 100C56 88 64 80 70 80Z"/>', tail: '<path d="M106 142C110 170 120 196 120 222C120 244 124 258 134 264C142 268 150 266 154 258C158 254 162 254 164 258C162 266 154 276 142 278C128 280 116 274 112 262C108 250 108 238 108 224C108 200 94 176 90 146Z"/>',
+    // ── the zone figure (markup change M2; reference build tasks/design/glass/figures/figure-lib.js) ──
+    // One <g class="hz s-<status>" data-zone> per engine zone, then the marks, then the locks. Nothing is drawn inside the
+    // outline but the marks: no bones, organs or grid (decision: no X-ray; organ states stay in the card's Organs list).
+    // The person faces you, so their right side is on your left; the left side is the right side mirrored about x = 100.
+    const hlMirror = (s, x = 200) => `<g transform="translate(${x},0) scale(-1,1)">${s}</g>`;
+    const HL_MALE = {
+        head: '<path d="M100 8C111 8 118 17 118 29C118 42 110 50 100 50C90 50 82 42 82 29C82 17 89 8 100 8Z"/>',
+        neck: '<path d="M91 49L109 49L111 60L89 60Z"/>',
+        chest: '<path d="M89 60Q100 63 111 60L134 67Q139 69 138 76L132 112L68 112L62 76Q61 69 66 67Z"/>',
+        stomach: '<path d="M68 112L132 112L128 142L72 142Z"/>',
+        pelvis: '<path d="M72 142L128 142L133 163L104 180L96 180L67 163Z"/>',
+        r_upper_arm: '<path d="M64 67Q52 69 49 82L43 124L57 126L61 99Z"/>',
+        r_forearm: '<path d="M43 126L57 128L52 170L39 168Z"/>',
+        r_hand: '<path d="M38 170L52 172Q56 182 52 194Q49 202 44 201Q37 199 36 190L34 183L37 184Z"/>',
+        r_thigh: '<path d="M67 163L96 180L95 234L74 234Z"/>',
+        r_shin: '<path d="M74 236L95 236L92 280L78 280Z"/>',
+        r_foot: '<path d="M78 282L92 282L95 293Q93 297 84 297L70 296Q67 292 78 282Z"/>',
     };
-    // a dragon's parts, after the owner's dragon-girl sheets: horns swept back, clawed wings with a scalloped edge, a thick
-    // spined tail down to the floor
-    const HL_DRAGON = {
-        r_wing: '<path d="M72 62C60 46 44 30 30 18L22 6L33 13C22 38 10 64 2 102C10 96 16 100 18 110C24 100 32 102 36 114C42 104 50 104 54 116C58 104 64 94 72 90Z"/>',
-        tail: '<path d="M107 140C112 170 124 196 124 222C124 242 128 256 138 262C146 266 154 262 158 256L168 252L162 262L172 264L160 270C150 280 128 282 116 270C106 260 106 242 106 226C106 200 92 176 88 146Z"/><path d="M118 192l8-5-3 9zM122 210l8-3-4 8zM124 228l8-2-5 7zM128 246l8 0-6 6z"/>',
+    // the female figure: narrower shoulders, a bust line, a narrower waist, wider hips
+    const HL_FEMALE = {
+        head: '<path d="M100 9C110 9 117 17 117 29C117 41 110 49 100 49C90 49 83 41 83 29C83 17 90 9 100 9Z"/>',
+        neck: '<path d="M93 48L107 48L109 60L91 60Z"/>',
+        chest: '<path d="M91 60Q100 63 109 60L127 67Q132 69 131 76L128 90Q131 104 121 110L79 110Q69 104 72 90L69 76Q68 69 73 67Z"/>',
+        stomach: '<path d="M79 110L121 110L118 124Q117 133 123 142L77 142Q83 133 82 124Z"/>',
+        pelvis: '<path d="M77 142L123 142L136 164L104 182L96 182L64 164Z"/>',
+        r_upper_arm: '<path d="M71 67Q60 69 57 82L52 123L65 125L68 98Z"/>',
+        r_forearm: '<path d="M52 125L65 127L60 168L48 166Z"/>',
+        r_hand: '<path d="M47 168L60 170Q64 180 60 191Q57 199 52 198Q46 196 45 188L43 181L46 182Z"/>',
+        r_thigh: '<path d="M64 164L96 182L95 236L75 236Z"/>',
+        r_shin: '<path d="M75 238L95 238L92 281L79 281Z"/>',
+        r_foot: '<path d="M79 283L92 283L95 293Q93 297 85 297L72 296Q69 292 79 283Z"/>',
     };
-    HL_DRAGON.l_wing = `<g transform="translate(200,0) scale(-1,1)">${HL_DRAGON.r_wing}</g>`;
-    for (const k of Object.keys(HL_SHAPES)) if (k.startsWith('r_')) {
-        const l = 'l_' + k.slice(2);
-        if (!HL_SHAPES[l]) HL_SHAPES[l] = `<g transform="translate(200,0) scale(-1,1)">${HL_SHAPES[k]}</g>`;
+    // wings and a tail behind a person (the right wing drawn, the left mirrored)
+    const HL_PERSON_WING = '<path d="M64 72C44 46 20 40 6 58C16 60 20 70 20 80C30 74 38 80 42 92C48 84 56 84 62 92Z"/>';
+    const HL_PERSON_TAIL = '<path d="M104 176C112 200 124 220 136 236C146 248 160 252 170 246C164 258 148 262 134 254C116 242 104 218 96 182Z"/>';
+    // where a mark sits: [x, y, the limb's direction in degrees (0 = a part with no direction)], right side; the left mirrors
+    const HL_ANCHOR = {
+        head: [100, 26, 0], neck: [100, 54, 0], chest: [100, 86, 0], stomach: [100, 127, 0], pelvis: [100, 158, 0],
+        r_upper_arm: [53, 97, 98], r_forearm: [48, 148, 96], r_hand: [45, 186, 92], r_thigh: [84, 207, 93], r_shin: [85, 258, 92], r_foot: [83, 290, 0],
+        r_wing: [30, 66, 30], tail: [146, 236, 40],
+    };
+    const HL_ANCHOR_F = { ...HL_ANCHOR, r_upper_arm: [61, 97, 98], r_forearm: [56, 147, 96], r_hand: [53, 184, 92], r_thigh: [85, 209, 93], r_shin: [85, 260, 92] };
+    const HL_ALL = ['head', 'neck', 'chest', 'stomach', 'pelvis', 'r_upper_arm', 'r_forearm', 'r_hand', 'l_upper_arm', 'l_forearm', 'l_hand', 'r_thigh', 'r_shin', 'r_foot', 'l_thigh', 'l_shin', 'l_foot'];
+    // the other body plans, drawn on the same engine zones (decision 2026-11-23: two arm and two leg zones on every body; a
+    // centaur's or an insect's leg pairs share one status). Side views face right. fold: a zone the plan has no part for is
+    // drawn on the part named there (a serpent's arm wound lands on its chest). back: drawn behind, at 70%.
+    const HL_PLANS = {
+        beast: {   // the arm zones are the forelegs, the leg zones the hind legs; the near (left) side in front
+            vb: '0 0 300 200',
+            zones: {
+                head: '<path d="M236 58L250 40L254 58L268 62L292 76Q294 84 286 86L262 90L246 96Z"/><path d="M240 56L244 34L252 52Z"/>',
+                neck: '<path d="M210 70L240 56L246 96L222 112Z"/>',
+                chest: '<path d="M170 72L210 70L222 112L214 134L176 132Z"/>',
+                stomach: '<path d="M120 76L170 72L176 132L122 134Z"/>',
+                pelvis: '<path d="M84 80L120 76L122 134L96 136Q80 120 84 80Z"/>',
+                tail: '<path d="M84 82Q56 80 40 98Q26 112 14 118Q34 118 48 106Q62 96 84 96Z"/>',
+                l_upper_arm: '<path d="M182 126L204 128L202 152L186 152Z"/>', l_forearm: '<path d="M186 154L202 154L200 178L188 178Z"/>', l_hand: '<path d="M187 180L200 180L206 190L186 190Z"/>',
+                r_upper_arm: '<path d="M200 124L216 126L216 150L204 150Z"/>', r_forearm: '<path d="M205 152L216 152L216 174L207 174Z"/>', r_hand: '<path d="M206 176L216 176L222 186L205 186Z"/>',
+                l_thigh: '<path d="M90 120L120 124L114 154L96 154Z"/>', l_shin: '<path d="M96 156L112 156L108 178L98 178Z"/>', l_foot: '<path d="M97 180L109 180L114 190L94 190Z"/>',
+                r_thigh: '<path d="M112 116L132 120L128 148L116 148Z"/>', r_shin: '<path d="M116 150L128 150L126 172L118 172Z"/>', r_foot: '<path d="M117 174L127 174L132 184L115 184Z"/>',
+            },
+            back: ['r_upper_arm', 'r_forearm', 'r_hand', 'r_thigh', 'r_shin', 'r_foot', 'tail'],
+            anchors: { head: [266, 72, 0], neck: [228, 82, 0], chest: [194, 104, 0], stomach: [148, 104, 0], pelvis: [104, 106, 0], tail: [46, 104, 0],
+                l_upper_arm: [193, 140, 90], l_forearm: [194, 166, 90], l_hand: [196, 186, 0], r_upper_arm: [209, 138, 90], r_forearm: [211, 163, 90], r_hand: [213, 182, 0],
+                l_thigh: [106, 140, 90], l_shin: [104, 167, 90], l_foot: [104, 186, 0], r_thigh: [123, 133, 90], r_shin: [122, 161, 90], r_foot: [123, 180, 0] },
+            horns: [252, 44],   // horns or antlers on the head
+        },
+        serpent: {   // one coiled body, head to tip; no limbs
+            vb: '0 0 200 300', body: ['tail'],
+            zones: {
+                head: '<path d="M118 20Q148 12 160 30Q164 44 146 48L126 50Q108 48 106 36Q106 24 118 20Z"/>',
+                neck: '<path d="M108 44L130 50Q120 70 96 76L82 60Q100 58 108 44Z"/>',
+                chest: '<path d="M82 60L96 76Q132 92 128 118L106 122Q108 100 72 90Q56 84 60 70Z"/>',
+                stomach: '<path d="M128 118L106 122Q104 142 70 150Q40 160 44 186L68 190Q66 172 92 166Q130 156 128 118Z"/>',
+                pelvis: '<path d="M44 186L68 190Q70 210 108 214Q140 218 142 246L118 250Q118 236 96 234Q48 226 44 186Z"/>',
+                tail: '<path d="M142 246L118 250Q112 270 84 278Q64 284 56 296Q84 292 104 284Q138 270 142 246Z"/>',
+            },
+            fold: { l_upper_arm: 'chest', l_forearm: 'chest', l_hand: 'chest', r_upper_arm: 'chest', r_forearm: 'chest', r_hand: 'chest', l_thigh: 'pelvis', l_shin: 'pelvis', l_foot: 'tail', r_thigh: 'pelvis', r_shin: 'pelvis', r_foot: 'tail' },
+            anchors: { head: [134, 32, 0], neck: [104, 62, 0], chest: [96, 98, 0], stomach: [86, 160, 0], pelvis: [96, 222, 0], tail: [104, 268, 0] },
+        },
+        naga: {   // a person's head, torso and arms; the serpent half is the hips and the tail; the leg zones fold onto it
+            vb: '0 0 200 300', body: ['tail'], person: true,
+            zones: {
+                head: HL_MALE.head, neck: HL_MALE.neck, chest: HL_MALE.chest, stomach: HL_MALE.stomach,
+                r_upper_arm: HL_MALE.r_upper_arm, r_forearm: HL_MALE.r_forearm, r_hand: HL_MALE.r_hand,
+                pelvis: '<path d="M72 142L128 142L134 170Q136 196 112 210L88 210Q64 196 66 170Z"/>',
+                tail: '<path d="M88 210L112 210Q118 240 150 250Q182 258 186 280Q180 296 156 292Q166 280 146 272Q92 262 88 210Z"/>',
+            },
+            mirrorArms: 200,
+            fold: { l_thigh: 'pelvis', l_shin: 'tail', l_foot: 'tail', r_thigh: 'pelvis', r_shin: 'tail', r_foot: 'tail' },
+            anchors: { ...HL_ANCHOR, pelvis: [100, 176, 0], tail: [150, 266, 20] },
+            // the female chart: the hips start at her waist and widen into the serpent body
+            fem: { pelvis: '<path d="M77 142L123 142L134 170Q136 196 112 210L88 210Q64 196 66 170Z"/>' },
+        },
+        centaur: {   // a person's torso and arms on a horse body (the hips); each leg zone is the front and the back leg of that side
+            vb: '0 0 300 300',
+            zones: {
+                head: '<path d="M226 10C237 10 244 19 244 30C244 42 236 50 226 50C216 50 208 42 208 30C208 19 215 10 226 10Z"/>',
+                neck: '<path d="M218 49L234 49L236 60L216 60Z"/>',
+                chest: '<path d="M215 60Q226 63 237 60L254 67Q258 70 257 78L252 112L200 112L195 78Q194 70 198 67Z"/>',
+                stomach: '<path d="M200 112L252 112L250 140L202 140Z"/>',
+                r_upper_arm: '<path d="M197 67Q187 70 185 82L181 120L193 121L196 96Z"/>', r_forearm: '<path d="M181 122L193 123L189 160L178 158Z"/>', r_hand: '<path d="M177 160L189 162Q192 172 188 182Q184 188 180 186Q174 183 175 176Z"/>',
+                pelvis: '<path d="M200 140L252 140Q262 150 262 170Q256 196 226 200L100 200Q70 196 66 170Q66 148 90 144Z"/>',
+                tail: '<path d="M68 158Q44 156 30 176Q22 196 26 216Q38 196 50 186Q60 178 70 178Z"/>',
+                l_thigh: '<path d="M210 196L236 196L232 230L214 230Z"/><path d="M96 196L122 196L120 230L102 230Z"/>',
+                l_shin: '<path d="M214 232L232 232L229 270L217 270Z"/><path d="M102 232L120 232L117 270L105 270Z"/>',
+                l_foot: '<path d="M216 272L230 272L234 284L212 284Z"/><path d="M104 272L118 272L122 284L100 284Z"/>',
+                r_thigh: '<path d="M236 192L252 192L250 224L238 224Z"/><path d="M122 192L138 192L136 224L124 224Z"/>',
+                r_shin: '<path d="M238 226L250 226L248 262L240 262Z"/><path d="M124 226L136 226L134 262L126 262Z"/>',
+                r_foot: '<path d="M239 264L249 264L253 276L236 276Z"/><path d="M125 264L135 264L139 276L122 276Z"/>',
+            },
+            mirrorArms: 452,   // the left arm: the right arm mirrored about x = 226
+            back: ['r_thigh', 'r_shin', 'r_foot', 'tail'],
+            anchors: { head: [226, 30, 0], neck: [226, 54, 0], chest: [226, 88, 0], stomach: [226, 126, 0], pelvis: [160, 170, 0], tail: [44, 190, 0],
+                r_upper_arm: [189, 96, 98], r_forearm: [185, 140, 96], r_hand: [182, 174, 92], l_upper_arm: [263, 96, 82], l_forearm: [267, 140, 84], l_hand: [270, 174, 88],
+                l_thigh: [223, 213, 90], l_shin: [223, 251, 90], l_foot: [223, 280, 0], r_thigh: [244, 208, 90], r_shin: [244, 244, 90], r_foot: [244, 272, 0] },
+            head: 126,   // the person's head pieces, moved over by this much
+        },
+        insect: {   // head, thorax (chest), abdomen (stomach and hips); the front legs on the arm zones, the middle and rear legs share the leg zones
+            vb: '0 0 300 220',
+            zones: {
+                head: '<path d="M240 58Q262 50 272 66Q276 84 258 90Q242 92 236 80Q232 66 240 58Z"/>',
+                neck: '<path d="M222 70L238 64L238 86L224 88Z"/>',
+                chest: '<path d="M170 60Q206 52 222 70L224 88Q214 110 182 112Q160 108 158 86Q158 68 170 60Z"/>',
+                stomach: '<path d="M158 80Q132 70 104 76L100 122Q132 128 160 106Z"/>',
+                pelvis: '<path d="M104 76Q64 78 46 98Q40 118 62 128Q86 134 100 122Z"/>',
+                l_wing: '<path d="M176 60Q140 20 84 24Q74 30 86 40Q130 56 170 66Z"/>',
+                r_wing: '<path d="M182 58Q160 10 120 6Q110 10 118 20Q146 44 176 62Z"/>',
+                l_upper_arm: '<path d="M206 104L214 102L226 130L218 134Z"/>', l_forearm: '<path d="M218 134L226 130L240 168L232 170Z"/>', l_hand: '<path d="M232 170L240 168L252 180L238 182Z"/>',
+                r_upper_arm: '<path d="M196 108L202 106L206 128L200 130Z"/>', r_forearm: '<path d="M200 130L206 128L212 160L206 162Z"/>', r_hand: '<path d="M206 162L212 160L220 172L206 174Z"/>',
+                l_thigh: '<path d="M176 110L184 110L176 140L168 140Z"/><path d="M150 104L158 106L140 134L132 132Z"/>',
+                l_shin: '<path d="M168 140L176 140L164 182L156 182Z"/><path d="M132 132L140 134L116 172L108 170Z"/>',
+                l_foot: '<path d="M156 182L164 182L158 196L146 196Z"/><path d="M108 170L116 172L104 186L94 184Z"/>',
+                r_thigh: '<path d="M186 110L192 110L190 136L184 136Z"/><path d="M160 106L166 108L156 130L150 128Z"/>',
+                r_shin: '<path d="M184 136L190 136L186 170L180 170Z"/><path d="M150 128L156 130L140 162L134 160Z"/>',
+                r_foot: '<path d="M180 170L186 170L184 182L174 182Z"/><path d="M134 160L140 162L132 176L124 174Z"/>',
+            },
+            back: ['r_wing', 'r_upper_arm', 'r_forearm', 'r_hand', 'r_thigh', 'r_shin', 'r_foot'],
+            extra: '<path class="part" d="M262 54Q270 30 290 22M256 52Q258 28 272 14"/>',   // the antennae
+            fold: { tail: 'pelvis' },
+            anchors: { head: [256, 74, 0], neck: [230, 78, 0], chest: [192, 84, 0], stomach: [130, 100, 0], pelvis: [72, 104, 0], l_wing: [120, 36, 20], r_wing: [150, 30, 30],
+                l_upper_arm: [216, 118, 70], l_forearm: [229, 151, 70], l_hand: [242, 177, 0], r_upper_arm: [201, 118, 80], r_forearm: [206, 146, 80], r_hand: [212, 170, 0],
+                l_thigh: [172, 125, 100], l_shin: [166, 161, 100], l_foot: [154, 190, 0], r_thigh: [188, 123, 95], r_shin: [185, 153, 95], r_foot: [181, 177, 0] },
+        },
+        spirit: {   // a dashed outline that fades into wisps below the waist; the legs fold onto the stomach
+            vb: '0 0 200 300', person: true, cls: ' spirit',
+            zones: { head: HL_MALE.head, neck: HL_MALE.neck, chest: HL_MALE.chest, stomach: '<path d="M68 112L132 112L126 160Q100 172 74 160Z"/>',
+                r_upper_arm: HL_MALE.r_upper_arm, r_forearm: HL_MALE.r_forearm, r_hand: HL_MALE.r_hand },
+            mirrorArms: 200,
+            extra: '<path class="wisp" d="M80 162Q70 200 88 228Q96 250 84 280M100 168Q96 206 112 236Q120 258 108 290M120 162Q132 198 118 224Q110 244 122 270"/>',
+            // the female chart: her waist, the stomach fading out a little narrower, the wisps from it
+            fem: { stomach: '<path d="M79 110L121 110L118 124Q117 134 121 156Q100 168 79 156Q83 134 82 124Z"/>' },
+            femExtra: '<path class="wisp" d="M84 158Q74 196 90 226Q98 248 86 278M100 164Q96 202 110 232Q118 254 106 286M116 158Q128 194 116 220Q108 240 120 266"/>',
+            fold: { pelvis: 'stomach', l_thigh: 'stomach', l_shin: 'stomach', l_foot: 'stomach', r_thigh: 'stomach', r_shin: 'stomach', r_foot: 'stomach', tail: 'stomach' },
+            anchors: { ...HL_ANCHOR, stomach: [100, 136, 0] },
+        },
+        slime: {   // one zone, "Body" (engine zone: chest), a core inside; one notch on the outline per wound (up to 8)
+            vb: '0 0 200 200', cls: ' slime', all: 'chest',
+            zones: { chest: '<path d="M14 150C10 108 46 64 100 62C154 64 190 108 186 150C182 176 150 182 100 182C50 182 18 176 14 150Z"/>' },
+            extra: '<circle class="core" cx="100" cy="124" r="12"/>',
+            anchors: { chest: [150, 110, 0] },   // only for a lock, beside the core
+            woundAt: [[52, 82, -40], [150, 82, 40], [184, 140, 80], [16, 140, -80], [100, 62, 0], [130, 182, 0], [70, 182, 0], [178, 112, 60]],
+        },
+    };
+    // a dragon: the beast with bat wings (a scalloped edge), a longer tail and its horns
+    HL_PLANS.dragon = { ...HL_PLANS.beast, vb: '0 0 300 220',
+        zones: { ...HL_PLANS.beast.zones,
+            l_wing: '<path d="M180 74L150 22Q120 6 92 14Q108 24 106 40Q120 34 132 44Q124 56 128 66Q140 60 150 70L160 80Z"/>',
+            r_wing: '<path d="M196 70L184 18Q168 2 146 4Q160 14 158 28Q170 24 178 32Q172 44 176 52Q184 50 190 58Z"/>',
+            tail: '<path d="M84 82Q50 84 34 110Q22 132 4 150Q30 146 44 128Q58 108 84 98Z"/>' },
+        back: ['r_wing', ...HL_PLANS.beast.back],
+        anchors: { ...HL_PLANS.beast.anchors, l_wing: [128, 40, 20], r_wing: [172, 30, 30], tail: [40, 124, 0] } };
+    // the attached pieces (R2-parts-sheet-2): outline only, no status, at fixed points of the person; which ones a body shows comes
+    // from its bio (the Race card's traits, copied there by the backend), never from the player's race
+    const HL_PARTS = {
+        ears_elf: { at: 'head-side', d: '<path d="M-2 0L-22 -10L-6 8Z"/>' },
+        ears_cat: { at: 'head-top', d: '<path d="M-14 0L-12 -18L-2 -4Z"/><path d="M14 0L12 -18L2 -4Z"/>' },
+        ears_fox: { at: 'head-top', d: '<path d="M-14 0L-14 -24L-2 -6Z"/><path d="M14 0L14 -24L2 -6Z"/>' },
+        horns_ram: { at: 'head-side', d: '<path d="M-2 -6C-14 -14 -24 -6 -22 4C-20 12 -10 12 -10 4C-10 0 -14 -2 -16 2"/>' },
+        horns: { at: 'head-top', d: '<path d="M-8 0L-14 -22L-2 -4Z"/><path d="M8 0L14 -22L2 -4Z"/>' },
+        antlers: { at: 'head-top', d: '<path d="M-6 0L-14 -26M-11 -14L-22 -20M-13 -22L-8 -32M6 0L14 -26M11 -14L22 -20M13 -22L8 -32"/>' },
+        antennae: { at: 'head-top', d: '<path d="M-4 0Q-10 -18 -20 -26M4 0Q10 -18 20 -26"/>' },
+        tails_fox3: { at: 'lower-back', d: '<path d="M0 0Q30 10 40 40Q30 30 14 30Q4 20 0 0Z"/><path d="M0 0Q36 -4 54 20Q40 16 24 22Q8 14 0 0Z"/><path d="M0 0Q20 24 18 56Q10 42 0 36Q-4 18 0 0Z"/>' },
+        arms_second: { at: 'torso-side', d: '<path d="M0 0L-10 30L-4 32L6 4Z"/><path d="M-10 32L-14 58L-8 58L-4 34Z"/>' },
+        fins: { at: 'back', d: '<path d="M0 0Q-10 -26 -30 -34Q-24 -14 -26 2Z"/>' },
+        gills: { at: 'neck', d: '<path d="M-2 -4Q-8 0 -2 4M-4 -8Q-12 0 -4 8M-6 -12Q-16 0 -6 12"/>' },
+        tusks: { at: 'mouth', d: '<path d="M-5 0Q-8 8 -4 14Q-2 8 -2 0Z"/><path d="M5 0Q8 8 4 14Q2 8 2 0Z"/>' },
+        wings_feather: { at: 'back', d: '<path d="M0 0C-20 -24 -48 -26 -62 -6C-50 -8 -44 0 -44 10C-34 4 -26 10 -22 20C-16 12 -8 12 0 18Z"/>' },
+        wings_bat: { at: 'back', d: '<path d="M0 0C-12 -20 -34 -30 -60 -26L-52 -14L-60 -4L-46 0L-50 12L-30 8L-22 20Z"/>' },
+        wings_insect: { at: 'back', d: '<path d="M0 0Q-30 -30 -56 -20Q-40 0 0 4Z"/><path d="M0 6Q-26 6 -44 22Q-20 26 0 10Z"/>' },
+        stinger: { at: 'lower-back', d: '<path d="M0 0Q20 10 28 28Q30 36 24 40L30 46L20 44Q14 36 18 30Q12 16 0 6Z"/>' },
+    };
+    // where the points are on the person (front view); a side point is drawn on both sides
+    const HL_POINT = { 'head-top': [100, 10], 'head-side': [83, 28], back: [72, 74], 'lower-back': [118, 170], 'torso-side': [66, 100], neck: [92, 54], mouth: [100, 42] };
+    /** The pieces a body shows, from its bio: [part id]. Ears follow the ear kind (no piece for round ears); horns their kind. */
+    function hlPiecesOf(bio) {
+        const p = [];
+        if (bio.ears) p.push({ pointed: 'ears_elf', animal: 'ears_cat', rabbit: 'ears_fox' }[bio.ears]);
+        if (bio.hornsOut) p.push({ antler: 'antlers', ram: 'horns_ram' }[bio.hornKind] || 'horns');
+        if (bio.antennae) p.push('antennae');
+        if (bio.tails > 1) p.push('tails_fox3');
+        if (bio.stinger) p.push('stinger');
+        if (bio.arms) p.push('arms_second');
+        for (const k of ['fins', 'gills', 'tusks']) if (bio[k]) p.push(k);
+        return p.filter(Boolean);
     }
-    const HL_BONES = '<g class="bones"><circle cx="100" cy="27" r="11"/><path d="M94 25h4M102 25h4M96 34q4 3 8 0"/><path d="M100 46V146"/>'
-        + '<path d="M80 62q20-8 40 0M78 70q22-8 44 0M78 78q22-8 44 0M79 86q21-7 42 0M81 94q19-6 38 0"/><path d="M79 131q21 18 42 0M83 140q17 10 34 0"/>'
-        + '<path d="M70 60L61 104M61 108L55 148M63 108L58 148M91 151L89 206M89 210L88 262M86 268L80 280"/>'
-        + '<g transform="translate(200,0) scale(-1,1)"><path d="M70 60L61 104M61 108L55 148M63 108L58 148M91 151L89 206M89 210L88 262M86 268L80 280"/></g>'
-        + '<circle cx="61" cy="105" r="2.2"/><circle cx="139" cy="105" r="2.2"/><circle cx="89" cy="208" r="2.4"/><circle cx="111" cy="208" r="2.4"/></g>';
-    // the female chart: narrower shoulders, a bust, a narrower waist, wider hips
-    const HL_SHAPES_F = {
-        head: '<ellipse cx="100" cy="28" rx="13" ry="17"/>', neck: '<rect x="94" y="45" width="12" height="10" rx="3"/>',
-        chest: '<path d="M78 56Q100 51 122 56L121 72C127 80 126 95 115 99L85 99C74 95 73 80 79 72Z"/>', stomach: '<path d="M85 99L115 99L113 115Q112 122 117 128L83 128Q88 122 87 115Z"/>',
-        pelvis: '<path d="M83 128L117 128L129 145L100 153L71 145Z"/>',
-        r_upper_arm: '<path d="M78 57L66 60L60 104L71 106Z"/>', r_forearm: '<path d="M60 106L71 108L63 150L53 147Z"/>', r_hand: '<ellipse cx="57" cy="160" rx="6" ry="9"/>',
-        r_thigh: '<path d="M72 146L99 153L97 206L82 206Z"/>', r_shin: '<path d="M82 208L96 208L93 264L85 264Z"/>', r_foot: '<path d="M84 266L94 266L96 280L77 282Z"/>',
-        r_wing: HL_SHAPES.r_wing, tail: HL_SHAPES.tail,
+    // the marks, drawn at the zone's anchor across the limb (figure-states-1: every state the panel tells)
+    const HL_CRACK = '<path class="mk-gap" d="M-7 0H7"/><path class="mk-crack" d="M-7 -1.4L-3.5 1.6L-.5 -1.6L2.5 1.4L5 -1.2L7 .8"/>';
+    const HL_MARK = {
+        crack: HL_CRACK,
+        splint: HL_CRACK + '<rect class="mk-splint" x="-10" y="-11" width="2" height="22" rx="1"/><rect class="mk-splint" x="8" y="-11" width="2" height="22" rx="1"/>',
+        mend: '<path class="mk-mend" d="M-7 -1.4L-3.5 1.6L-.5 -1.6L2.5 1.4L5 -1.2L7 .8"/>',
+        crooked: '<path class="mk-crooked" d="M-7 0L-1 -2.5L7 1"/>',
+        dress: '<path class="mk-dress" d="M-6 -6L4 4M-6 -1L-1 4M-1 -6L6 1"/>',
+        dirty: '<path class="mk-dress mk-dirty" d="M-6 -6L4 4M-6 -1L-1 4M-1 -6L6 1"/>',
+        drop: '<path class="mk-drop" d="M0 -7C3 -2 5 1 5 3.5C5 6.5 2.8 8 0 8C-2.8 8 -5 6.5 -5 3.5C-5 1 -3 -2 0 -7Z"/>',
+        cut: '<path class="mk-cut" d="M-6 3L6 -3"/>',
+        sprain: '<path class="mk-sprain" d="M-6 -2Q0 -6 6 -2M-6 2Q0 -2 6 2"/>',
+        bruise: '<ellipse class="mk-bruise" cx="0" cy="0" rx="5" ry="4"/>',
+        infect: '<circle class="mk-infect" cx="-4" cy="-2" r="1.6"/><circle class="mk-infect" cx="3" cy="-3" r="1.3"/><circle class="mk-infect" cx="0" cy="3" r="1.8"/>',
+        scar: '<path class="mk-scar" d="M-7 4Q0 -1 7 -5"/>',
     };
-    for (const k of Object.keys(HL_SHAPES_F)) if (k.startsWith('r_')) HL_SHAPES_F['l_' + k.slice(2)] = `<g transform="translate(200,0) scale(-1,1)">${HL_SHAPES_F[k]}</g>`;
-    const HL_BONES_F = HL_BONES.replace(/M70 60L61 104M61 108L55 148M63 108L58 148/g, 'M74 60L65 104M65 108L59 148M67 108L62 148').replace('<circle cx="61" cy="105" r="2.2"/><circle cx="139" cy="105" r="2.2"/>', '<circle cx="65" cy="105" r="2.2"/><circle cx="135" cy="105" r="2.2"/>');
-    // the main arteries (the character faces you: their right side is on your left)
-    const HL_ART_R = { carotid: 'M96 44L95 56', subclavian: 'M99 61Q88 57 76 61', brachial: 'M71 63L62 104', radial: 'M62 108L55 148', femoral: 'M93 140L89 204', popliteal: 'M89 206L89 218' };
-    const HL_ART_RF = { ...HL_ART_R, subclavian: 'M99 61Q90 57 80 61', brachial: 'M75 63L66 104', radial: 'M66 108L58 148', femoral: 'M93 141L89 204' };
+    // the mark of each wound state; a broken bone's own state (hlBreaksOf) draws its crack instead when it is as bad or worse
+    const HL_STATE_MARK = { locked: 'crack', bleed: 'drop', infected: 'infect', dirty: 'dirty', raw: 'cut', sprain: 'sprain', bruise: 'bruise', splint: 'splint', treated: 'dress', permanent: 'scar' };
+    const HL_BREAK_FIG = { raw: ['danger', 'crack'], splint: ['danger', 'splint'], mend: ['warn', 'mend'], crooked: ['ok', 'crooked'] };
+    const HL_ZRANK = { ok: 0, warn: 1, danger: 2, missing: 3 };
+    const HL_LOCK_SVG = '<g class="mk-lock"><rect x="-5.5" y="-1" width="11" height="9" rx="2"/><path d="M-3.2 -1V-4Q-3.2 -7.5 0 -7.5Q3.2 -7.5 3.2 -4V-1" fill="none"/><circle cx="0" cy="3.5" r="1.2" class="mk-lock-hole"/></g>';
+    // the main arteries (decision 2026-11-23: kept on the zone figure): thin red lines while the setting is on; an opened one
+    // pulses. On a person: the right side, the left mirrored.
+    const HL_ART_R = { carotid: 'M95.5 48L95 60', subclavian: 'M99 64Q86 62 70 68', brachial: 'M60 72L51 124', radial: 'M50 128L45 168', femoral: 'M92 172L86 232', popliteal: 'M86 234L86 246' };
+    const HL_ART_RF = { ...HL_ART_R, subclavian: 'M99 64Q88 62 76 68', brachial: 'M67 72L59 123', radial: 'M58 127L53 166', femoral: 'M92 174L86 234', popliteal: 'M86 236L86 248' };
     const HL_ART_LABEL = { carotid: 'carotid artery', subclavian: 'subclavian artery', aorta: 'aorta', brachial: 'brachial artery', radial: 'radial artery', femoral: 'femoral artery', popliteal: 'popliteal artery' };
-    function hlArterySvg(H, female) {
-        const R = female ? HL_ART_RF : HL_ART_R;
+    // on any other body each artery is a short line along the zone that draws it (or the zone it folds onto): the engine zone of
+    // each artery, and where on that zone's line it sits (a step across the limb, so arteries on one zone lie side by side)
+    const HL_ART_ZONE = { carotid: ['neck', 0], subclavian: ['chest', 3], aorta: ['chest', 0], brachial: ['upper_arm', 0], radial: ['forearm', 0], femoral: ['thigh', 0], popliteal: ['shin', 0] };
+    /** The artery lines on the figure `F` (hlFigureOf); a person's run along the limbs as drawn, every other body's along its zones. */
+    function hlArterySvg(H, F) {
+        if (F.plan && F.plan.all) return '';   // a slime has none
         const hot = new Set((H.affl || []).filter(a => a.artery && a.bleed >= 2).map(a => `${a.artery.key}|${a.artery.side || ''}`));
         const show = !H.cfg || H.cfg.arteries !== false;
         if (!show && !hot.size) return '';
-        const line = (key, side, d) => {
+        const R = F.female ? HL_ART_RF : HL_ART_R;
+        // the person's own paths: a person, and the person half of a naga or a spirit (not their legs)
+        const own = (key) => (!F.plan || (F.plan.person && key !== 'femoral' && key !== 'popliteal')) ? (key === 'aorta' ? 'M100 66C104 60 109 63 106 69L101 74V138' : R[key]) : null;
+        const along = (key, side) => {
+            const [zone, step] = HL_ART_ZONE[key], z = zone === 'neck' || zone === 'chest' ? zone : `${side}_${zone}`;
+            const t = F.target(z), a = t && F.anchorOf(t);
+            if (!a) return null;
+            const r = (a[2] || 90) * Math.PI / 180, dx = Math.cos(r), dy = Math.sin(r);
+            // across the limb: the right side a little to one side, the left to the other; folded arteries spread out
+            const off = (side === 'r' ? -5 : side === 'l' ? 5 : 0) + (t !== z ? (key === 'radial' || key === 'popliteal' ? 4 : -4) : 0) + step * (side === 'l' ? 1 : -1);
+            const x = a[0] - dy * off, y = a[1] + dx * off, n = key === 'carotid' ? 5 : 12;
+            const f = (v) => Math.round(v * 10) / 10;
+            return `M${f(x - dx * n)} ${f(y - dy * n)}L${f(x + dx * n)} ${f(y + dy * n)}`;
+        };
+        const line = (key, side) => {
             const on = hot.has(`${key}|${side}`) || hot.has(`${key}|`);
             if (!show && !on) return '';
+            const mine = own(key), d = mine || along(key, side);
+            if (!d) return '';
             const t = `${side === 'l' ? 'Left ' : side === 'r' ? 'Right ' : ''}${HL_ART_LABEL[key]}${on ? ': open, bleeding' : ''}`;
-            return `<path class="art${on ? ' hot' : ''}" d="${d}"${side === 'l' ? ' transform="translate(200,0) scale(-1,1)"' : ''}><title>${t}</title></path>`;
+            return `<path class="art${on ? ' hot' : ''}" d="${d}"${mine && side === 'l' ? ' transform="translate(200,0) scale(-1,1)"' : ''}><title>${t}</title></path>`;
         };
-        let out = line('aorta', '', 'M100 62C104 55 109 58 106 64L101 70V130');
-        for (const [k, d] of Object.entries(R)) out += line(k, 'r', d) + line(k, 'l', d);
+        let out = line('aorta', '');
+        for (const k of Object.keys(HL_ART_R)) out += line(k, 'r') + line(k, 'l');
         return `<g class="arteries">${out}</g>`;
     }
-    // organs on the X-ray (the character faces you: their right eye is on your left)
-    const HL_ORGAN_SHAPE = {
-        brain: '<ellipse cx="100" cy="22" rx="8" ry="6"/>', r_eye: '<circle cx="94.5" cy="29" r="2.6"/>', l_eye: '<circle cx="105.5" cy="29" r="2.6"/>',
-        r_ear: '<ellipse cx="85.6" cy="30" rx="2" ry="4"/>', l_ear: '<ellipse cx="114.4" cy="30" rx="2" ry="4"/>',
-        r_lung: '<ellipse cx="89" cy="77" rx="9" ry="15"/>', l_lung: '<ellipse cx="111" cy="77" rx="9" ry="15"/>', heart: '<path d="M104 78c3-5 10-2 8 4l-6 7-6-7c-2-6 3-8 4-4z"/>',
-        liver: '<ellipse cx="91" cy="106" rx="11" ry="5.5"/>', stomach: '<ellipse cx="109" cy="108" rx="8" ry="6"/>', spleen: '<ellipse cx="119" cy="104" rx="3" ry="5"/>',
-        kidneys: '<ellipse cx="92" cy="117" rx="3" ry="5"/><ellipse cx="108" cy="117" rx="3" ry="5"/>', guts: '<ellipse cx="100" cy="124" rx="14" ry="5.5"/>',
-        gate: '<circle cx="100" cy="95" r="5"/><circle cx="100" cy="95" r="2"/>', core: '<path d="M100 82l7 8-7 8-7-8z"/>', third_eye: '<ellipse cx="100" cy="17" rx="3.4" ry="2"/>',
-        horns: '<path d="M92 15C88 10 87 6 89 1C91 6 93 10 96 13Z"/><path d="M108 15C112 10 113 6 111 1C109 6 107 10 104 13Z"/>',
-        horns_dragon: '<path d="M92 17C84 12 80 4 84 -6C78 0 78 10 82 16C85 20 88 22 91 22Z"/><path d="M108 17C116 12 120 4 116 -6C122 0 122 10 118 16C115 20 112 22 109 22Z"/><path d="M87 27L77 22L80 27L75 30L87 31Z"/><path d="M113 27L123 22L120 27L125 30L113 31Z"/>',
-    };
-    // the female chart's waist is narrower: the belly organs move in so none sits outside the body
-    const HL_ORGAN_SHAPE_F = {
-        ...HL_ORGAN_SHAPE,
-        r_lung: '<ellipse cx="90" cy="77" rx="8.5" ry="14"/>', l_lung: '<ellipse cx="110" cy="77" rx="8.5" ry="14"/>',
-        liver: '<ellipse cx="94" cy="105" rx="7" ry="4.6"/>', stomach: '<ellipse cx="107" cy="107" rx="5.6" ry="4.8"/>', spleen: '<ellipse cx="111.6" cy="101" rx="1.8" ry="3.2"/>',
-        kidneys: '<ellipse cx="93" cy="117" rx="2.6" ry="4.4"/><ellipse cx="107" cy="117" rx="2.6" ry="4.4"/>', guts: '<ellipse cx="100" cy="124" rx="11.5" ry="4.8"/>',
-    };
-    const HL_ORGAN_COLOR = { hurt: '#e6c13a', damaged: '#e0443e', broken: '#8a8a92', lost: '#4a4a52' };
-    // a broken bone is drawn on the bone: [x, y, crack angle] for their right side (the left is mirrored)
-    const HL_BREAK_AT = {
-        head: [100, 14, 70], neck: [100, 50, 0], chest: [86, 79, 90], stomach: [100, 112, 0], pelvis: [90, 138, 60],
-        r_upper_arm: [65.5, 82, 191.6], r_forearm: [59.2, 128, 187.8], r_hand: [52, 160, 185], r_thigh: [90, 178.5, 182.1], r_shin: [88.5, 236, 181.1], r_foot: [83, 274, 206.6],
-    };
-    const HL_BREAK_AT_F = { ...HL_BREAK_AT, r_upper_arm: [69.5, 82, 191.6], r_forearm: [63.2, 128, 187.8], r_hand: [57, 160, 185] };
     const HL_BREAK_RANK = ['raw', 'splint', 'mend', 'crooked'];
-    function hlBreakSvg(H, female, gone) {
-        const AT = female ? HL_BREAK_AT_F : HL_BREAK_AT;
+    /** The worst broken bone of each zone that is still there: { zone: { st, title } }. */
+    function hlBreaksOf(H, gone) {
         const by = {};
         for (const a of H.affl || []) if (a.kind === 'fracture' && a.zone && a.state !== 'healed' && !gone.has(a.zone)) {
             const st = a.state === 'raw' ? 'raw' : a.state === 'permanent' ? 'crooked' : (a.state === 'splinted' || a.dressing === 'splint') ? 'splint' : 'mend';
             if (!by[a.zone] || HL_BREAK_RANK.indexOf(st) < HL_BREAK_RANK.indexOf(by[a.zone].st)) by[a.zone] = { st, what: a.what || a.name || 'broken bone' };
         }
-        const out = [];
         for (const [z, b] of Object.entries(by)) {
-            const side = z.startsWith('l_') ? 'l' : 'r', base = AT[side === 'l' ? 'r_' + z.slice(2) : z];
-            if (!base) continue;
-            const [x, y, r] = side === 'l' ? [200 - base[0], base[1], 180 - base[2]] : base;
             const word = { raw: 'broken, not set', splint: 'broken, splinted', mend: 'broken, mending', crooked: 'healed crooked' }[b.st];
-            out.push(`<g class="brk ${b.st}" transform="translate(${x} ${y}) rotate(${r})"><title>${pEsc(hlZn(z))}: ${word} (${pEsc(b.what)})</title>`
-                + '<path class="gap" d="M-6.5 0H6.5"/><path class="crack" d="M-6 -1.2L-3 1.3L-.5 -1.4L2 1.2L4.5 -1L6.5 .6"/><path class="chip" d="M-2 -3.6l1.3 1.7M2.4 3.4l-1-1.7"/>'
-                + (b.st === 'splint' ? '<rect class="spl" x="-1" y="-8.5" width="1.8" height="17" rx=".8" transform="translate(-7 0)"/><rect class="spl" x="-1" y="-8.5" width="1.8" height="17" rx=".8" transform="translate(7 0)"/>' : '')
-                + (b.st === 'crooked' ? '<path class="kink" d="M0 -9L2.4 0L0 9"/>' : '') + '</g>');
+            b.title = `${pEsc(hlZn(z))}: ${word} (${pEsc(b.what)})`;
         }
-        return out.length ? `<g class="breaks">${out.join('')}</g>` : '';
+        return by;
     }
-    let hlMaskN = 0;
-    function hlOrganSvg(H, female) {
-        const out = [];
-        const OS = female ? HL_ORGAN_SHAPE_F : HL_ORGAN_SHAPE;
-        for (const o of H.organs || []) {
-            const shape = (o.key === 'horns' && H.bio && H.bio.dragon && OS.horns_dragon) || OS[o.key];
-            if (!shape) continue;
-            if (o.key === 'horns' && o.status === 'hidden') continue;           // tucked away: nothing to draw
-            const bad = !!HL_ORGAN_COLOR[o.status];
-            out.push(`<g class="org${o.special ? ' special' : ''}${bad ? ' bad' : ''}${o.status === 'out' ? ' out' : ''}" style="${bad ? `--oc:${HL_ORGAN_COLOR[o.status]}` : ''}"><title>${o.label}: ${o.status === 'ok' ? 'fine' : o.status}</title>${shape}</g>`);
+    /** True when the body has a male and a female chart (a person, or the person half of a naga or a spirit). */
+    function hlHasSexChart(bio) {
+        const plan = HL_PLANS[bio.plan];
+        return !bio.quad && !bio.slime && (!plan || !!plan.person);
+    }
+    // wings on a body whose plan has none of its own (a winged beast, naga, centaur, serpent or spirit): the right wing's point,
+    // where its mark goes, and the left wing's (mirrored about the body's middle, or its own point on a side view)
+    const HL_PLAN_WINGS = {
+        naga: { r: [72, 74], mark: [42, 66, 30] }, spirit: { r: [72, 74], mark: [42, 66, 30] }, centaur: { r: [198, 74], mark: [168, 66, 30], vbW: 320 },
+        beast: { l: [186, 60], r: [200, 54], lmark: [156, 48, 30], rmark: [170, 42, 30] }, serpent: { l: [92, 72], r: [100, 68], lmark: [62, 56, 30], rmark: [70, 52, 30] },
+    };
+    /** The drawing of a body: its zones, where marks go, what is drawn behind, and where each engine zone is drawn (target). */
+    function hlFigureOf(H) {
+        const bio = H.bio || {};
+        const plan = HL_PLANS[bio.plan] || null;   // none: a person
+        const female = H.figure === 'female' && hlHasSexChart(bio);
+        const S = female ? HL_FEMALE : HL_MALE;
+        let vb, shapes = {}, anchors, back = [], cx = 100;
+        if (!plan) {
+            for (const z of HL_ALL) shapes[z] = z.startsWith('l_') ? hlMirror(S['r_' + z.slice(2)]) : S[z];
+            if (bio.wings) { shapes.r_wing = HL_PERSON_WING; shapes.l_wing = hlMirror(HL_PERSON_WING); back.push('r_wing', 'l_wing'); }
+            if (bio.tail) { shapes.tail = HL_PERSON_TAIL; back.push('tail'); }
+            vb = bio.wings ? '0 0 200 300' : '28 4 144 296';
+            anchors = female ? HL_ANCHOR_F : HL_ANCHOR;
+        } else {
+            vb = plan.vb; shapes = { ...plan.zones }; back = [...(plan.back || [])]; anchors = { ...plan.anchors };
+            // the person half of a naga or a spirit follows the chart: the female torso and arms
+            if (plan.person && female) {
+                for (const z of ['head', 'neck', 'chest', 'r_upper_arm', 'r_forearm', 'r_hand']) shapes[z] = S[z];
+                if (shapes.stomach === HL_MALE.stomach) shapes.stomach = S.stomach;
+                for (const z of ['r_upper_arm', 'r_forearm', 'r_hand']) anchors[z] = HL_ANCHOR_F[z];
+                Object.assign(shapes, plan.fem || {});
+            }
+            if (plan.mirrorArms) {
+                cx = plan.mirrorArms / 2;
+                for (const z of ['upper_arm', 'forearm', 'hand']) if (shapes['r_' + z] && !shapes['l_' + z]) shapes['l_' + z] = hlMirror(shapes['r_' + z], plan.mirrorArms);
+            }
+            // wings and a tail only on a body that has them out (the serpent's tail is its body); a plan with no wings of its own
+            // takes the parts-sheet wing of the race's kind at its back
+            if (!bio.wings) { delete shapes.l_wing; delete shapes.r_wing; }
+            else if (!shapes.r_wing && HL_PLAN_WINGS[bio.plan]) {
+                const W = HL_PLAN_WINGS[bio.plan], d = HL_PARTS[{ bat: 'wings_bat', insect: 'wings_insect' }[bio.wingKind] || 'wings_feather'].d;
+                const at = (p) => `<g transform="translate(${p[0]} ${p[1]})">${d}</g>`;
+                shapes.r_wing = at(W.r);
+                shapes.l_wing = W.l ? at(W.l) : hlMirror(shapes.r_wing, 2 * cx);
+                anchors.r_wing = W.mark || W.rmark;
+                if (W.lmark) anchors.l_wing = W.lmark;
+                back.unshift('r_wing', 'l_wing');
+                if (W.vbW) { const v = vb.split(' '); v[2] = String(W.vbW); vb = v.join(' '); }
+            }
+            if (!bio.tail && !(plan.body || []).includes('tail')) delete shapes.tail;
         }
-        return out.join('');
+        const fold = (plan && plan.fold) || {};
+        const target = (z) => plan && plan.all ? plan.all : shapes[z] ? z : fold[z];
+        const anchorOf = (z) => anchors[z] || (z.startsWith('l_') && anchors['r_' + z.slice(2)] ? (([x, y, a]) => [2 * cx - x, y, a ? 180 - a : 0])(anchors['r_' + z.slice(2)]) : null);
+        const extra = (plan && ((female && plan.femExtra) || plan.extra)) || '';
+        return { bio, plan, female, vb, shapes, back, cx, target, anchorOf, extra };
     }
+    /** The engine zones a zone of the figure stands for: itself, and the zones folded onto it (a serpent's chest: its arms too). */
+    function hlZonesUnder(H, z) {
+        const F = hlFigureOf(H);
+        return Object.keys(HL_ZONE_FE).filter(k => k === z || F.target(k) === z);
+    }
+    /** The wound the Treat tray works on: the pressed zone's own, then the most urgent of the zones folded onto it (bleeding, then
+     *  raw, then any), then the body's most urgent. */
+    function hlTrayTarget(H, zone) {
+        const affl = H.affl || [], under = zone ? hlZonesUnder(H, zone) : [], here = affl.filter(a => under.includes(a.zone));
+        const urgent = (list) => list.find(a => a.bleed) || list.find(a => a.state === 'raw') || list[0] || null;
+        return (zone && (affl.find(a => a.zone === zone) || urgent(here))) || urgent(affl);
+    }
+    /**
+     * The body as a zone figure: one zone per engine zone in its status colour, the marks on top, the locks beside.
+     * Every body plan of the Race card (bio.plan) has its own drawing on the same zones.
+     */
     function hlBodySvg(H, selected) {
-        if (H.bio && H.bio.plan === 'slime') {
-            // a slime in its own shape: one body, and the core inside it
-            const worst = H.affl.map(hlStatusOf).sort((a, b) => HL_RANK.indexOf(a) - HL_RANK.indexOf(b))[0] || null;
-            const lbl = `Body${worst ? ': ' + HL_STATUS_WORD[worst] : ': fine'}`;
-            return '<svg viewBox="0 0 200 290" class="hlmap" role="group" aria-label="Your body: press it to see its wounds">'
-                + '<defs><filter id="hlglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'
-                + '<rect class="bg" x="0" y="0" width="200" height="290" rx="10"/><g class="grid">' + Array.from({ length: 13 }, (_, i) => `<path d="M0 ${i * 24 + 6}H200"/>`).join('') + '</g>'
-                + '<path class="gelmap" d="M12 252C10 192 48 146 100 144C152 146 190 192 188 252C140 262 60 262 12 252Z"/>'
-                + `<g class="hz slimez${worst ? ' hurt' : ''}${selected === 'chest' ? ' sel' : ''}" data-zone="chest" tabindex="0" role="button" aria-label="${lbl}" style="${worst ? `--hz:${HL_COLOR[worst]}` : ''}"><title>${lbl}</title><path d="M12 252C10 192 48 146 100 144C152 146 190 192 188 252C140 262 60 262 12 252Z"/></g>`
-                + H.affl.slice(0, 8).map((a, i) => `<circle class="slimewound" cx="${[72, 128, 100, 44, 156, 84, 116, 100][i]}" cy="${[196, 200, 170, 230, 232, 244, 244, 160][i]}" r="${4 + Math.min(3, a.sev || 0) * 1.6}" style="--wc:${HL_COLOR[hlStatusOf(a)]}"><title>${pEsc(a.text)}</title></circle>`).join('')
-                + `<g transform="translate(0,128)">${hlOrganSvg({ organs: (H.organs || []).filter(o => o.key === 'core') })}</g></svg>`;
-        }
+        const affl = H.affl || [];
+        const F = hlFigureOf(H), { bio, plan, shapes, back, cx, target, anchorOf } = F;
+        let vb = F.vb;
         const byZone = {};
-        for (const a of H.affl) if (a.zone) {
+        for (const a of affl) if (a.zone) {
             const st = hlStatusOf(a);
             if (!byZone[a.zone] || HL_RANK.indexOf(st) < HL_RANK.indexOf(byZone[a.zone])) byZone[a.zone] = st;
         }
-        const locked = new Set(H.locks.flatMap(l => l.zones || (l.zone ? [l.zone] : [])));
-        const female = H.figure === 'female' && !(H.bio && (H.bio.quad || H.bio.slime));
-        const SH = female ? HL_SHAPES_F : HL_SHAPES;
-        const back = (z) => /wing/.test(z) || z === 'tail';
-        const zones = Object.keys(SH).filter(z => (!/wing/.test(z) || H.bio.wings) && (z !== 'tail' || H.bio.tail)).sort((a, b) => back(b) - back(a));
-        const DRG = H.bio && H.bio.dragon ? HL_DRAGON : null;
-        const shp = (z) => (DRG && DRG[z]) || SH[z];
         // a part that is gone (cut off, torn off, beheaded) is drawn as missing, unless a prosthetic took its place
-        const gone = new Set((H.affl || []).filter(a => a.kind === 'amputated' && !a.prosthetic && a.zone).flatMap(a => {
+        const gone = new Set(affl.filter(a => a.kind === 'amputated' && !a.prosthetic && a.zone).flatMap(a => {
             const z = a.zone, s0 = z.slice(0, 2);
             return /_(upper_arm)$/.test(z) ? [z, s0 + 'forearm', s0 + 'hand'] : /_forearm$/.test(z) ? [z, s0 + 'hand'] : /_thigh$/.test(z) ? [z, s0 + 'shin', s0 + 'foot'] : /_shin$/.test(z) ? [z, s0 + 'foot'] : z === 'head' ? ['head'] : [z];
         }));
-        const label = (z) => { const n = hlZn(z); const st = byZone[z]; return `${n}${st ? ': ' + HL_STATUS_WORD[st] : ': fine'}`; };
-        const shape = (z) => `<g class="hz${byZone[z] ? ' hurt' : ''}${gone.has(z) ? ' gone' : ''}${selected === z ? ' sel' : ''}" data-zone="${z}" tabindex="0" role="button" aria-label="${label(z)}${gone.has(z) ? ' (gone)' : ''}" style="${byZone[z] ? `--hz:${HL_COLOR[byZone[z]]}` : ''}"><title>${label(z)}${gone.has(z) ? ' \u2014 gone' : ''}</title>${shp(z)}</g>`;
-        const lockMarks = [...locked].map(z => { const c = HL_LOCK_AT[z]; return c ? `<text class="lockmark" x="${c[0]}" y="${c[1]}" aria-hidden="true">🔒</text>` : ''; }).join('');
-        const undead = H.bio.undead;
-        return `<svg viewBox="0 0 200 290" class="hlmap${undead ? ' undead' : ''}" role="group" aria-label="Your body: press a part to see its wounds">`
-            + '<defs><filter id="hlglow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'
-            + '<rect class="bg" x="0" y="0" width="200" height="290" rx="10"/><g class="grid">' + Array.from({ length: 13 }, (_, i) => `<path d="M0 ${i * 24 + 6}H200"/>`).join('') + '</g>'
-            + (gone.size ? `<mask id="hlbm${++hlMaskN}"><g fill="#fff" stroke="#fff" stroke-width="2">${zones.filter(z => !gone.has(z)).map(shp).join('')}</g></mask>` : '')
-            + `<g class="flesh">${zones.filter(z => !gone.has(z)).map(shp).join('')}</g>${gone.size ? `<g mask="url(#hlbm${hlMaskN})">${female ? HL_BONES_F : HL_BONES}</g>` : (female ? HL_BONES_F : HL_BONES)}<g class="zones">${zones.map(shape).join('')}</g>${hlArterySvg(H, female)}${hlBreakSvg(H, female, gone)}<g class="organs">${hlOrganSvg(gone.size ? { ...H, organs: (H.organs || []).filter(o => !gone.has(o.zone)) } : H, female)}</g>${lockMarks}</svg>`;
+        const breaks = hlBreaksOf(H, gone);
+        // what each drawn zone shows: the worst state of the engine zones it stands for (itself, or the zones folded onto it)
+        // (a slime's one body: every wound, as it always was)
+        const worst = (list) => list.sort((a, b) => HL_RANK.indexOf(a) - HL_RANK.indexOf(b))[0] || null;
+        const worstOf = (t) => plan && plan.all ? worst(affl.map(hlStatusOf)) : worst(Object.keys(byZone).filter(z => target(z) === t).map(z => byZone[z]));
+        const breakOf = (t) => Object.keys(breaks).filter(z => target(z) === t).map(z => breaks[z]).sort((a, b) => HL_BREAK_RANK.indexOf(a.st) - HL_BREAK_RANK.indexOf(b.st))[0] || null;
+        const name = (z) => plan && plan.all ? 'Body' : hlZn(z);
+        const label = (z, st) => `${name(z)}${st ? ': ' + HL_STATUS_WORD[st] : ': fine'}`;
+        const at = (a, inner) => `<g class="mk" transform="translate(${a[0]} ${a[1]}) rotate(${a[2] ? a[2] - 90 : 0})">${inner}</g>`;
+        const zones = [], marks = [];
+        for (const z of Object.keys(shapes).sort((a, b) => back.includes(b) - back.includes(a))) {
+            const st = worstOf(z), lbl = label(z, st), out = gone.has(z);
+            // a prosthetic in place of a lost part: the part is drawn, fine
+            let status = out ? 'missing' : st && st !== 'amputated' ? HL_ZSTATUS[st] : 'ok';
+            let mark = !out && st && HL_STATE_MARK[st] ? { mk: HL_STATE_MARK[st], title: lbl } : null;
+            const brk = !out && breakOf(z);
+            if (brk) {
+                const [bs, bm] = HL_BREAK_FIG[brk.st];
+                if (HL_ZRANK[bs] > HL_ZRANK[status]) status = bs;
+                if (!mark || HL_ZRANK[bs] >= HL_ZRANK[HL_ZSTATUS[st]]) mark = { mk: bm, title: brk.title };
+            }
+            zones.push(`<g class="hz s-${status}${back.includes(z) ? ' far' : ''}${selected === z ? ' sel' : ''}" data-zone="${z}" tabindex="0" role="button" aria-label="${lbl}${out ? ' (gone)' : ''}"><title>${lbl}${out ? ' \u2014 gone' : ''}</title>${shapes[z]}</g>`);
+            const a = mark && !(plan && plan.all) && anchorOf(z);
+            if (a) marks.push(at(a, `<title>${mark.title}</title>${HL_MARK[mark.mk]}`));
+        }
+        // a slime: one notch on its outline per wound
+        if (plan && plan.woundAt) affl.slice(0, 8).forEach((w, i) => { const [x, y, r] = plan.woundAt[i]; marks.push(`<g class="mk" transform="translate(${x} ${y}) rotate(${r})"><title>${pEsc(w.text)}</title><path class="mk-notch" d="M-4 -3V3M1 -3V3"/></g>`); });
+        // a lock beside each locked zone, outside the outline
+        const lockAt = new Set((H.locks || []).flatMap(l => l.zones || (l.zone ? [l.zone] : [])).map(target).filter(Boolean));
+        const locks = [...lockAt].map(z => { const a = anchorOf(z); if (!a) return ''; const dx = a[0] < cx - 4 ? -17 : a[0] > cx + 4 ? 17 : 26; return `<g transform="translate(${a[0] + dx} ${a[1]}) scale(1.5)">${HL_LOCK_SVG}</g>`; }).join('');
+        // the attached pieces: on a person (and the person half of a naga or a spirit) at the person's points, a side piece on both
+        // sides; a centaur's head pieces moved over to its head; a beast's horns or antlers at its own point
+        let parts = '';
+        for (const id of hlPiecesOf(bio)) {
+            const P = HL_PARTS[id];
+            const pt = !plan || plan.person ? HL_POINT[P.at] : plan.head && /^(head|mouth)/.test(P.at) ? [HL_POINT[P.at][0] + plan.head, HL_POINT[P.at][1]]
+                : plan.horns && /^(horns|antlers)$/.test(id) ? plan.horns : null;
+            if (!pt) continue;
+            // a piece above the head (ears, horns, antlers, antennae) widens the view upwards so it is drawn whole
+            if (pt[1] - 34 < +vb.split(' ')[1]) { const [x, y, w, hh] = vb.split(' ').map(Number); vb = `${x} ${pt[1] - 34} ${w} ${hh + y - (pt[1] - 34)}`; }
+            parts += `<g class="part" data-part="${id}" transform="translate(${pt[0]} ${pt[1]})">${P.d}</g>`;
+            if (/side/.test(P.at)) parts += `<g class="part" data-part="${id}" transform="translate(${2 * cx - pt[0]} ${pt[1]}) scale(-1,1)">${P.d}</g>`;
+        }
+        return `<svg class="gfig${(plan && plan.cls) || ''}" viewBox="${vb}" role="group" aria-label="${plan && plan.all ? 'Your body: press it to see its wounds' : 'Your body: press a part to see its wounds'}">`
+            + parts
+            + `<g class="zones">${zones.join('')}</g>${F.extra}${hlArterySvg(H, F)}<g class="marks">${marks.join('')}</g><g class="locks" aria-hidden="true">${locks}</g></svg>`;
     }
     const HL_ZONE_FE = { head: 'Head', neck: 'Neck', chest: 'Chest', stomach: 'Stomach', pelvis: 'Hips', l_upper_arm: 'Left upper arm', l_forearm: 'Left forearm', l_hand: 'Left hand', r_upper_arm: 'Right upper arm', r_forearm: 'Right forearm', r_hand: 'Right hand',
         l_thigh: 'Left thigh', l_shin: 'Left shin', l_foot: 'Left foot', r_thigh: 'Right thigh', r_shin: 'Right shin', r_foot: 'Right foot', l_wing: 'Left wing', r_wing: 'Right wing', tail: 'Tail' };
     // four-legged bodies: the chart's arms are the forelegs
     let hlQuad = false, hlSlime = false;
     const hlZn = (z) => { if (hlSlime) return 'Body'; const n = HL_ZONE_FE[z] || z; return hlQuad ? n.replace('upper arm', 'foreleg (upper)').replace('forearm', 'foreleg').replace('hand', 'forepaw').replace('thigh', 'hind leg (upper)').replace('shin', 'hind leg').replace('foot', 'hind paw') : n; };
-    const HL_LOCK_AT = { head: [100, 30], chest: [100, 82], l_shin: [140, 238], r_shin: [60, 238], l_forearm: [158, 130], r_forearm: [42, 130], l_hand: [158, 165], r_hand: [42, 165], l_wing: [180, 70], r_wing: [20, 70], l_foot: [140, 278], r_foot: [60, 278] };
     const HL_DEPTH_WORDS = [['none', 'None: the wounds only, no locks and no meters'], ['light', 'Light: wounds and the locks only'], ['medium', 'Medium: + blood, water, food, sleep, sanity, cold and heat, sickness'], ['heavy', 'Heavy: + stamina, strain, stress'], ['custom', 'Custom: you set each part below']];
     function hlTrayRows(H) {
         if (!H.tray || !H.tray.length) return null;
-        const target = (state.hlZone && H.affl.find(a => a.zone === state.hlZone)) || H.affl.find(a => a.bleed) || H.affl.find(a => a.state === 'raw') || H.affl[0] || null;
+        const target = hlTrayTarget(H, state.hlZone);
         const where = target && target.zone ? hlZn(target.zone).toLowerCase() : null;
         const needsWound = new Set(['bandage', 'clean', 'splint', 'tourniquet', 'stitch', 'remove_object', 'healed_by_magic']);
         const say = (t) => ({ bandage: `I bandage my ${where} with the ${t.item}.`, clean: `I clean the wound on my ${where} with the ${t.item}.`, splint: `I splint my ${where} with the ${t.item}.`, tourniquet: `I tie the ${t.item} tight above the wound on my ${where}.`,
@@ -8334,13 +8867,13 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             H.meters.length || H.temp ? h('div', { class: 'rpgc-row rpgc-hlmeters' }, ...H.meters.map(meter),
                 H.temp ? h('span', { class: 'rpgc-chip rpgc-hlmeter' + (H.temp.word ? ' hot' : ''), title: `Feels like, here${H.temp.inside ? ' (indoors takes the edge off)' : ''}. ${H.temp.coldMin ? `${H.temp.coldMin} min in the cold. ` : ''}${H.temp.heatMin ? `${H.temp.heatMin} min in the heat.` : ''}`.trim() },
                     `🌡 ${Math.round(H.temp.feels)}°C${H.temp.wet ? ' · wet' : ''}${H.temp.word ? ` · ${H.temp.word}` : ''}`) : null) : null,
-            !(H.bio && (H.bio.quad || H.bio.slime)) ? h('button', { class: 'rpgc-mini', title: 'Which body chart (Settings → Body & health)', onclick: () => { const c = (S().hmsSystems = S().hmsSystems || {}); c.health = c.health || {}; c.health.figure = H.figure === 'female' ? 'male' : 'female'; saveSettings(); } },
+            hlHasSexChart(H.bio || {}) ? h('button', { class: 'rpgc-mini', title: 'Which body chart (Settings → Body & health)', onclick: () => { const c = (S().hmsSystems = S().hmsSystems || {}); c.health = c.health || {}; c.health.figure = H.figure === 'female' ? 'male' : 'female'; saveSettings(); } },
                 H.figure === 'female' ? '♀ Female chart' : '♂ Male chart', H.figureSrc === 'hud' ? ' (from the HUD)' : '') : null,
             H.buffs.length ? h('div', { class: 'rpgc-row' }, ...H.buffs.map(b => h('span', { class: 'rpgc-chip ok', title: b.text }, `💊 ${b.name} · ${b.left} min`))) : null)));
         if (H.locks.length) out.push(h('div', { class: 'rpgc-hllocks', role: 'note' }, h('b', null, '🔒 What your body cannot do'), h('ul', null, ...H.locks.map(l => h('li', null, l.text))),
             h('small', null, 'Structure, not pain: no painkiller, adrenaline or willpower lifts these. The story is told so.')));
         if (H.misery.length) out.push(h('div', { class: 'rpgc-set' }, h('h5', null, 'Hurting'), h('ul', { class: 'rpgc-wlist' }, ...H.misery.map(m => h('li', null, m)))));
-        const list = H.affl.filter(a => !state.hlZone || a.zone === state.hlZone);
+        const under = state.hlZone ? hlZonesUnder(H, state.hlZone) : null, list = H.affl.filter(a => !under || under.includes(a.zone));
         out.push(h('div', { class: 'rpgc-set' }, h('h5', null, state.hlZone ? `${hlZn(state.hlZone)} (${list.length})` : `Wounds (${H.affl.length})`,
             state.hlZone ? h('button', { class: 'rpgc-mini', onclick: () => pick(state.hlZone) }, 'Show all') : null),
             list.length ? h('ul', { class: 'rpgc-list rpgc-hlwounds' }, ...list.map(a => { const st = hlStatusOf(a); return h('li', { style: `--hz:${HL_COLOR[st]}` },
@@ -8921,7 +9454,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const box = h('input', { type: 'search', placeholder: 'Find in the guide', 'aria-label': 'Find in the guide', value: state.guideFind || '', style: 'width:100%;box-sizing:border-box' });
         box.addEventListener('input', () => { state.guideFind = box.value; clearTimeout(state.guideT); state.guideT = setTimeout(() => { const had = root.ownerDocument.activeElement === box; render(); const b = had && root.querySelector('input[aria-label="Find in the guide"]'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, FIND_PAUSE_MS); });
         const wrap = h('div', { class: 'rpgc-guide' });
-        if (!find) wrap.appendChild(perchCard('Hi, I am Perch', 'This is the guide. Short words, one thing at a time. Use the box above to find something.'));
+        if (!find) wrap.appendChild(perchCard('Hi, I am Perch', 'This is the guide. Short words, one thing at a time. Use the box below to find something.'));
         wrap.appendChild(h('div', { class: 'rpgc-guide-intro' }, guideBlocks(intro, null)));
         wrap.appendChild(box);
         wrap.appendChild(h('p', { class: 'rpgc-note rpgc-fieldhint' }, 'For example: pin, OOC, emoji'));
@@ -8942,9 +9475,24 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     }
 
     function renderHelpSettings() {
+        // QA-4: the report lives in the panel's state, not only in the box, so a repaint (a reply landing, the notice after a
+        // copy) draws it again instead of an empty box; making it and copying it are two buttons. The copy's notice is shown
+        // under the buttons, where the player is looking (this section is at the foot of Settings, far from the top bar).
         const inc = h('input', { type: 'checkbox', 'aria-label': 'Include the latest reply' });
+        inc.checked = !!state.diagInc;
+        inc.addEventListener('change', () => { state.diagInc = inc.checked; });
         const out = h('textarea', { rows: '6', readonly: true, 'aria-label': 'Bug report', placeholder: 'Your report appears here.', style: 'width:100%;font-family:ui-monospace,monospace;font-size:11px' });
-        state.diagTarget = out;
+        out.value = state.diagReport || '';
+        const copyReport = () => {
+            const txt = state.diagReport;
+            if (!txt) return;
+            const selectBox = () => { const b = root.querySelector('textarea[aria-label="Bug report"]'); if (b) { b.focus(); b.select(); } };
+            const failed = () => { state.diagNote = { kind: 'warning', text: 'This browser did not let the panel copy. The report is selected in the box: copy it from there.' }; render(); selectBox(); };
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.writeText) { failed(); return; }
+                navigator.clipboard.writeText(txt).then(() => { state.diagNote = { kind: 'ok', text: 'Bug report copied. Paste it in the Discord.' }; render(); }, failed);
+            } catch { failed(); }
+        };
         return section('s-help', 'Help & bug report', closedByDefault('s-help'), state.version ? 'v' + state.version : null,
             h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn primary', onclick: () => { state.view = 'guide'; render(); } }, 'Open the guide'), h('span', { class: 'rpgc-note' }, 'How the bot, the HMS Reporter preset and this panel fit together, and what every card and setting does.')),
             h('p', { class: 'rpgc-note' }, h('b', null, 'How it fits together. '), 'In an HMS chat the World State is your bot\u2019s own HUD, read line by line: pin a line to keep it, and the guard flags a line that vanishes. The cards below read the same HUD \u2014 You, the world card for your bot, People, Quests and the rest. Fights: Immersive keeps you in the chat with the panel as the tracker; Turn-based opens the D&D window. Chapters keep summaries of the story so far. The Test zone is a practice chat that costs no tokens in Demo. Anything you do not use can be switched off under Modules.'),
@@ -8953,15 +9501,17 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
                 h('a', { href: 'https://janitorai.com/profiles/cc9e471a-d758-4147-8cd9-be31afa1995a_profile-of-tender-triper', target: '_blank', rel: 'noopener noreferrer' }, 'Janitor AI profile'), ' \u00B7 ',
                 h('a', { href: 'https://discord.gg/k6DQPYQMFY', target: '_blank', rel: 'noopener noreferrer' }, 'The Appa Stand on Discord'), '. More in the guide, part 13: Credits.'),
             h('p', { class: 'rpgc-note credit' }, h('b', null, 'Cleanup, bug hunt and fixes by ✨ [HΛLF_RΞDΛCTΞD] (@innsaute). '), 'Bug reports, feature ideas and the iPhone tests by KordyInsie [世界xx] (@worldxx7686).'),
-            h('p', { class: 'rpgc-note' }, 'Found a bug? Copy a report and paste it in the Discord (The Appa Stand). It holds the version, your settings, what the extension read from the latest reply and recent problems \u2014 no chat text unless you tick the box.'),
+            h('p', { class: 'rpgc-note' }, 'Found a bug? Generate a report, copy it and paste it in the Discord (The Appa Stand). It holds the version, your settings, what the extension read from the latest reply and recent problems \u2014 no chat text unless you tick the box.'),
             h('label', { class: 'rpgc-row' }, inc, h('span', null, 'Include the latest reply')),
-            h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn primary', onclick: () => send({ type: 'diagnostics', chatId: state.chatId, includeReply: inc.checked }) }, 'Copy bug report')),
+            h('div', { class: 'rpgc-row' },
+                h('button', { class: 'rpgc-btn primary', onclick: () => { state.diagNote = null; send({ type: 'diagnostics', chatId: state.chatId, includeReply: inc.checked }); } }, 'Generate report'),
+                h('button', { class: 'rpgc-btn', disabled: state.diagReport ? null : true, onclick: copyReport }, 'Copy')),
+            state.diagNote ? h('div', { class: 'rpgc-status ' + state.diagNote.kind, role: 'status' }, state.diagNote.text) : null,
             out);
     }
     function onDiagnostics(msg) {
-        const txt = '```json\n' + JSON.stringify({ ...msg.report, browser: navigator.userAgent, panel: S()?.uiPanelMode || 'drawer', theme: S()?.uiTheme || 'host' }, null, 1) + '\n```';
-        if (state.diagTarget) state.diagTarget.value = txt;
-        try { navigator.clipboard.writeText(txt).then(() => { state.status = { kind: 'ok', text: 'Bug report copied. Paste it in the Discord.' }; render(); }, () => {}); } catch { /* shown in the box */ }
+        state.diagReport = '```json\n' + JSON.stringify({ ...msg.report, browser: navigator.userAgent, panel: S()?.uiPanelMode || 'drawer', theme: S()?.uiTheme || 'host' }, null, 1) + '\n```';
+        render();
     }
 
     // ── the mini panel: float it, minimise it, or pop it out to a second screen ──
@@ -8999,9 +9549,9 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             if (popWin) { try { popWin.close(); } catch { /* gone */ } popWin = null; }
             if (!floatBox) {
                 const f = (S() && S().uiFloat) || {};
-                floatBox = h('div', { class: 'rpgc-float', role: 'dialog', 'aria-label': 'RPG Companion' });
+                floatBox = h('div', { class: 'rpgc-float', role: 'dialog', 'aria-label': 'Primordia' });
                 themeSurface(floatBox);
-                const bar = h('div', { class: 'rpgc-float-bar' }, h('span', { class: 'ttl' }, 'RPG Companion'),
+                const bar = h('div', { class: 'rpgc-float-bar' }, h('span', { class: 'ttl' }, 'Primordia'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Minimise', title: 'Minimise', onclick: () => { floatBox.classList.toggle('min'); clampFloat(); saveFloat(); } }, '\u2013'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Enlarge', title: 'Enlarge', onclick: () => { floatBox.classList.toggle('big'); clampFloat(); saveFloat(); } }, '\u25A1'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Pop out to a new window', title: 'Pop out (second screen)', onclick: () => setPanelMode('popout') }, '\u2197'),
@@ -9026,7 +9576,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             if (!popWin || popWin.closed) {
                 popWin = window.open('', 'rpgc_popout', 'width=460,height=860');
                 if (!popWin) { state.status = { kind: 'warning', text: 'The browser blocked the pop-out window. Allow pop-ups for Lumiverse and try again.' }; const s = S(); s.uiPanelMode = 'drawer'; return applyPanelMode(); }
-                popWin.document.title = 'RPG Companion HMS Edition 2.9 beta';
+                popWin.document.title = 'Primordia — The Living World Cradle';
                 syncPopoutLook(popWin);
                 try { if (!popLookObs) { popLookObs = new MutationObserver(() => syncPopoutLook(popWin)); popLookObs.observe(document.documentElement, { attributes: true }); if (document.body) popLookObs.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } } catch { /* optional */ }
                 popWin.addEventListener('beforeunload', () => { popWin = null; if (tornDown) return; if (panelMode() === 'popout') { const s = S(); s.uiPanelMode = 'drawer'; saveSettings(false); applyPanelMode(); render(); } });
@@ -9046,24 +9596,24 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     // ───────── the wide window: a side menu, a page head, cards in two columns ─────────
     // The icons are fixed drawings kept in this file (24×24, drawn in the text colour).
     const WIDE_ICONS = {
-        world: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
-        people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>',
-        you: '<circle cx="12" cy="8" r="3.6"/><path d="M5 21a7 7 0 0 1 14 0"/>',
-        map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
-        magic: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
-        story: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/>',
-        letters: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-        guide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>',
-        settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-        test: '<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9"/>',
-        trackers: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-        compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+        // M4 (design contract b10, R2-icons-1): line icons on a 24 grid, stroke 1.6 (set in iconEl), round caps and joins, no fill
+        world: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.4 7.5h15.2M4.4 16.5h15.2"/>',
+        people: '<circle cx="12" cy="8" r="3"/><path d="M6.8 19.5a5.2 5.2 0 0 1 10.4 0z"/><circle cx="5.2" cy="10.2" r="2"/><path d="M2 18.5a3.6 3.6 0 0 1 3.4-3.6"/><circle cx="18.8" cy="10.2" r="2"/><path d="M22 18.5a3.6 3.6 0 0 0-3.4-3.6"/>',
+        you: '<circle cx="12" cy="8" r="3.8"/><path d="M4.6 21a7.4 7.4 0 0 1 14.8 0z"/>',
+        map: '<path d="M3 6.2l6-2.4 6 2.4 6-2.4v13.8l-6 2.4-6-2.4-6 2.4z"/><path d="M9 3.8v13.8M15 6.2v13.8"/><path d="M18 14.8c-1.2-1.3-1.9-2.2-1.9-3.1a1.9 1.9 0 0 1 3.8 0c0 .9-.7 1.8-1.9 3.1z"/>',
+        magic: '<path d="M3.6 20.4 14 10"/><path d="M12.4 8.4l3.2 3.2"/><path d="M17 2.6l.9 2.1L20 5.6l-2.1.9L17 8.6l-.9-2.1-2.1-.9 2.1-.9z"/><path d="M20.6 11l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/><path d="M8.6 3.6l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/>',
+        story: '<path d="M12 6.4C10.2 5 7 4.6 3 5v13.2c4-.4 7.2 0 9 1.5 1.8-1.5 5-1.9 9-1.5V5c-4-.4-7.2 0-9 1.4z"/><path d="M12 6.4v13.3"/>',
+        letters: '<rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M3.6 7.6 12 13.2l8.4-5.6"/>',
+        guide: '<path d="M12 6.4C10.2 5 7 4.6 3 5v13.2c4-.4 7.2 0 9 1.5 1.8-1.5 5-1.9 9-1.5V5c-4-.4-7.2 0-9 1.4z"/><path d="M12 15.6v-4M12 8.9h.01"/>',
+        settings: '<path d="M10.3 5L10.7 2.7H13.3L13.7 5L15.7 5.8L17.7 4.5L19.5 6.3L18.2 8.3L19 10.3L21.3 10.7V13.3L19 13.7L18.2 15.7L19.5 17.7L17.7 19.5L15.7 18.2L13.7 19L13.3 21.3H10.7L10.3 19L8.3 18.2L6.3 19.5L4.5 17.7L5.8 15.7L5 13.7L2.7 13.3V10.7L5 10.3L5.8 8.3L4.5 6.3L6.3 4.5L8.3 5.8z"/><circle cx="12" cy="12" r="3"/>',
+        test: '<path d="M9.4 3h5.2M10.4 3v6L5 18.9a1.7 1.7 0 0 0 1.5 2.5h11a1.7 1.7 0 0 0 1.5-2.5L13.6 9V3M7.4 15.2c1.6-.9 3-.9 4.6 0s3 .9 4.6 0"/><circle cx="10.2" cy="18" r=".6"/><circle cx="13.6" cy="17" r=".6"/>',
+        trackers: '<rect x="3.5" y="3" width="17" height="18" rx="3"/><path d="M7 8.2l1.1 1.1 2-2.2M7 13.2l1.1 1.1 2-2.2M13 8.4h4.5M13 13.4h4.5M13 18h4.5"/><rect x="7" y="16.3" width="3.2" height="3.2" rx=".7"/>',
         // UI4-43: leaving the test zone is a door out, not the flask of the test zone beside it
-        leave: '<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/>'
+        leave: '<path d="M13 4H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6"/><path d="M10.5 12H21M17 8l4 4-4 4"/>'
     };
     function iconEl(id) {
         const el = h('span', { class: 'ico', 'aria-hidden': 'true' });
-        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${WIDE_ICONS[id] || WIDE_ICONS.trackers}</svg>`;
+        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${WIDE_ICONS[id] || WIDE_ICONS.trackers}</svg>`;
         return el;
     }
     const WIDE_PAGES = [
@@ -9135,8 +9685,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const fresh = !wideBox;
         if (fresh) {
             wideBack = h('div', { class: 'rpgc-wide-back', onclick: () => hideWide() });
-            wideBox = h('div', { class: 'rpgc-wide-box', role: 'dialog', 'aria-label': 'RPG Companion' });
-            wideLaunch = h('button', { type: 'button', class: 'rpgc-launch', title: 'Open RPG Companion (drag to move)', 'aria-label': 'Open RPG Companion' });
+            wideBox = h('div', { class: 'rpgc-wide-box', role: 'dialog', 'aria-label': 'Primordia' });
+            wideLaunch = h('button', { type: 'button', class: 'rpgc-launch', title: 'Open Primordia (drag to move)', 'aria-label': 'Open Primordia' });
             dragLaunch(wideLaunch, () => { closeHostDrawer(); showWide(true); });
             themeSurface(wideBox); themeSurface(wideLaunch);
             document.body.append(wideBack, wideBox, wideLaunch);
@@ -9163,7 +9713,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         for (const m of [chooserModal, immModal]) if (m) { themeSurface(m.root); for (const el of m.root.querySelectorAll(':scope > .rpgc')) themeSurface(el); }
     }
     function paintLaunch() {
-        for (const b of [wideLaunch, perchBtn]) if (b) b.replaceChildren(perchOn() ? h('img', { src: PERCH_L, alt: '', draggable: 'false' }) : iconEl('compass'));
+        // the round button carries the Primordia seal (the extension's mark, not the mascot, so it shows with Perch off too)
+        for (const b of [wideLaunch, perchBtn]) if (b) b.replaceChildren(h('img', { src: PRIMORDIA_SEAL, alt: '', draggable: 'false' }));
         // "off" keeps the round button away; the drawer tab still opens the wide window
         if (wideLaunch && wideBox) wideLaunch.hidden = !wideBox.hidden || perchFloatMode() === 'off';
     }
@@ -9240,7 +9791,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const want = !!s && s.uiPerchFloat === 'always' && panelMode() !== 'wide';
         if (!want) { if (perchBtn) { perchBtn.remove(); perchBtn = undefined; } return; }
         if (!perchBtn) {
-            perchBtn = h('button', { type: 'button', class: 'rpgc-launch rpgc-perchfloat', title: 'Open RPG Companion (drag to move)', 'aria-label': 'Open RPG Companion' });
+            perchBtn = h('button', { type: 'button', class: 'rpgc-launch rpgc-perchfloat', title: 'Open Primordia (drag to move)', 'aria-label': 'Open Primordia' });
             themeSurface(perchBtn);
             dragLaunch(perchBtn, openPanelFromPerch);
             document.body.appendChild(perchBtn);

@@ -264,7 +264,12 @@ async function fmQuestFocus(payload) {
 async function fmXpAdjust(payload) {
     if (!payload.chatId || !Number.isFinite(Number(payload.delta))) return;
     const st = await getChatState(payload.chatId);
-    st.xpAdjust = Math.round((Number(st.xpAdjust) || 0) + Number(payload.delta));
+    // QA-3: the buttons move the XP shown (never below 0) by their step and stop at 0. The hand change starts from what is
+    // shown: a part of it already hidden below 0 (a swipe took back a reply's XP) is dropped first.
+    let earned = 0;
+    try { earned = youXpEarned(youReadings(await chatApi.getMessages(payload.chatId))); } catch { /* no chat to read: nothing earned */ }
+    const floor = -earned || 0;                 // the hand change that shows 0 XP (never -0)
+    st.xpAdjust = Math.max(floor, Math.round(Math.max(Number(st.xpAdjust) || 0, floor) + Number(payload.delta)));
     await saveChatState(payload.chatId, st);
     await pushState(payload.chatId);
 }

@@ -314,7 +314,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             // the same breakpoints as the Body card's sanity words (below 40 is Breaking, below 20 Insane)
             if (y.sanity !== null && y.sanity !== undefined) out.push(h('div', { class: 'rpgc-vital ' + (y.sanity < 20 ? 'critical' : y.sanity < 40 ? 'low' : 'ok') }, h('div', { class: 'head' }, h('span', { class: 'lbl' }, 'Sanity'), h('span', { class: 'num' }, `${y.sanity} / 100`)), levelBar(y.sanity, y.sanity < 20 ? 'critical' : y.sanity < 40 ? 'low' : 'ok')));
             x = y.xp || {};
-            if (x.mode === 'hud' || x.total || x.level) {
+            // QA-3: XP taken down to 0 by hand keeps its row, its empty meter and its buttons
+            if (x.mode === 'hud' || x.total || x.level || x.adjusted) {
                 const lv = x.level || x.derivedLevel;
                 const span = x.mode === 'hud' ? x.max : (x.nextAt ? x.nextAt - (x.prevAt || 0) : null);
                 const into = x.mode === 'hud' ? x.total : x.total - (x.prevAt || 0);
@@ -335,7 +336,11 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
             if (conds.length || wounds.length) out.push(h('p', { class: 'rpgc-note' }, [...wounds, ...conds].join(' \u00B7 ')));
         }
         if (showVitals) for (const n of sys.notes) out.push(h('p', { class: 'rpgc-note' }, n));
-        if (showYou && y.equipment) out.push(h('p', { class: 'rpgc-note' }, y.equipment));
+        if (showYou && y.equipment) {
+            // M5: the "Equipment:" label of the HUD line is its own span (the small-caps label of R1 You); the visible text is unchanged
+            const eq = /^(\s*equipment\s*:)([\s\S]*)$/i.exec(y.equipment);
+            out.push(h('p', { class: 'rpgc-note' }, ...(eq ? [h('span', { class: 'lbl' }, eq[1]), eq[2]] : [y.equipment])));
+        }
         if (showYou) out.push(...renderCarried(y));
         if (!out.length) return null;
         const worst = showVitals ? sys.vitals.find(v => v.health) : null;
@@ -347,7 +352,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     function mapBox(svg, vars, label) {
         const box = h('div', { class: 'rpgc-map', role: 'img', 'aria-label': label || 'Map' });
         box.innerHTML = svg;
-        if (vars) box.setAttribute('style', `${vars};background:var(--rh-bg);color:var(--rh-fg);border:1px solid var(--rh-line);border-radius:10px;padding:6px 4px`);
+        // the chat palette's variables; the panel's rules put the theme's tokens over them and draw the box (D17)
+        if (vars) box.setAttribute('style', vars);
         return box;
     }
     function viewBanked(key) {
@@ -398,7 +404,8 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
     }
 
     // ─────────── Atlas: the bot's location book as a map you can walk through ───────────
-    const SURV = { full: ['#d9534f', '\uD83D\uDCF9', 'covered, no blind spot'], watched: ['#e0902f', '\uD83D\uDCF9', 'watched'], partial: ['#c9a300', '\uD83D\uDCF9', 'blind spots'], blind: ['#3fae6a', '\uD83D\uDD76\uFE0F', 'no cameras'], unknown: ['#9a9ab0', '\uD83D\uDCF9', 'see notes'] };
+    // the level's colour: the theme's status text colours (red, amber, green), amber leaning red for "watched"
+    const SURV = { full: ['var(--hud-danger-text)', '\uD83D\uDCF9', 'covered, no blind spot'], watched: ['color-mix(in srgb, var(--hud-warn-text) 55%, var(--hud-danger-text))', '\uD83D\uDCF9', 'watched'], partial: ['var(--hud-warn-text)', '\uD83D\uDCF9', 'blind spots'], blind: ['var(--hud-ok-text)', '\uD83D\uDD76\uFE0F', 'no cameras'], unknown: ['var(--hud-text-2)', '\uD83D\uDCF9', 'see notes'] };
     function survBadge(sv) {
         if (!sv || !SURV[sv.level]) return null;
         const [c, ic, lbl] = SURV[sv.level];

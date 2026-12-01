@@ -8,9 +8,9 @@ function userOpt() {
     return activeUserId ? { userId: activeUserId } : {};
 }
 const toast = {
-    info: (m) => spindle.toast.info(m, { title: 'RPG Companion', ...userOpt() }),
-    warning: (m) => spindle.toast.warning(m, { title: 'RPG Companion', ...userOpt() }),
-    error: (m) => spindle.toast.error(m, { title: 'RPG Companion', ...userOpt() })
+    info: (m) => spindle.toast.info(m, { title: 'Primordia', ...userOpt() }),
+    warning: (m) => spindle.toast.warning(m, { title: 'Primordia', ...userOpt() }),
+    error: (m) => spindle.toast.error(m, { title: 'Primordia', ...userOpt() })
 };
 let settingsRev = 0;            // the last settings change the panel sent, echoed so the panel knows it was taken
 let settingsLoaded = false;     // false until settings.json has been read at startup (STA-8)

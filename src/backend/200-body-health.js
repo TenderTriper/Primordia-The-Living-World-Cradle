@@ -230,7 +230,17 @@ function hlBiology(raceP) {
     const slime = base.plan === 'slime' || !!base.slime;
     const quad = t.plan === 'beast' || t.plan === 'dragon' || t.plan === 'centaur';
     const out = (p) => !!t[p] && !t[p + 'Hidden'];          // a part tucked away cannot be hurt or used
-    return { plan: t.plan || (slime && !(raceP && raceP.now && raceP.now.form !== 'own') ? 'slime' : 'humanoid'), quad, wings: out('wings'), tail: out('tail'), horns: !!t.horns, hornsOut: out('horns'), undead, construct, spirit, slime,
+    // the pieces the body figure draws (Glass HUD M2, contract §c6): display only, never told to the model; set only when the
+    // race has them out
+    const look = {};
+    if (out('ears')) look.ears = t.ears;
+    if (out('wings') && typeof t.wings === 'string') look.wingKind = t.wings;   // feather, bat or insect
+    if (out('horns') && t.hornKind) look.hornKind = t.hornKind;
+    if (out('tail') && t.tails > 1) look.tails = t.tails;
+    if (out('tail') && t.tail === 'stinger') look.stinger = true;
+    for (const k of ['fins', 'gills', 'antennae', 'tusks']) if (t[k]) look[k] = true;
+    if (t.arms) look.arms = t.arms;
+    return { ...look, plan: t.plan || (slime && !(raceP && raceP.now && raceP.now.form !== 'own') ? 'slime' : 'humanoid'), quad, wings: out('wings'), tail: out('tail'), horns: !!t.horns, hornsOut: out('horns'), undead, construct, spirit, slime,
         form: raceP && raceP.now ? raceP.now.form : 'own', formLabel: raceP && raceP.now ? raceP.now.formLabel : null,
         bleeds: !(undead && !/vampire/.test(name)) && !construct && !spirit && !slime, pains: !undead && !construct, fears: !undead && !construct, tires: !undead && !construct && !spirit,
         eats: !undead && !construct && !spirit, bones: !slime && !spirit, name: raceP ? raceP.top : null,

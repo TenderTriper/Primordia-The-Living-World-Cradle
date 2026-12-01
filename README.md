@@ -1,4 +1,8 @@
-# RPG Companion HMS Edition 2.9 beta
+<p align="center"><img src="assets/banner-primordia.png" alt="Primordia — The Living World Cradle" width="100%"></p>
+
+# Primordia — The Living World Cradle
+
+*Formerly RPG Companion HMS Edition. Version 2.9 beta.*
 
 The side panel for the **HMS Living World** bots: Re:Zero, Mushoku Tensei, Classroom of the Elite,
 Overlord, Harry Potter and SCP-4666 (and Undertale, Dark Souls and Skyrim bots). In an HMS chat the bot's WORLD STATE HUD **is** the
@@ -118,11 +122,11 @@ Needs Lumiverse 1.2.0 or newer.
 3. Review the permissions and **Install**. New extensions start disabled: turn **Enable** on, then grant the
    permissions: `interceptor`, `generation`, `chat_mutation`, `world_books`, `memories` and `image_gen`
    (portraits only). Skip any you don't want — that part switches itself off and says so.
-   The extension asks only for what it uses. Perch on the screen is drawn by the extension itself and needs no
+   The extension asks only for what it uses. The round button on the screen is drawn by the extension itself and needs no
    permission. Nothing reads your other characters, personas or chats.
 4. Import `preset/HMS_Reporter_beta.json` (it ships in this folder) in Lumiverse's Preset Manager and pick it
    for your HMS chats.
-5. Open the **RPG Companion (HMS)** tab in the side drawer. After the first reply, the panel offers the world
+5. Open the **Primordia** tab (labelled **RPG**) in the side drawer. After the first reply, the panel offers the world
    preset for your bot: one click sets it up.
 
 Settings from an earlier HMS Edition carry over and upgrade themselves; the original RPG Companion's settings
@@ -728,7 +732,7 @@ chat with a menu of pages down the left. Settings → **Look** (2.4, out of Play
 above the clock**, the wide window's menu labels, **Perch** and the page shortcuts.
 
 ## Help & bug report
-**Settings → Help & bug report → Copy bug report** puts a report on your clipboard: the version, your settings
+**Settings → Help & bug report → Generate report** puts a report in the box (**Copy** puts it on your clipboard): the version, your settings
 (custom prompts summarised, not copied), what the extension read from the latest reply, what it injected, and
 recent problems. No chat text unless you tick the box. Paste it in the Discord.
 
@@ -849,7 +853,7 @@ name (`settingsHero`, `settingsFilter`). Sections that touch the same thing link
 - **Tracker field presets** — save and load sets of tracker fields.
 - **Custom prompts** — the words each feature sends (each box is named "… — words"), editable, with a reset to the
   built-in text. The switches for them are in Story extras.
-- **Help & bug report** — open the guide, and one click to export what a bug report needs.
+- **Help & bug report** — open the guide, and a report of what a bug report needs, made and then copied.
 - **Reset** — settings back to their defaults, or this chat's trackers cleared.
 
 ## Engines tested
@@ -891,7 +895,7 @@ Code: `HMS_SYS_DEFAULTS.characters` (`profiles`, `tell`), the `char*` functions 
 - Themes are CSS variable sets on `.rpgc.theme-<id>` (list: `THEMES`). 2.2 adds `scp`, `lantern`, `tidepool`,
   `dusk`, `paper`. The in-chat cards take the same looks through `HUD_CARD_THEMES` / `chatDisplay.hudTheme`.
 - The day dial: backend `hmsNowPanel(chat)` → `state.hms.now`; frontend `renderNow()` (an SVG built from numbers).
-- Perch: two small WebP copies of the owner's mascot inside `frontend.js` (`PERCH_S`, `PERCH_L`); `uiMascot`.
+- Perch and the seal: small WebP copies inside `frontend.js` (`PERCH_S`, `PERCH_L` the mascot, `PRIMORDIA_SEAL` the round button), made from `assets/` by `tools/ui_images.py`; `uiMascot`.
 - Easy reading: `uiEasyRead` puts `rpgc-easy` on the root.
 - SCP: `worldOf` → `scp`, `worldScp`, preset `w-scp`.
 - 2.3, the wide window: `uiPanelMode: 'wide'`; `wideFrame()`, `openWideShell()`, `showWide()`, `hideWide()`; every HMS

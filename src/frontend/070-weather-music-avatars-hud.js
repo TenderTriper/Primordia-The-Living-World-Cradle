@@ -238,7 +238,7 @@
         if (g.cleared && g.cleared.length) {
             parts.push(h('div', { class: 'rpgc-cleared' },
                 h('span', { class: 'rpgc-note' }, 'Cleared this turn, as their own rules allow: '),
-                g.cleared.map(x => h('span', { class: 'rpgc-chip' }, x.text.length > 60 ? x.text.slice(0, 57) + '\u2026' : x.text,
+                g.cleared.map(x => h('span', { class: 'rpgc-chip' }, x.text,
                     h('button', { class: 'rpgc-mini', title: 'If it should still be there, put it back', 'aria-label': `Put back ${x.text}`, onclick: () => send({ type: 'hud_restore', chatId: state.chatId, key: x.key }) }, '\u21BA')))));
         }
         if (g.missing && g.missing.length) {

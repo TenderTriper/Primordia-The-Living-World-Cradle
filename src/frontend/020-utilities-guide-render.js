@@ -27,15 +27,32 @@ let touchHintEl = null, touchHintT = 0;
 // FE-14: the finders (Find a setting / in the guide / on this page) repaint the whole panel, which is slow on a phone, so they
 // wait for a pause in the typing rather than repainting on every key (phone typing runs about 300-400 ms a key).
 const FIND_PAUSE_MS = 600;
-function showTouchHint(text) {
+// C4 ("Stay and scroll", decisions.md 2026-12-01): the hint shows the whole title, so a long one (an Atlas place text) is a box that scrolls
+// under the finger. How long it stays: 2.6 s, plus 40 ms for every character beyond the 60 that one line holds, at most 15 s; scrolling it
+// starts that time again. A tap on it closes it, and so does the next touch anywhere else, which goes on to do its own job (the listener
+// only watches; it stops nothing).
+let touchHintOff = null;
+function closeTouchHint() {
     clearTimeout(touchHintT);
+    if (touchHintOff) { touchHintOff(); touchHintOff = null; }
     if (touchHintEl) touchHintEl.remove();
-    touchHintEl = document.createElement('div');
-    touchHintEl.className = 'rpgc-longhint';
-    touchHintEl.setAttribute('role', 'status');
-    touchHintEl.textContent = text;
-    document.body.appendChild(touchHintEl);
-    touchHintT = setTimeout(() => { if (touchHintEl) touchHintEl.remove(); touchHintEl = null; }, 2600);
+    touchHintEl = null;
+}
+function showTouchHint(text) {
+    closeTouchHint();
+    const el = touchHintEl = document.createElement('div');
+    el.className = 'rpgc-longhint';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    const stay = Math.min(15000, 2600 + 40 * Math.max(0, String(text).length - 60));
+    const arm = () => { clearTimeout(touchHintT); touchHintT = setTimeout(closeTouchHint, stay); };
+    arm();
+    const away = (e) => { if (!el.contains(e.target)) closeTouchHint(); };
+    el.addEventListener('click', closeTouchHint);
+    el.addEventListener('scroll', arm, { passive: true });
+    document.addEventListener('pointerdown', away, true);
+    touchHintOff = () => document.removeEventListener('pointerdown', away, true);
 }
 // S-1 / H2S-20: the click that ends a long hold is eaten however long the hold lasts. There is one eater for the whole page. It is
 // released by the document (not by the held node, which render() may have replaced mid-hold): a short moment after the touch ends
@@ -192,8 +209,9 @@ function emptyState(icon, text) {
     return el;
 }
 function section(id, title, openState, extra, ...content) {
+    // the title is an element of its own, so a long one wraps beside the fold marker instead of dropping below it (QA-2)
     const d = h('details', { class: 'rpgc-sec' },
-        h('summary', null, String(id).startsWith('s-') ? setIcon(id) : null, title, extra ? h('span', { class: 'rpgc-sum-extra' }, extra) : null),
+        h('summary', null, String(id).startsWith('s-') ? setIcon(id) : null, h('span', { class: 'rpgc-sec-title' }, title), extra ? h('span', { class: 'rpgc-sum-extra' }, extra) : null),
         h('div', { class: 'rpgc-body' }, ...content));
     // Settings sections start closed, so Settings opens as a short list of headings; cards start open.
     d.open = String(id).startsWith('s-') ? openState[id] === true : openState[id] !== false;

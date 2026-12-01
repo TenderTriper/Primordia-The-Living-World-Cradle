@@ -397,11 +397,12 @@ function trimChatCaches(keep) {
     }
 }
 
-/** A test-zone message as the panel shows it: no HUD, tracker block, JSON or dialogue marks, cut to 600 characters. */
+/** A test-zone message as the panel shows it: no HUD, tracker block, JSON or dialogue marks. Whole: the log scrolls, and a
+ *  reply cut short read as a broken contract or letter (QA-1). */
 function sandboxMessageText(m) {
     const t = textOf(m.content);
     const f = findHud(t);
-    return (f ? t.slice(f.bodyEnd) : t).replace(/<rpg_companion>[\s\S]*?<\/rpg_companion>/g, '').replace(/```json[\s\S]*?```/g, '').replace(DIALOGUE_ANY_RE, '').trim().slice(0, 600);
+    return (f ? t.slice(f.bodyEnd) : t).replace(/<rpg_companion>[\s\S]*?<\/rpg_companion>/g, '').replace(/```json[\s\S]*?```/g, '').replace(DIALOGUE_ANY_RE, '').trim();
 }
 
 /** A chat still on the bot's greeting: the catalog for the New game builder, or null. */

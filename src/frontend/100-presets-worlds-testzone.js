@@ -272,7 +272,7 @@
                 [['off', 'Off'], ['time', 'The sky follows the time of day'], ['full', 'Time, weather and season (asks the model for the weather and the temperature)']], v => { s.uiDialSky = v; saveSettings(); }) : null,
             s.uiDial !== false && s.uiDialSky === 'full' ? toggle('More weather detail', () => s.uiWeatherDetail !== false, v => { s.uiWeatherDetail = v; }, 'With the full sky, the model also gives what the weather feels like, the wind, rain or snow, what comes later and what it does to the scene (about 50 tokens a reply). Press the weather under the clock to read it.') : null,
             toggle('Labels in the wide window\u2019s menu', () => s.uiWideRail !== false, v => { s.uiWideRail = v; render(); }, 'Off leaves only the icons, for more room. Pick the wide window under Where the panel lives, at the top.'),
-            toggle('Perch, the mascot', () => s.uiMascot !== false, v => { s.uiMascot = v; render(); }, 'A small fish in a top hat. He opens the guide, and he is the round button that brings the wide window back.'),
+            toggle('Perch, the mascot', () => s.uiMascot !== false, v => { s.uiMascot = v; render(); }, 'A small fish in a top hat. He opens the guide.'),
             selectRow('The round button on the screen', perchFloatMode(),
                 [['wide', 'Only when the wide window is closed'], ['always', 'Always, in every window (opens the panel)'], ['off', 'Never (open the panel from its drawer tab)']], v => { s.uiPerchFloat = v; saveSettings(); paintLaunch(); syncPerchButton(); }),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'rpgc-note' }, 'Drag the round button anywhere; it stays there. The arrow keys move it too.'),

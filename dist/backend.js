@@ -413,9 +413,9 @@ function userOpt() {
     return activeUserId ? { userId: activeUserId } : {};
 }
 const toast = {
-    info: (m) => spindle.toast.info(m, { title: 'RPG Companion', ...userOpt() }),
-    warning: (m) => spindle.toast.warning(m, { title: 'RPG Companion', ...userOpt() }),
-    error: (m) => spindle.toast.error(m, { title: 'RPG Companion', ...userOpt() })
+    info: (m) => spindle.toast.info(m, { title: 'Primordia', ...userOpt() }),
+    warning: (m) => spindle.toast.warning(m, { title: 'Primordia', ...userOpt() }),
+    error: (m) => spindle.toast.error(m, { title: 'Primordia', ...userOpt() })
 };
 let settingsRev = 0;            // the last settings change the panel sent, echoed so the panel knows it was taken
 let settingsLoaded = false;     // false until settings.json has been read at startup (STA-8)
@@ -2276,11 +2276,12 @@ function trimChatCaches(keep) {
     }
 }
 
-/** A test-zone message as the panel shows it: no HUD, tracker block, JSON or dialogue marks, cut to 600 characters. */
+/** A test-zone message as the panel shows it: no HUD, tracker block, JSON or dialogue marks. Whole: the log scrolls, and a
+ *  reply cut short read as a broken contract or letter (QA-1). */
 function sandboxMessageText(m) {
     const t = textOf(m.content);
     const f = findHud(t);
-    return (f ? t.slice(f.bodyEnd) : t).replace(/<rpg_companion>[\s\S]*?<\/rpg_companion>/g, '').replace(/```json[\s\S]*?```/g, '').replace(DIALOGUE_ANY_RE, '').trim().slice(0, 600);
+    return (f ? t.slice(f.bodyEnd) : t).replace(/<rpg_companion>[\s\S]*?<\/rpg_companion>/g, '').replace(/```json[\s\S]*?```/g, '').replace(DIALOGUE_ANY_RE, '').trim();
 }
 
 /** A chat still on the bot's greeting: the catalog for the New game builder, or null. */
@@ -2950,7 +2951,7 @@ async function rpgcMindsMacro(mctx) {
 function registerHandshakeMacros() {
     if (typeof spindle.registerMacro !== 'function') return;     // an older Lumiverse: the interceptor does it all
     const def = (name, description, handler) => {
-        try { spindle.registerMacro({ name, category: 'RPG Companion', description, returnType: 'string', volatile: true, handler }); }
+        try { spindle.registerMacro({ name, category: 'Primordia', description, returnType: 'string', volatile: true, handler }); }
         catch (e) { logW(`[RPG Companion HMS] Could not register {{${name}}}: ${e?.message || e}`); }
     };
     // A state macro: its text for a preset slot, logged in the cost list; empty when it fails or takes too long.
@@ -5088,6 +5089,81 @@ function roomWindows(room) {
     return { feats, wins };
 }
 
+// ── map labels: a name is wrapped onto lines, never cut (C3); one too long for its place is a number with the whole name in a key (M6) ──
+const MAP_CW = 0.58;      // the width of a Latin letter, in font sizes (an estimate for the system sans the maps use)
+const MAP_WIDE = 1 / MAP_CW;   // a wide letter (CJK, kana, Hangul, fullwidth forms, emoji) is about 1 em: this many Latin letters
+const MAP_WIDE_RE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦️‍]|[\u{1F000}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+let MAP_SEG = null;
+/** A text as whole letters as a reader sees them (a base with its marks, a ZWJ emoji): Intl.Segmenter, else code points. */
+function mapClusters(s) {
+    s = String(s || '');
+    try {
+        if (MAP_SEG === null) MAP_SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : false;
+        if (MAP_SEG) return [...MAP_SEG.segment(s)].map(x => x.segment);
+    } catch { MAP_SEG = false; }
+    return [...s];
+}
+const mapWideCl = (c) => MAP_WIDE_RE.test(c);
+/** The width of a text in Latin letters: a wide letter counts about 1.7. */
+function mapWidth(s) { let w = 0; for (const c of mapClusters(s)) w += mapWideCl(c) ? MAP_WIDE : 1; return w; }
+/**
+ * A name as lines of at most `cols` Latin letters' width, broken at spaces (and between wide letters, which need no space);
+ * with `hard`, a unit still wider than a line is split across lines, never inside a letter with its marks.
+ */
+function mapWrap(name, cols, hard = false) {
+    const lines = [];
+    let cur = '', cw = 0;
+    const push = () => { if (cur) lines.push(cur); cur = ''; cw = 0; };
+    for (const word of String(name || '').split(/\s+/).filter(Boolean)) {
+        const units = [];
+        let run = '';
+        for (const c of mapClusters(word)) { if (mapWideCl(c)) { if (run) units.push(run); run = ''; units.push(c); } else run += c; }
+        if (run) units.push(run);
+        units.forEach((u, i) => {
+            const uw = mapWidth(u), gap = i === 0 && cur ? 1 : 0;
+            if (cur && cw + gap + uw > cols) push();
+            else if (gap) { cur += ' '; cw += 1; }
+            if (hard && uw > cols) {
+                for (const c of mapClusters(u)) { const w1 = mapWideCl(c) ? MAP_WIDE : 1; if (cur && cw + w1 > cols) push(); cur += c; cw += w1; }
+                return;
+            }
+            cur += u; cw += uw;
+        });
+    }
+    push();
+    return lines;
+}
+/** The lines of a name when it fits `max` lines of `cols` letters' width, else null (the caller then draws a number and keys the name). */
+function mapFit(name, cols, max) {
+    const c = Math.max(1, cols), lines = mapWrap(name, c);
+    return lines.length && lines.length <= max && lines.every(l => mapWidth(l) <= c + 1e-9) ? lines : null;
+}
+/** One text from lines under each other, the first line's baseline at y. A single line is a plain text. */
+function mapText(cls, x, y, lines, anchor, lh, style = '') {
+    const body = lines.length > 1 ? lines.map((ln, k) => `<tspan x="${x}" dy="${k ? lh : 0}">${escapeHtml(ln)}</tspan>`).join('') : escapeHtml(lines[0] || '');
+    return `<text class="${cls}" x="${x}" y="${y}"${anchor ? ` text-anchor="${anchor}"` : ''}${style ? ` style="${style}"` : ''}>${body}</text>`;
+}
+/** The number of a name in the key (the same name keeps its number), 1 for the first. */
+function mapKeyNo(keyed, name) {
+    const n = String(name), i = keyed.indexOf(n);
+    return i >= 0 ? i + 1 : keyed.push(n);
+}
+/**
+ * The key under a map: "1  Upper Corridor", one entry each with the whole name wrapped. Its letters grow with a wide drawing, so a
+ * map scaled down to a narrow screen keeps a readable key. Returns its SVG and where it ends.
+ */
+function mapKeySvg(keyed, x0, width, top) {
+    const fs = Math.max(10, Math.min(14, Math.round(width / 34))), lh = Math.round(fs * 1.2), cols = Math.max(8, Math.floor((width - 3 * fs - 16) / (fs * MAP_CW)));
+    const st = `font-size:${fs}px`;
+    let y = top + fs + 6, out = '';
+    keyed.forEach((name, i) => {
+        const lines = mapWrap(name, cols, true);
+        out += `<text class="mg-nm" x="${x0 + 8}" y="${y}" style="${st}">${i + 1}</text>${mapText('mg-nm', x0 + 8 + 2.2 * fs, y, lines, '', lh, st)}`;
+        y += lines.length * lh;
+    });
+    return { svg: out, bottom: y + 6 };
+}
+
 /** The room and who stands where, as one SVG. `standalone` adds its own styles (for the side panel). */
 function roomSvg(room, pos, standalone = false) {
     if (!room) {
@@ -5097,41 +5173,67 @@ function roomSvg(room, pos, standalone = false) {
     const cell = Math.max(8, Math.min(30, Math.floor(Math.min(420 / room.w, 340 / room.h))));
     // side exits get their labels outside the walls, so the room needs room beside it
     const side = room.exits.some(e => e.side === 'W' || e.side === 'E') ? 78 : 22;
-    const pad = 22, W = room.w * cell + side * 2, H = room.h * cell + pad * 2;
-    const X = (x) => side + x * cell, Y = (y) => pad + y * cell;
+    const keyed = [];                                   // names too long for their place: their numbers are in the drawing, the whole names under it
+    const lh = 10.5;
+    // an exit's label: the room it leads to on up to three lines (the arrow on the first), else a number
+    const exLabels = room.exits.map(e => {
+        const horiz = e.side === 'N' || e.side === 'S', arrow = e.side === 'N' ? '↑ ' : e.side === 'S' ? '↓ ' : e.side === 'W' ? '← ' : '', tail = e.side === 'E' ? ' →' : '';
+        const fit = mapFit(e.to, horiz ? 24 : 12, 3);
+        const lines = fit || [String(mapKeyNo(keyed, e.to))];
+        lines[0] = arrow + lines[0]; lines[lines.length - 1] += tail;
+        return lines;
+    });
+    const rows = (sides) => room.exits.reduce((m, e, i) => (sides.includes(e.side) ? Math.max(m, exLabels[i].length) : m), 1);
+    const padT = 22 + (rows(['N']) - 1) * lh, padB = 22 + (rows(['S']) - 1) * lh;
+    const W = room.w * cell + side * 2, H = room.h * cell + padT + padB;
+    const X = (x) => side + x * cell, Y = (y) => padT + y * cell;
     const parts = [];
+    let minX = 0, maxX = W, maxY = H;                   // the drawing's extent, grown by names that stand outside it
     if (standalone) parts.push(`<style>${MAP_CSS}</style>`);
-    parts.push(`<rect class="mg-floor" x="${X(0)}" y="${pad}" width="${room.w * cell}" height="${room.h * cell}"/>`);
+    parts.push(`<rect class="mg-floor" x="${X(0)}" y="${padT}" width="${room.w * cell}" height="${room.h * cell}"/>`);
     const step = room.w * room.h > 900 ? 5 : 1;
-    for (let x = step; x < room.w; x += step) parts.push(`<line class="mg-grid" x1="${X(x)}" y1="${pad}" x2="${X(x)}" y2="${Y(room.h)}"/>`);
+    for (let x = step; x < room.w; x += step) parts.push(`<line class="mg-grid" x1="${X(x)}" y1="${padT}" x2="${X(x)}" y2="${Y(room.h)}"/>`);
     for (let y = step; y < room.h; y += step) parts.push(`<line class="mg-grid" x1="${X(0)}" y1="${Y(y)}" x2="${X(room.w)}" y2="${Y(y)}"/>`);
-    if (!room.unknown) parts.push(`<rect class="mg-wall" x="${X(0)}" y="${pad}" width="${room.w * cell}" height="${room.h * cell}"/>`);
+    if (!room.unknown) parts.push(`<rect class="mg-wall" x="${X(0)}" y="${padT}" width="${room.w * cell}" height="${room.h * cell}"/>`);
     const { feats, wins } = roomWindows(room);
     for (const wn of wins) {
         const along = wn.side === 'N' || wn.side === 'S';
         const a = along ? X(wn.from) + 2 : Y(wn.from) + 2, b = along ? X(wn.from + wn.len) - 2 : Y(wn.from + wn.len) - 2;
-        const at = wn.side === 'N' ? pad : wn.side === 'S' ? Y(room.h) : wn.side === 'W' ? X(0) : X(room.w);
+        const at = wn.side === 'N' ? padT : wn.side === 'S' ? Y(room.h) : wn.side === 'W' ? X(0) : X(room.w);
         const [x1, y1, x2, y2] = along ? [a, at, b, at] : [at, a, at, b];
         parts.push(`<g><title>${escapeHtml(wn.name)}</title><line class="mg-win" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="mg-win2" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/></g>`);
     }
     for (const f of feats) {
         const ic = mapIcon(f.name);
         parts.push(`<g><title>${escapeHtml(f.name)} (${f.x},${f.y})</title><rect class="mg-feat" rx="3" x="${X(f.x) + 1}" y="${Y(f.y) + 1}" width="${f.w * cell - 2}" height="${f.h * cell - 2}"/>`);
-        const label = f.w * cell >= 46 ? escapeHtml(f.name.slice(0, Math.floor(f.w * cell / 5.5))) : '';
-        if (ic || label) parts.push(`<text class="mg-ft" x="${X(f.x) + f.w * cell / 2}" y="${Y(f.y) + f.h * cell / 2 + 3}" text-anchor="middle">${ic}${ic && label ? ' ' : ''}${label}</text>`);
+        // a feature wide enough for a label wraps its name onto up to three lines; one that does not fit shows a number
+        let lines = null;
+        if (f.w * cell >= 46) {
+            const fit = mapFit(f.name, Math.floor((f.w * cell - 6) / (9 * MAP_CW)) - (ic ? 2 : 0), Math.max(1, Math.min(3, Math.floor((f.h * cell - 4) / 10))));
+            lines = fit || [String(mapKeyNo(keyed, f.name))];
+        }
+        if (ic || lines) {
+            const all = lines ? [...lines] : [''];
+            all[0] = `${ic}${ic && all[0] ? ' ' : ''}${all[0]}`;
+            parts.push(mapText('mg-ft', X(f.x) + f.w * cell / 2, Y(f.y) + f.h * cell / 2 + 3 - (all.length - 1) * 5, all, 'middle', 10));
+        }
         parts.push('</g>');
     }
-    for (const e of room.exits) {
-        const horiz = e.side === 'N' || e.side === 'S';
-        const ex = horiz ? X(e.at) : (e.side === 'W' ? X(0) - 3 : X(room.w) - 3), ey = horiz ? (e.side === 'N' ? pad - 3 : Y(room.h) - 3) : Y(e.at);
+    room.exits.forEach((e, i) => {
+        const horiz = e.side === 'N' || e.side === 'S', lines = exLabels[i];
+        const ex = horiz ? X(e.at) : (e.side === 'W' ? X(0) - 3 : X(room.w) - 3), ey = horiz ? (e.side === 'N' ? padT - 3 : Y(room.h) - 3) : Y(e.at);
         parts.push(`<g><title>${escapeHtml(e.to)}</title><rect class="mg-exit" x="${ex}" y="${ey}" width="${horiz ? cell : 6}" height="${horiz ? 6 : cell}"/>`);
-        const lab = escapeHtml(horiz ? e.to.slice(0, 24) : (e.to.length > 12 ? e.to.slice(0, 11) + '…' : e.to));
-        if (e.side === 'N') parts.push(`<text class="mg-xt" x="${X(e.at) + cell / 2}" y="${pad - 8}" text-anchor="middle">↑ ${lab}</text>`);
-        else if (e.side === 'S') parts.push(`<text class="mg-xt" x="${X(e.at) + cell / 2}" y="${Y(room.h) + 16}" text-anchor="middle">↓ ${lab}</text>`);
-        else if (e.side === 'W') parts.push(`<text class="mg-xt" x="${X(0) - 7}" y="${Y(e.at) + cell / 2 + 3}" text-anchor="end">← ${lab}</text>`);
-        else parts.push(`<text class="mg-xt" x="${X(room.w) + 7}" y="${Y(e.at) + cell / 2 + 3}">${lab} →</text>`);
+        if (e.side === 'N') parts.push(mapText('mg-xt', X(e.at) + cell / 2, padT - 8 - (lines.length - 1) * lh, lines, 'middle', lh));
+        else if (e.side === 'S') parts.push(mapText('mg-xt', X(e.at) + cell / 2, Y(room.h) + 16, lines, 'middle', lh));
+        else if (e.side === 'W') parts.push(mapText('mg-xt', X(0) - 7, Y(e.at) + cell / 2 + 3 - (lines.length - 1) * lh / 2, lines, 'end', lh));
+        else parts.push(mapText('mg-xt', X(room.w) + 7, Y(e.at) + cell / 2 + 3 - (lines.length - 1) * lh / 2, lines, '', lh));
+        // the label's extent (wide letters count about 1 em), so a label that runs past the drawing grows the view instead of being clipped
+        const span = Math.max(...lines.map(l => mapWidth(l))) * 9.5 * MAP_CW;
+        if (horiz) { minX = Math.min(minX, X(e.at) + cell / 2 - span / 2); maxX = Math.max(maxX, X(e.at) + cell / 2 + span / 2); }
+        else if (e.side === 'W') minX = Math.min(minX, X(0) - 7 - span);
+        else maxX = Math.max(maxX, X(room.w) + 7 + span);
         parts.push('</g>');
-    }
+    });
     const seen = new Map();
     for (const p of pos || []) {
         const k = `${p.x},${p.y}`, n = seen.get(k) || 0; seen.set(k, n + 1);
@@ -5141,10 +5243,25 @@ function roomSvg(room, pos, standalone = false) {
         const ini = p.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
         parts.push(`<g><title>${escapeHtml(p.name)} (${p.x},${p.y})${p.note ? ' — ' + escapeHtml(p.note) : ''}</title><circle class="mg-tok mg-${p.side}" cx="${cx}" cy="${cy}" r="${r}"/>`);
         if (cell >= 16) parts.push(`<text class="mg-in" x="${cx}" y="${cy + 3}" text-anchor="middle">${escapeHtml(ini)}</text>`);
-        if (cell >= 14) parts.push(`<text class="mg-nm" x="${cx}" y="${cy + r + 10}" text-anchor="middle">${escapeHtml(p.name.split(/\s+/)[0].slice(0, 14))}</text>`);
+        if (cell >= 14) {
+            // the whole name, wrapped under the mark
+            const nm = mapWrap(p.name, 12, true);
+            parts.push(mapText('mg-nm', cx, cy + r + 10, nm, 'middle', 10));
+            const half = Math.max(...nm.map(l => mapWidth(l))) * 9 * MAP_CW / 2;
+            minX = Math.min(minX, cx - half); maxX = Math.max(maxX, cx + half); maxY = Math.max(maxY, cy + r + 13 + (nm.length - 1) * 10);
+        }
         parts.push('</g>');
     }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto" role="img" aria-label="${escapeHtml(room.name || 'Map')}">${parts.join('')}</svg>`;
+    // the key under the drawing: the whole names of what got a number
+    const vx = Math.floor(minX);
+    let vw = Math.ceil(maxX) - vx, vh = Math.ceil(maxY);
+    if (keyed.length) {
+        vw = Math.max(vw, 200);
+        const key = mapKeySvg(keyed, vx, vw, vh);
+        parts.push(key.svg);
+        vh = Math.ceil(key.bottom);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} 0 ${vw} ${vh}" width="${vw}" height="${vh}" style="max-width:100%;height:auto" role="img" aria-label="${escapeHtml(room.name || 'Map')}">${parts.join('')}</svg>`;
 }
 
 /** The map for the latest reply, for the side panel. */
@@ -5344,6 +5461,7 @@ function bldSvg(placed, people, hereKey, title = '') {
     const W = Math.max(...placed.map(p => p.x + p.w)), H = Math.max(...placed.map(p => p.y + p.h));
     const cell = Math.max(5, Math.min(22, Math.floor(Math.min(440 / W, 520 / H))));
     const pad = 14, X = (x) => pad + x * cell, Y = (y) => pad + y * cell;
+    const keyed = [];                                   // names too long for their room: a number in the room, the whole name in the key (M6)
     const parts = [`<style>${MAP_CSS}.bd-room{fill:var(--rh-soft);stroke:var(--rh-fg);stroke-width:1.6;opacity:.95}.bd-room.here{stroke:var(--rh-acc);stroke-width:3}.bd-room.loose{stroke-dasharray:4 3;opacity:.7}.bd-nm{fill:var(--rh-fg);font-size:9.5px;font-weight:700;font-family:system-ui,sans-serif;paint-order:stroke;stroke:var(--rh-bg);stroke-width:3px}.bd-door{fill:var(--rh-bg);stroke:var(--rh-acc);stroke-width:1.2}.bd-who{fill:var(--rh-fg);font-size:8.5px;font-family:system-ui,sans-serif;paint-order:stroke;stroke:var(--rh-bg);stroke-width:3px}</style>`];
     for (const p of placed) {
         const room = p.r.room, here = p.r.rkey === hereKey;
@@ -5360,27 +5478,43 @@ function bldSvg(placed, people, hereKey, title = '') {
             parts.push(`<g><title>${escapeHtml(e.to)}</title><rect class="bd-door" x="${dx}" y="${dy}" width="${horiz ? cell - 2 : 4}" height="${horiz ? 4 : cell - 2}"/></g>`);
         }
         // a tall, narrow room (a corridor) gets its name along its length
+        // The name is wrapped onto up to three lines inside the room (one line along a corridor); a room too small for it shows a number
+        // and its whole name goes in the key under the plan.
         const upright = p.w * cell < 70 && p.h >= p.w * 1.8;
         const span = upright ? p.h * cell : p.w * cell;
-        const fit = Math.max(5, Math.floor(span / 5.6));
-        const label = p.r.info.room.length > Math.max(6, fit) ? p.r.info.room.slice(0, fit - 1) + '\u2026' : p.r.info.room;
+        const roomName = p.r.info.room, pin = here ? '\uD83D\uDCCD ' : '';
+        const nameLines = mapFit(roomName, Math.floor((span - 8) / (9.5 * MAP_CW)) - (here ? 3 : 0), upright ? 1 : Math.max(1, Math.min(3, Math.floor((p.h * cell - 6) / 11)))) || [String(mapKeyNo(keyed, roomName))];
+        nameLines[0] = pin + nameLines[0];
         parts.push(upright
-            ? `<text class="bd-nm" transform="rotate(90 ${X(p.x) + 6} ${Y(p.y) + 4})" x="${X(p.x) + 6}" y="${Y(p.y) + 4}">${here ? '\uD83D\uDCCD ' : ''}${escapeHtml(label)}</text>`
-            : `<text class="bd-nm" x="${X(p.x) + 4}" y="${Y(p.y) + 11}">${here ? '\uD83D\uDCCD ' : ''}${escapeHtml(label)}</text>`);
+            ? `<text class="bd-nm" transform="rotate(90 ${X(p.x) + 6} ${Y(p.y) + 4})" x="${X(p.x) + 6}" y="${Y(p.y) + 4}">${escapeHtml(nameLines[0])}</text>`
+            : mapText('bd-nm', X(p.x) + 4, Y(p.y) + 11, nameLines, '', 11));
         // who is in this room: a square of their own where the story placed them, else their name in a corner
+        // The list starts below the last line of the room's name (the name may take up to three lines); along a corridor, where the name
+        // runs down the left edge, it starts to the right of it.
         const here2 = people.filter(q => q.rkey === p.r.rkey);
-        let row = 0;
+        let row = upright ? 0 : nameLines.length - 1;
+        const ox = upright ? 12 : 0;
         for (const q of here2) {
             if (Number.isFinite(q.x) && Number.isFinite(q.y) && q.x < p.w && q.y < p.h) {
                 const cx = X(p.x + q.x) + cell / 2, cy = Y(p.y + q.y) + cell / 2, r = Math.max(3, cell * 0.34);
                 parts.push(`<g><title>${escapeHtml(q.name)}${q.note ? ' — ' + escapeHtml(q.note) : ''}</title><circle class="mg-tok mg-${q.side || 'other'}" cx="${cx}" cy="${cy}" r="${r}"/>${cell >= 14 ? `<text class="mg-in" x="${cx}" y="${cy + 3}" text-anchor="middle">${escapeHtml(q.name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</text>` : ''}</g>`);
             } else {
-                parts.push(`<g><title>${escapeHtml(q.name)}${q.note ? ' — ' + escapeHtml(q.note) : ''}</title><circle class="mg-tok mg-${q.side || 'other'}" cx="${X(p.x) + 7}" cy="${Y(p.y) + 20 + row * 11}" r="3.5"/><text class="bd-who" x="${X(p.x) + 13}" y="${Y(p.y) + 23 + row * 11}">${escapeHtml(q.name.split(/\s+/)[0].slice(0, 14))}</text></g>`);
-                row++;
+                // the whole name, wrapped inside the room's width; a name that no longer fits the room's height is a number with its name in the key
+                let who = mapWrap(q.name, Math.max(6, Math.floor((p.w * cell - 17 - ox) / (8.5 * MAP_CW))), true);
+                if (Y(p.y) + 23 + (row + who.length - 1) * 11 > Y(p.y) + p.h * cell - 2) who = [String(mapKeyNo(keyed, q.name))];
+                parts.push(`<g><title>${escapeHtml(q.name)}${q.note ? ' — ' + escapeHtml(q.note) : ''}</title><circle class="mg-tok mg-${q.side || 'other'}" cx="${X(p.x) + 7 + ox}" cy="${Y(p.y) + 20 + row * 11}" r="3.5"/>${mapText('bd-who', X(p.x) + 13 + ox, Y(p.y) + 23 + row * 11, who, '', 11)}</g>`);
+                row += who.length;
             }
         }
     }
-    const w = W * cell + pad * 2, h = H * cell + pad * 2;
+    let w = W * cell + pad * 2, h = H * cell + pad * 2;
+    if (keyed.length) {
+        // the key under the plan: the whole names of the rooms that show a number
+        w = Math.max(w, 200);
+        const key = mapKeySvg(keyed, 0, w, h);
+        parts.push(key.svg);
+        h = Math.ceil(key.bottom);
+    }
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="max-width:100%;height:auto" role="img" aria-label="${escapeHtml(title || 'Building map')}">${parts.join('')}</svg>`;
 }
 
@@ -16997,7 +17131,17 @@ function hlBiology(raceP) {
     const slime = base.plan === 'slime' || !!base.slime;
     const quad = t.plan === 'beast' || t.plan === 'dragon' || t.plan === 'centaur';
     const out = (p) => !!t[p] && !t[p + 'Hidden'];          // a part tucked away cannot be hurt or used
-    return { plan: t.plan || (slime && !(raceP && raceP.now && raceP.now.form !== 'own') ? 'slime' : 'humanoid'), quad, wings: out('wings'), tail: out('tail'), horns: !!t.horns, hornsOut: out('horns'), undead, construct, spirit, slime,
+    // the pieces the body figure draws (Glass HUD M2, contract §c6): display only, never told to the model; set only when the
+    // race has them out
+    const look = {};
+    if (out('ears')) look.ears = t.ears;
+    if (out('wings') && typeof t.wings === 'string') look.wingKind = t.wings;   // feather, bat or insect
+    if (out('horns') && t.hornKind) look.hornKind = t.hornKind;
+    if (out('tail') && t.tails > 1) look.tails = t.tails;
+    if (out('tail') && t.tail === 'stinger') look.stinger = true;
+    for (const k of ['fins', 'gills', 'antennae', 'tusks']) if (t[k]) look[k] = true;
+    if (t.arms) look.arms = t.arms;
+    return { ...look, plan: t.plan || (slime && !(raceP && raceP.now && raceP.now.form !== 'own') ? 'slime' : 'humanoid'), quad, wings: out('wings'), tail: out('tail'), horns: !!t.horns, hornsOut: out('horns'), undead, construct, spirit, slime,
         form: raceP && raceP.now ? raceP.now.form : 'own', formLabel: raceP && raceP.now ? raceP.now.formLabel : null,
         bleeds: !(undead && !/vampire/.test(name)) && !construct && !spirit && !slime, pains: !undead && !construct, fears: !undead && !construct, tires: !undead && !construct && !spirit,
         eats: !undead && !construct && !spirit, bones: !slime && !spirit, name: raceP ? raceP.top : null,
@@ -19123,6 +19267,9 @@ function youReadings(chat) {
     return out;
 }
 
+/** The XP the kept replies gave (their survival readings), before any hand change. */
+function youXpEarned(readings) { return readings.reduce((a, r) => a + (Number(r.xp) || 0), 0); }
+
 function hmsYouPanel(chat, st, cfg, sys) {
     const c = cfg || hmsCfg();
     const yc = youCfg(c);
@@ -19130,9 +19277,12 @@ function hmsYouPanel(chat, st, cfg, sys) {
     const rs = youReadings(chat);
     const lastWith = (k) => { for (let i = rs.length - 1; i >= 0; i--) if (rs[i][k] !== null && rs[i][k] !== undefined) return rs[i][k]; return null; };
     const hx = sys ? hudXp({ lines: (sys._lines || []) }) : null;
-    const tracked = rs.reduce((a, r) => a + (Number(r.xp) || 0), 0) + (Number(st && st.xpAdjust) || 0);
+    // QA-3: tracked XP is never below 0 (a hand change, or a swipe that took back a reply's XP, cannot make it negative)
+    const adjust = Number(st && st.xpAdjust) || 0;
+    const tracked = Math.max(0, youXpEarned(rs) + adjust);
     const lastGain = [...rs].reverse().find(r => Number(r.xp) > 0) || null;
-    const xp = { mode: hx && hx.cur !== null ? 'hud' : 'tracked', total: hx && hx.cur !== null ? hx.cur : tracked, max: hx && hx.max ? hx.max : null, level: hx ? hx.level : null, lastGain: lastGain ? { xp: Number(lastGain.xp), why: lastGain.xpWhy || null } : null };
+    const xp = { mode: hx && hx.cur !== null ? 'hud' : 'tracked', total: hx && hx.cur !== null ? hx.cur : tracked, max: hx && hx.max ? hx.max : null, level: hx ? hx.level : null, lastGain: lastGain ? { xp: Number(lastGain.xp), why: lastGain.xpWhy || null } : null,
+        adjusted: adjust !== 0 };
     if (xp.mode === 'tracked') {
         const passed = yc.curve.filter(t => tracked >= t).length;
         xp.derivedLevel = passed + 1;
@@ -20599,7 +20749,12 @@ async function fmQuestFocus(payload) {
 async function fmXpAdjust(payload) {
     if (!payload.chatId || !Number.isFinite(Number(payload.delta))) return;
     const st = await getChatState(payload.chatId);
-    st.xpAdjust = Math.round((Number(st.xpAdjust) || 0) + Number(payload.delta));
+    // QA-3: the buttons move the XP shown (never below 0) by their step and stop at 0. The hand change starts from what is
+    // shown: a part of it already hidden below 0 (a swipe took back a reply's XP) is dropped first.
+    let earned = 0;
+    try { earned = youXpEarned(youReadings(await chatApi.getMessages(payload.chatId))); } catch { /* no chat to read: nothing earned */ }
+    const floor = -earned || 0;                 // the hand change that shows 0 XP (never -0)
+    st.xpAdjust = Math.max(floor, Math.round(Math.max(Number(st.xpAdjust) || 0, floor) + Number(payload.delta)));
     await saveChatState(payload.chatId, st);
     await pushState(payload.chatId);
 }

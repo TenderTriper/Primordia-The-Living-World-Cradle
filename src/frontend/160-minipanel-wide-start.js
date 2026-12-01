@@ -33,9 +33,9 @@
             if (popWin) { try { popWin.close(); } catch { /* gone */ } popWin = null; }
             if (!floatBox) {
                 const f = (S() && S().uiFloat) || {};
-                floatBox = h('div', { class: 'rpgc-float', role: 'dialog', 'aria-label': 'RPG Companion' });
+                floatBox = h('div', { class: 'rpgc-float', role: 'dialog', 'aria-label': 'Primordia' });
                 themeSurface(floatBox);
-                const bar = h('div', { class: 'rpgc-float-bar' }, h('span', { class: 'ttl' }, 'RPG Companion'),
+                const bar = h('div', { class: 'rpgc-float-bar' }, h('span', { class: 'ttl' }, 'Primordia'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Minimise', title: 'Minimise', onclick: () => { floatBox.classList.toggle('min'); clampFloat(); saveFloat(); } }, '\u2013'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Enlarge', title: 'Enlarge', onclick: () => { floatBox.classList.toggle('big'); clampFloat(); saveFloat(); } }, '\u25A1'),
                     h('button', { class: 'rpgc-mini', 'aria-label': 'Pop out to a new window', title: 'Pop out (second screen)', onclick: () => setPanelMode('popout') }, '\u2197'),
@@ -60,7 +60,7 @@
             if (!popWin || popWin.closed) {
                 popWin = window.open('', 'rpgc_popout', 'width=460,height=860');
                 if (!popWin) { state.status = { kind: 'warning', text: 'The browser blocked the pop-out window. Allow pop-ups for Lumiverse and try again.' }; const s = S(); s.uiPanelMode = 'drawer'; return applyPanelMode(); }
-                popWin.document.title = 'RPG Companion HMS Edition 2.9 beta';
+                popWin.document.title = 'Primordia — The Living World Cradle';
                 syncPopoutLook(popWin);
                 try { if (!popLookObs) { popLookObs = new MutationObserver(() => syncPopoutLook(popWin)); popLookObs.observe(document.documentElement, { attributes: true }); if (document.body) popLookObs.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } } catch { /* optional */ }
                 popWin.addEventListener('beforeunload', () => { popWin = null; if (tornDown) return; if (panelMode() === 'popout') { const s = S(); s.uiPanelMode = 'drawer'; saveSettings(false); applyPanelMode(); render(); } });
@@ -80,24 +80,24 @@
     // ───────── the wide window: a side menu, a page head, cards in two columns ─────────
     // The icons are fixed drawings kept in this file (24×24, drawn in the text colour).
     const WIDE_ICONS = {
-        world: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
-        people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.5A5 5 0 0 1 21 19"/>',
-        you: '<circle cx="12" cy="8" r="3.6"/><path d="M5 21a7 7 0 0 1 14 0"/>',
-        map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
-        magic: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
-        story: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M8 7h7M8 11h7"/>',
-        letters: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
-        guide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/>',
-        settings: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-        test: '<path d="M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9"/>',
-        trackers: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-        compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+        // M4 (design contract b10, R2-icons-1): line icons on a 24 grid, stroke 1.6 (set in iconEl), round caps and joins, no fill
+        world: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.4 7.5h15.2M4.4 16.5h15.2"/>',
+        people: '<circle cx="12" cy="8" r="3"/><path d="M6.8 19.5a5.2 5.2 0 0 1 10.4 0z"/><circle cx="5.2" cy="10.2" r="2"/><path d="M2 18.5a3.6 3.6 0 0 1 3.4-3.6"/><circle cx="18.8" cy="10.2" r="2"/><path d="M22 18.5a3.6 3.6 0 0 0-3.4-3.6"/>',
+        you: '<circle cx="12" cy="8" r="3.8"/><path d="M4.6 21a7.4 7.4 0 0 1 14.8 0z"/>',
+        map: '<path d="M3 6.2l6-2.4 6 2.4 6-2.4v13.8l-6 2.4-6-2.4-6 2.4z"/><path d="M9 3.8v13.8M15 6.2v13.8"/><path d="M18 14.8c-1.2-1.3-1.9-2.2-1.9-3.1a1.9 1.9 0 0 1 3.8 0c0 .9-.7 1.8-1.9 3.1z"/>',
+        magic: '<path d="M3.6 20.4 14 10"/><path d="M12.4 8.4l3.2 3.2"/><path d="M17 2.6l.9 2.1L20 5.6l-2.1.9L17 8.6l-.9-2.1-2.1-.9 2.1-.9z"/><path d="M20.6 11l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/><path d="M8.6 3.6l.5 1.2 1.2.5-1.2.5-.5 1.2-.5-1.2-1.2-.5 1.2-.5z"/>',
+        story: '<path d="M12 6.4C10.2 5 7 4.6 3 5v13.2c4-.4 7.2 0 9 1.5 1.8-1.5 5-1.9 9-1.5V5c-4-.4-7.2 0-9 1.4z"/><path d="M12 6.4v13.3"/>',
+        letters: '<rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="M3.6 7.6 12 13.2l8.4-5.6"/>',
+        guide: '<path d="M12 6.4C10.2 5 7 4.6 3 5v13.2c4-.4 7.2 0 9 1.5 1.8-1.5 5-1.9 9-1.5V5c-4-.4-7.2 0-9 1.4z"/><path d="M12 15.6v-4M12 8.9h.01"/>',
+        settings: '<path d="M10.3 5L10.7 2.7H13.3L13.7 5L15.7 5.8L17.7 4.5L19.5 6.3L18.2 8.3L19 10.3L21.3 10.7V13.3L19 13.7L18.2 15.7L19.5 17.7L17.7 19.5L15.7 18.2L13.7 19L13.3 21.3H10.7L10.3 19L8.3 18.2L6.3 19.5L4.5 17.7L5.8 15.7L5 13.7L2.7 13.3V10.7L5 10.3L5.8 8.3L4.5 6.3L6.3 4.5L8.3 5.8z"/><circle cx="12" cy="12" r="3"/>',
+        test: '<path d="M9.4 3h5.2M10.4 3v6L5 18.9a1.7 1.7 0 0 0 1.5 2.5h11a1.7 1.7 0 0 0 1.5-2.5L13.6 9V3M7.4 15.2c1.6-.9 3-.9 4.6 0s3 .9 4.6 0"/><circle cx="10.2" cy="18" r=".6"/><circle cx="13.6" cy="17" r=".6"/>',
+        trackers: '<rect x="3.5" y="3" width="17" height="18" rx="3"/><path d="M7 8.2l1.1 1.1 2-2.2M7 13.2l1.1 1.1 2-2.2M13 8.4h4.5M13 13.4h4.5M13 18h4.5"/><rect x="7" y="16.3" width="3.2" height="3.2" rx=".7"/>',
         // UI4-43: leaving the test zone is a door out, not the flask of the test zone beside it
-        leave: '<path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h9"/>'
+        leave: '<path d="M13 4H7a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6"/><path d="M10.5 12H21M17 8l4 4-4 4"/>'
     };
     function iconEl(id) {
         const el = h('span', { class: 'ico', 'aria-hidden': 'true' });
-        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${WIDE_ICONS[id] || WIDE_ICONS.trackers}</svg>`;
+        el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${WIDE_ICONS[id] || WIDE_ICONS.trackers}</svg>`;
         return el;
     }
     const WIDE_PAGES = [
@@ -169,8 +169,8 @@
         const fresh = !wideBox;
         if (fresh) {
             wideBack = h('div', { class: 'rpgc-wide-back', onclick: () => hideWide() });
-            wideBox = h('div', { class: 'rpgc-wide-box', role: 'dialog', 'aria-label': 'RPG Companion' });
-            wideLaunch = h('button', { type: 'button', class: 'rpgc-launch', title: 'Open RPG Companion (drag to move)', 'aria-label': 'Open RPG Companion' });
+            wideBox = h('div', { class: 'rpgc-wide-box', role: 'dialog', 'aria-label': 'Primordia' });
+            wideLaunch = h('button', { type: 'button', class: 'rpgc-launch', title: 'Open Primordia (drag to move)', 'aria-label': 'Open Primordia' });
             dragLaunch(wideLaunch, () => { closeHostDrawer(); showWide(true); });
             themeSurface(wideBox); themeSurface(wideLaunch);
             document.body.append(wideBack, wideBox, wideLaunch);
@@ -197,7 +197,8 @@
         for (const m of [chooserModal, immModal]) if (m) { themeSurface(m.root); for (const el of m.root.querySelectorAll(':scope > .rpgc')) themeSurface(el); }
     }
     function paintLaunch() {
-        for (const b of [wideLaunch, perchBtn]) if (b) b.replaceChildren(perchOn() ? h('img', { src: PERCH_L, alt: '', draggable: 'false' }) : iconEl('compass'));
+        // the round button carries the Primordia seal (the extension's mark, not the mascot, so it shows with Perch off too)
+        for (const b of [wideLaunch, perchBtn]) if (b) b.replaceChildren(h('img', { src: PRIMORDIA_SEAL, alt: '', draggable: 'false' }));
         // "off" keeps the round button away; the drawer tab still opens the wide window
         if (wideLaunch && wideBox) wideLaunch.hidden = !wideBox.hidden || perchFloatMode() === 'off';
     }
@@ -274,7 +275,7 @@
         const want = !!s && s.uiPerchFloat === 'always' && panelMode() !== 'wide';
         if (!want) { if (perchBtn) { perchBtn.remove(); perchBtn = undefined; } return; }
         if (!perchBtn) {
-            perchBtn = h('button', { type: 'button', class: 'rpgc-launch rpgc-perchfloat', title: 'Open RPG Companion (drag to move)', 'aria-label': 'Open RPG Companion' });
+            perchBtn = h('button', { type: 'button', class: 'rpgc-launch rpgc-perchfloat', title: 'Open Primordia (drag to move)', 'aria-label': 'Open Primordia' });
             themeSurface(perchBtn);
             dragLaunch(perchBtn, openPanelFromPerch);
             document.body.appendChild(perchBtn);

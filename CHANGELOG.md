@@ -1,4 +1,15 @@
-# Changelog — RPG Companion HMS Edition
+# Changelog — Primordia — The Living World Cradle (formerly RPG Companion HMS Edition)
+
+## Unreleased (after 2.9 beta) — Primordia
+- **New name: Primordia — The Living World Cradle.** The panel's header, the drawer tab, the pop-out window, the round
+  button, the host's toasts, spindle.json, the README and the guide carry it. Nothing you saved changes: the extension's
+  id, settings, chats, `{{rpgc_*}}` macros and everything the model is told stay as they were.
+- **Art:** a banner on the README; a new Perch on the guide's welcome card; the round button on the screen carries the
+  Primordia seal (shown with Perch switched off too). The panel carries small copies (about 18 KB).
+- **Fixes from a phone test:** the test zone shows each reply whole (the Keeper's Contract stopped mid-word); a long card
+  title (the guide's "1. Start here") stays on its marker's line; no second marker beside a fold's chevron in Chrome;
+  XP stops at 0 and keeps its meter; **Help & bug report** has **Generate report** and **Copy** (the report stays in its
+  box, and a notice under the buttons says it was copied); the guide says the find box is below, with room between its parts.
 
 ## 2.9 beta — seals, exams and contracts; starred lives; history; a closer map; more parts and statuses
 With **HMS Reporter beta 1.7.0**.

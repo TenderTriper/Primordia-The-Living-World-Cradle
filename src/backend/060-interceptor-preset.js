@@ -106,7 +106,7 @@ async function rpgcMindsMacro(mctx) {
 function registerHandshakeMacros() {
     if (typeof spindle.registerMacro !== 'function') return;     // an older Lumiverse: the interceptor does it all
     const def = (name, description, handler) => {
-        try { spindle.registerMacro({ name, category: 'RPG Companion', description, returnType: 'string', volatile: true, handler }); }
+        try { spindle.registerMacro({ name, category: 'Primordia', description, returnType: 'string', volatile: true, handler }); }
         catch (e) { logW(`[RPG Companion HMS] Could not register {{${name}}}: ${e?.message || e}`); }
     };
     // A state macro: its text for a preset slot, logged in the cost list; empty when it fails or takes too long.

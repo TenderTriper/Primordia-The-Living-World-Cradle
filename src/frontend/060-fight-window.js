@@ -356,7 +356,7 @@
         return [
             h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn', onclick: () => { state.showHistory = false; renderEncounter(); } }, 'Back')),
             logs.length ? logs.slice().reverse().map(lg => h('details', { class: 'rpgc-sec' },
-                h('summary', null, `${new Date(lg.at).toLocaleString()} — ${ENC_RESULT_WORDS[lg.result] || lg.result || 'ended'}`),
+                h('summary', null, h('span', { class: 'rpgc-sec-title' }, `${new Date(lg.at).toLocaleString()} — ${ENC_RESULT_WORDS[lg.result] || lg.result || 'ended'}`)),
                 h('div', { class: 'rpgc-body' },
                     h('div', { class: 'rpgc-enc-log' }, (lg.log || []).map(e => h('div', null, h('div', { class: 'player' }, e.action), h('div', null, e.result), e.roll ? h('div', { class: 'roll' }, `\uD83C\uDFB2 ${e.roll.formula}: ${e.roll.value} — ${e.roll.band}`) : null))),
                     lg.summary ? h('p', { class: 'rpgc-note' }, lg.summary) : null)))

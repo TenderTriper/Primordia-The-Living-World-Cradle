@@ -570,7 +570,7 @@
             const t = p.threads.find(x => x.name.toLowerCase() === ct.name.toLowerCase());
             const last = t && t.items.length ? t.items[t.items.length - 1] : null;
             return h('li', null,
-                h('button', { class: 'rpgc-linkbtn grow', onclick: () => { state.phoneWith = ct.name; render(); } }, h('b', null, ct.name), last ? h('span', { class: 'prev' }, ` ${last.dir === 'in' ? '' : 'You: '}${String(last.text || last.kind).slice(0, 40)}`) : null),
+                h('button', { class: 'rpgc-linkbtn grow', onclick: () => { state.phoneWith = ct.name; render(); } }, h('b', null, ct.name), last ? h('span', { class: 'prev' }, ` ${last.dir === 'in' ? '' : 'You: '}${String(last.text || last.kind)}`) : null),
                 ct.from === 'you' ? h('span', { class: 'rpgc-chip', title: 'Added by you, not by the story' }, 'yours') : ct.from === 'met' ? h('span', { class: 'rpgc-chip', title: 'Someone you have met' }, 'met') : ct.from === 'inbox' ? h('span', { class: 'rpgc-chip', title: 'They messaged you, so you can answer' }, ct.how === 'group chat' ? 'group' : 'messaged you') : null,
                 ct.from === 'you' ? h('button', { class: 'rpgc-mini', 'aria-label': `Remove ${ct.name}`, onclick: () => send({ type: 'comms', chatId: state.chatId, op: 'remove_contact', name: ct.name }) }, '\u2715') : null);
         })));

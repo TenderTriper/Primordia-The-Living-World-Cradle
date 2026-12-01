@@ -59,9 +59,9 @@ export function setup(ctx) {
     const removeStyle = ctx.dom.addStyle(CSS);
     const tab = ctx.ui.registerDrawerTab({
         id: 'rpg-companion-hms',
-        title: 'RPG Companion (HMS)',
+        title: 'Primordia — The Living World Cradle',
         shortName: 'RPG',
-        headerTitle: 'RPG Companion HMS Edition 2.9 beta',
+        headerTitle: 'Primordia — The Living World Cradle',
         description: 'The side panel for HMS bots: the HUD as cards, people, quests, the map, fights, the Chronicle, and a guide',
         keywords: ['rpg', 'hms', 'tracker', 'hud', 'quests', 'dice', 'guide'],
         iconSvg: ICON_SVG
@@ -82,7 +82,7 @@ export function setup(ctx) {
 
     const refreshAction = ctx.ui.registerInputBarAction({ id: 'rpgh-refresh', label: 'Refresh side panel', iconSvg: SMALL_ICON });
     refreshAction.onClick(() => requestRefresh());
-    const openAction = ctx.ui.registerInputBarAction({ id: 'rpgh-open', label: 'Open RPG Companion' });
+    const openAction = ctx.ui.registerInputBarAction({ id: 'rpgh-open', label: 'Open Primordia' });
     openAction.onClick(() => tab.activate());
     const fightAction = ctx.ui.registerInputBarAction({ id: 'rpgh-fight', label: 'Start or resume a fight' });
     fightAction.onClick(() => openFightChooser());

@@ -272,6 +272,9 @@ function youReadings(chat) {
     return out;
 }
 
+/** The XP the kept replies gave (their survival readings), before any hand change. */
+function youXpEarned(readings) { return readings.reduce((a, r) => a + (Number(r.xp) || 0), 0); }
+
 function hmsYouPanel(chat, st, cfg, sys) {
     const c = cfg || hmsCfg();
     const yc = youCfg(c);
@@ -279,9 +282,12 @@ function hmsYouPanel(chat, st, cfg, sys) {
     const rs = youReadings(chat);
     const lastWith = (k) => { for (let i = rs.length - 1; i >= 0; i--) if (rs[i][k] !== null && rs[i][k] !== undefined) return rs[i][k]; return null; };
     const hx = sys ? hudXp({ lines: (sys._lines || []) }) : null;
-    const tracked = rs.reduce((a, r) => a + (Number(r.xp) || 0), 0) + (Number(st && st.xpAdjust) || 0);
+    // QA-3: tracked XP is never below 0 (a hand change, or a swipe that took back a reply's XP, cannot make it negative)
+    const adjust = Number(st && st.xpAdjust) || 0;
+    const tracked = Math.max(0, youXpEarned(rs) + adjust);
     const lastGain = [...rs].reverse().find(r => Number(r.xp) > 0) || null;
-    const xp = { mode: hx && hx.cur !== null ? 'hud' : 'tracked', total: hx && hx.cur !== null ? hx.cur : tracked, max: hx && hx.max ? hx.max : null, level: hx ? hx.level : null, lastGain: lastGain ? { xp: Number(lastGain.xp), why: lastGain.xpWhy || null } : null };
+    const xp = { mode: hx && hx.cur !== null ? 'hud' : 'tracked', total: hx && hx.cur !== null ? hx.cur : tracked, max: hx && hx.max ? hx.max : null, level: hx ? hx.level : null, lastGain: lastGain ? { xp: Number(lastGain.xp), why: lastGain.xpWhy || null } : null,
+        adjusted: adjust !== 0 };
     if (xp.mode === 'tracked') {
         const passed = yc.curve.filter(t => tracked >= t).length;
         xp.derivedLevel = passed + 1;
