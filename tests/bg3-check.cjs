@@ -72,5 +72,11 @@ t('the mid-game card shows urge, pacts, approval and a critical HP bar', () => {
     assert.ok(low.includes('"tone":"critical"'), 'HP at or below a quarter should be critical');
 });
 
+// The world picker lists BG3, and the panel's version label matches spindle.json.
+const fe = fs.readFileSync(path.join(ROOT, 'dist/frontend.js'), 'utf8');
+t('world picker has the BG3 preset', () => assert.ok(/id: 'w-bg3', name: "Baldur's Gate 3/.test(fe)));
+t('version label is 2.9.1-beta', () => assert.ok(/const RPGC_VERSION = '2\.9\.1-beta';/.test(fs.readFileSync(path.join(ROOT, 'dist/backend.js'), 'utf8'))));
+t('spindle.json version is 2.9.1', () => assert.strictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'spindle.json'), 'utf8')).version, '2.9.1'));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

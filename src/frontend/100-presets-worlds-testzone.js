@@ -131,6 +131,22 @@
                     party: { enabled: true, trackMask: true, trackBond: true, trackNeeds: true, trackPhase: true, alertLevel: 3, risingTurns: 3 },
                     relations: { enabled: true, layout: 'cards' },
                     comms: { enabled: false },
+                    survival: { enabled: false }, health: { enabled: true, depth: 'light' } } } },
+        { id: 'w-bg3', name: "Baldur's Gate 3 \u2014 The Sword Coast", hms: true,
+            desc: 'HMS always on, with the BG3 HUD read as cards: your sheet (HP, AC, XP, Hit Dice, Inspiration), the Act and Canon, the tadpole and its powers, approval, Dark Urge and pacts. HP is the pool you watch; the HUD owns it in fights. Companions keep approval; the party carries on off screen. Comms off: the story runs on the road, not a phone.',
+            data: { ...HMS_ON, uiTheme: 'host', showDiceDisplay: true, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
+                encounterSettings: { enabled: true, style: 'engine', fateDice: false, companionsMayRefuse: true, difficulty: 'balanced' },
+                hmsSystems: {
+                    vitals: { enabled: true, pools: 'HP', healthPools: 'HP', invertedMeters: '', lowPct: 25, criticalPct: 10, showDeltas: true },
+                    body: { wounds: true, conditions: true, rawWarnHours: 72, conditionFields: '' },
+                    abilities: { enabled: true, attributes: 'STR, DEX, CON, INT, WIS, CHA',
+                        vocabulary: 'Tadpole: Tadpole, Powers, Call\nResources: Hit Dice, Inspiration\nApproval: Approval\nDark Urge: Dark Urge, Urges\nPacts: Pacts, Pact\nRoles: Class, Race, Background' },
+                    quests: { enabled: true, labels: 'Quests, Quest, Objectives', journal: true },
+                    carriers: 'Act, Canon, Game Mode, Arc, Memory',
+                    selfClearing: 'Condition, [STATUS], [EVENT]',
+                    party: { enabled: true, trackMask: true, trackBond: true, trackNeeds: false, trackPhase: true, alertLevel: 3, risingTurns: 3 },
+                    relations: { enabled: true, layout: 'cards' },
+                    comms: { enabled: false },
                     survival: { enabled: false }, health: { enabled: true, depth: 'light' } } } }
     ];
     // how much the panel tracks, on top of any world or play style. Light is cheap; Heavy tracks everything.
