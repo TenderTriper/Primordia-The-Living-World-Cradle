@@ -397,8 +397,9 @@
         if (!info || S()?.showAtlas === false) return null;
         if (info.pending) return section('atlas', 'Atlas', state.open, null, h('p', { class: 'rpgc-note' },
             'The bot\u2019s location book is not read for this chat yet. It is read when the bot answers, or when the panel is reopened. It needs the world book to be active in this chat.'));
-        if (!info.count) return null;
-        const A = state.atlasData && state.atlasData.version === info.version ? state.atlasData : null;
+        if (!info.count) return section('atlas', 'Atlas', state.open, null, h('p', { class: 'rpgc-note' },
+            'The location book was read for this chat, but it has no places with a route (lines with →). Check that the world book with the location entries is active.'));
+        const A =state.atlasData && state.atlasData.version === info.version ? state.atlasData : null;
         if (!A && !state.atlasReq && state.open.atlas !== false) { state.atlasReq = true; send({ type: 'atlas_get', chatId: state.chatId }); }
         const idx = state.atlasIndex || new Map();
         const hereId = info.here ? info.here.id : null;
