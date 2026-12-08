@@ -2294,6 +2294,10 @@ function newGamePanel(chat) {
     } catch { return null; }
 }
 
+// The location book (the Atlas) and the Campaign track read the lorebook pool. Nothing else asks for it on a
+// plain state push, so a chat whose first read came back empty never got an Atlas card. Ask again here, at most
+// once a minute, and repaint when the pool arrives.
+const loreRetryAt = new Map();
 async function pushState(chatId) {
     trimChatCaches(chatId);
     if (!chatId) {
@@ -2302,6 +2306,10 @@ async function pushState(chatId) {
     }
     try {
         const chat = await chatApi.getMessages(chatId);
+        if (!lorePool.has(chatId) && chatId !== SANDBOX_ID && isHmsChat(chatId, null, chat) && Date.now() - (loreRetryAt.get(chatId) || 0) > 60000) {
+            loreRetryAt.set(chatId, Date.now());
+            loreBuildPoolFromApi(chatId).then(list => { if (list && list.length) pushState(chatId).catch(() => {}); }).catch(() => {});
+        }
         if (await healRecent(chatId, chat)) chat.splice(0, chat.length, ...(await chatApi.getMessages(chatId)));
         const { data } = await collectCommitted(chatId, chat, null);
         const target = lastAssistant(chat);

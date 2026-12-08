@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..');
 
 function loadBackend() {
     const src = fs.readFileSync(path.join(ROOT, 'dist/backend.js'), 'utf8');
-    const names = ['parseHud', 'worldOf', 'worldLines', 'worldBg3', 'lorePool', 'tzRZ', 'tzOV', 'tzCO', 'tzUT', 'tzDS', 'tzSK'];
+    const names = ['parseHud', 'worldOf', 'worldLines', 'worldBg3', 'lorePool', 'atlasBuild', 'atlasLocate', 'atlasHereInfo', 'tzRZ', 'tzOV', 'tzCO', 'tzUT', 'tzDS', 'tzSK'];
     const mk = () => { const f = function () { return mk(); }; return new Proxy(f, { get: (t, k) => (k in t) ? t[k] : (k === Symbol.toPrimitive ? () => '' : mk()), apply: () => mk() }); };
     const ctx = { console: { log() {}, warn() {}, error() {}, info() {}, debug() {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, spindle: mk(), process, Buffer, URL, TextEncoder, TextDecoder };
     ctx.globalThis = ctx; vm.createContext(ctx);
@@ -158,5 +158,20 @@ t('the card shows the Campaign track and the Act\'s events', () => {
     assert.ok(sec.includes('rpgc-bg3-st now'), 'current station not marked');
     assert.ok(sec.includes('rpgc-bg3-ev now'), 'current event not marked');
 });
+// The Atlas: the BG3 location book (its trails) builds a graph and places the HUD's location in it.
+const atlasEntries = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/bg3/atlas_entries.json'), 'utf8'));
+const atlas = B.atlasBuild(atlasEntries);
+t('atlas: the BG3 location book builds a graph', () => assert.ok(atlas && atlas.nodes.size > 100, 'expected 100+ places'));
+t('atlas: Act II and Act III places are found from the HUD', () => {
+    const a2 = plain(B.atlasLocate(atlas, ['Sword Coast', 'Chionthar Wilderness', 'Blighted Village']));
+    assert.ok(a2 && a2.id.endsWith('blighted village') && a2.past.length === 0);
+    const a3 = plain(B.atlasLocate(atlas, ['Faerûn', 'Sword Coast', "Baldur's Gate", 'Rivington', 'Town Crossroads']));
+    assert.ok(a3 && /rivington/.test(a3.id), 'Rivington not found: ' + JSON.stringify(a3));
+});
+t('atlas: a place the book does not have is reported as past', () => {
+    const a = plain(B.atlasLocate(atlas, ['Avernus', 'Nautiloid', 'Pod Chamber', 'Your Pod']));
+    assert.deepStrictEqual(a.past, ['Pod Chamber', 'Your Pod']);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
