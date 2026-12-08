@@ -4815,7 +4815,8 @@ function atlasLocate(atlas, segments) {
 /** The small part every panel state carries: where you are in the book, and the book's version. */
 function atlasHereInfo(chatId, hud) {
     const atlas = atlasFor(chatId);
-    if (!atlas) return null;
+    // No location book read yet: say so on the card, so the Atlas is not simply missing.
+    if (!atlas) return { pending: true, count: 0 };
     const here = hud && hud.location ? atlasLocate(atlas, hud.location) : null;
     const trail = [];
     let n = here ? atlas.nodes.get(here.id) : null;
