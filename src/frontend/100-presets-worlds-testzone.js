@@ -134,7 +134,7 @@
                     survival: { enabled: false }, health: { enabled: true, depth: 'light' } } } },
         { id: 'w-bg3', name: "Baldur's Gate 3 \u2014 The Sword Coast", hms: true,
             desc: 'HMS always on, with the BG3 HUD read as cards: your sheet (HP, AC, XP, Hit Dice, Inspiration), the Act and Canon, the tadpole and its powers, approval, Dark Urge and pacts. HP is the pool you watch; the HUD owns it in fights. Companions keep approval; the party carries on off screen. Comms off: the story runs on the road, not a phone.',
-            data: { ...HMS_ON, uiTheme: 'host', showDiceDisplay: true, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
+            data: { ...HMS_ON, uiTheme: 'bg3', showDiceDisplay: true, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
                 encounterSettings: { enabled: true, style: 'engine', fateDice: false, companionsMayRefuse: true, difficulty: 'balanced' },
                 hmsSystems: {
                     vitals: { enabled: true, pools: 'HP', healthPools: 'HP', invertedMeters: '', lowPct: 25, criticalPct: 10, showDeltas: true },
@@ -185,7 +185,7 @@
         { id: 'social', name: 'Social & romance', desc: 'HMS always on. Relationships up front in the hearts layout, party moods and bonds tracked closely, the phone on.',
             data: { ...HMS_ON, 'positions.mode': 'off', 'hmsSystems.comms.enabled': true, 'hmsSystems.relations.enabled': true, 'hmsSystems.relations.layout': 'hearts', 'hmsSystems.party.enabled': true, 'hmsSystems.party.trackBond': true, 'hmsSystems.party.trackMask': true, 'uiTheme': 'sakura' } }
     ];
-    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'],
+    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['bg3', 'Baldur\'s Gate 3'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'],
         ['lantern', 'Lantern (warm, dark)'], ['tidepool', 'Tidepool (teal, dark)'], ['dusk', 'Dusk (plum, dark)'], ['paper', 'Paper (light)'],
         ['dnd', 'D&D'], ['heaven', 'Heaven'], ['horror', 'Horror'], ['hell', 'Hell'], ['space', 'Space'], ['parchment', 'Parchment'], ['midnight', 'Midnight'], ['terminal', 'Terminal'], ['sakura', 'Sakura']];
 
@@ -283,7 +283,7 @@
             toggle('Easy reading', () => !!s.uiEasyRead, v => { s.uiEasyRead = v; render(); }, 'More air between letters, words and lines, bigger text, and no slanted type. Made for dyslexic readers.'),
             toggle('The day dial', () => s.uiDial !== false, v => { s.uiDial = v; render(); }, 'A small clock at the top of the panel: the time of day, the day, the date, and how long the last reply took in the story.'),
             s.uiDial !== false ? selectRow('Clock face', DIAL_FACES.includes(s.uiDialFace) ? s.uiDialFace : 'auto',
-                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
+                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['d20', 'D20 (Baldur\'s Gate 3)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
             s.uiDial !== false ? selectRow('Sky above the clock', ['off', 'full'].includes(s.uiDialSky) ? s.uiDialSky : 'time',
                 [['off', 'Off'], ['time', 'The sky follows the time of day'], ['full', 'Time, weather and season (asks the model for the weather and the temperature)']], v => { s.uiDialSky = v; saveSettings(); }) : null,
             s.uiDial !== false && s.uiDialSky === 'full' ? toggle('More weather detail', () => s.uiWeatherDetail !== false, v => { s.uiWeatherDetail = v; }, 'With the full sky, the model also gives what the weather feels like, the wind, rain or snow, what comes later and what it does to the scene (about 50 tokens a reply). Press the weather under the clock to read it.') : null,

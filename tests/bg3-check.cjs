@@ -78,5 +78,29 @@ t('world picker has the BG3 preset', () => assert.ok(/id: 'w-bg3', name: "Baldur
 t('version label is 2.9.1-beta', () => assert.ok(/const RPGC_VERSION = '2\.9\.1-beta';/.test(fs.readFileSync(path.join(ROOT, 'dist/backend.js'), 'utf8'))));
 t('spindle.json version is 2.9.1', () => assert.strictEqual(JSON.parse(fs.readFileSync(path.join(ROOT, 'spindle.json'), 'utf8')).version, '2.9.1'));
 
+// The look: the Baldur's Gate 3 theme, its d20 clock face, and the mapping that picks them.
+t('BG3 theme block exists and the preset uses it', () => {
+    assert.ok(/\.rpgc\.theme-bg3, /.test(fe));
+    assert.ok(/uiTheme: 'bg3'/.test(fe));
+});
+t('the d20 clock face is mapped to BG3 and listed in the settings', () => {
+    assert.ok(/rezero: 'crystal', bg3: 'd20', mushoku/.test(fe));
+    assert.ok(/\['d20', 'D20 \(Baldur\\'s Gate 3\)'\]/.test(fe) || /\['d20', 'D20 \(Baldur/.test(fe));
+    assert.ok(/'bonfire', 'pixel', 'd20'\]/.test(fe));
+});
+t('the d20 face renders a 24-hour ring for each part of the day', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/frontend/040-render-clock.js'), 'utf8');
+    const a = src.indexOf('    const D20_LIGHT'), b = src.indexOf('    /** A stone sundial: by day');
+    assert.ok(a > 0 && b > a, 'd20 source not found');
+    const skyPart = m => { const hr = m / 60; return hr < 5 ? 'night' : hr < 7 ? 'dawn' : hr < 11 ? 'morning' : hr < 15 ? 'noon' : hr < 18 ? 'afternoon' : hr < 21 ? 'evening' : 'dusk'; };
+    const P2 = (r, ang) => [(50 + r * Math.cos(ang)).toFixed(1), (50 + r * Math.sin(ang)).toFixed(1)];
+    const d20Svg = new Function('skyPart', 'P2', src.slice(a, b) + '\nreturn d20Svg;')(skyPart, P2);
+    for (const min of [120, 360, 780, 1320]) {
+        const svg = d20Svg({ minute: min }, 'Time');
+        assert.ok(svg.startsWith('<svg') && svg.endsWith('</svg>'));
+        assert.strictEqual((svg.match(/<circle/g) || []).length, 24);
+    }
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -3485,10 +3485,10 @@ function hudFieldsFixed(fields) {
 }
 
 /** Which clock face a world wears (the panel picks the same way): digital for the school and the Foundation, an astrolabe for fantasy. */
-const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };   // no two worlds share a clock
+const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', bg3: 'd20', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };   // no two worlds share a clock
 function dialFaceFor(world) {
     const f = settings.uiDialFace;
-    if (['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel'].includes(f)) return f;
+    if (['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel', 'd20'].includes(f)) return f;
     return DIAL_FACE_OF_WORLD[world || ''] || 'analog';
 }
 // the time crystal's light through the day (the panel uses the same colours)

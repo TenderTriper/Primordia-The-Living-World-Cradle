@@ -82,10 +82,10 @@
     // wall: Classroom of the Elite's classroom clock (12 hours, hour and minute hands). crystal: Re:Zero's time crystal, whose
     // light changes with the hour. sundial: Mushoku Tensei, Skyrim, Dark Souls. game: Overlord's YGGDRASIL ring. astrolabe:
     // Harry Potter. digital: SCP. analog: the round 24-hour dial for anything else. All drawn from numbers only.
-    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel'];
+    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel', 'd20'];
     // Every world has a clock of its own; no two share one.
-    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };
-    const DIAL_FACE_OF_THEME = { cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
+    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', bg3: 'd20', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };
+    const DIAL_FACE_OF_THEME = { cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', bg3: 'd20', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
     function dialFace() {
         const s = S() || {};
         if (DIAL_FACES.includes(s.uiDialFace)) return s.uiDialFace;
@@ -123,6 +123,19 @@
             + ring + `<polygon points="50,10 74,32 68,76 50,90 32,76 26,32" fill="url(#${id})" stroke="#ffffff" stroke-opacity=".7" stroke-width="1"/>`
             + `<path d="M50 10L50 90M26 32L50 44L74 32M32 76L50 44L68 76" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width=".8"/>`
             + `<polygon points="50,14 60,26 50,40 40,26" fill="#ffffff" opacity=".35"/></svg>`;
+    }
+    /** Baldur's Gate 3's d20: the face glows with the light of the hour and the ring counts the hours, as the crystal does. */
+    const D20_LIGHT = { night: ['#8a6cff', '#1e1538'], dawn: ['#ffd27a', '#b5562a'], morning: ['#ffeeb0', '#d9a441'], noon: ['#fff8dc', '#f0c35a'], afternoon: ['#ffd08a', '#c98a2e'], evening: ['#f08a6a', '#7a2f5a'], dusk: ['#b98cff', '#3b2466'] };
+    function d20Svg(n, label) {
+        const part = skyPart(n.minute), [ca, cb] = D20_LIGHT[part];
+        const hour = Math.floor(n.minute / 60) % 24;
+        let ring = '';
+        for (let i = 0; i < 24; i++) { const [x, y] = P2(45, (i * 15 - 90) * Math.PI / 180); ring += `<circle cx="${x}" cy="${y}" r="${i === hour ? 2.4 : 1.2}" fill="${i <= hour ? ca : 'currentColor'}" opacity="${i === hour ? 1 : i < hour ? .7 : .25}"/>`; }
+        const id = 'rpgc-d20-' + part;
+        return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}" style="filter:drop-shadow(0 0 6px ${ca})"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>`
+            + ring + `<polygon points="50,12 82,30 82,66 50,86 18,66 18,30" fill="url(#${id})" stroke="#e0ad52" stroke-width="1.4"/>`
+            + `<path d="M18 30L50 46L82 30M50 12L50 46M50 46L50 86M18 66L50 46L82 66" fill="none" stroke="#ffffff" stroke-opacity=".4" stroke-width=".8"/>`
+            + `<text x="50" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff" opacity=".9">${hour}</text></svg>`;
     }
     /** A stone sundial: by day the shadow lies on the hour line; at night there is only the moon. */
     function sundialSvg(n, label) {
@@ -394,7 +407,7 @@
         const face = h('div', { class: 'face' + (kind === 'astrolabe' ? ' astro' : '') + ' ' + kind });
         const label = `${n.time}${n.part ? ', ' + String(n.part).replace(/[^\w ,.'-]/g, '') : ''}`;
         if (kind === 'digital') face.appendChild(lcdEl(n));
-        else face.innerHTML = kind === 'astrolabe' ? astroSvg(n, label) : kind === 'wall' ? wallSvg(n, label) : kind === 'crystal' ? crystalSvg(n, label)
+        else face.innerHTML = kind === 'astrolabe' ? astroSvg(n, label) : kind === 'wall' ? wallSvg(n, label) : kind === 'crystal' ? crystalSvg(n, label) : kind === 'd20' ? d20Svg(n, label)
             : kind === 'sundial' ? sundialSvg(n, label) : kind === 'game' ? gameSvg(n, label) : kind === 'rune' ? runeSvg(n, label)
             : kind === 'bonfire' ? bonfireSvg(n, label) : kind === 'pixel' ? pixelSvg(n, label) : svg;
         const took = n.elapsed === null ? null : n.elapsed === 0 ? 'no time' : n.elapsed < 60 ? `${n.elapsed} min` : n.elapsed < 1440 ? `${Math.floor(n.elapsed / 60)} h${n.elapsed % 60 ? ` ${n.elapsed % 60} min` : ''}` : `${Math.floor(n.elapsed / 1440)} d${Math.floor((n.elapsed % 1440) / 60) ? ` ${Math.floor((n.elapsed % 1440) / 60)} h` : ''}`;

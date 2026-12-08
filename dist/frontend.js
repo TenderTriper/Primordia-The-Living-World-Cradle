@@ -94,6 +94,10 @@ const TOKENS_CSS = `
 .rpgc.theme-skyrim, .rpgc-wide-box.theme-skyrim, .rpgc-float.theme-skyrim, .rpgc-launch.theme-skyrim {
   --hud-scheme: dark; --hud-bg: #0c1720; --hud-bg-2: #111e2a; --hud-glass: #15242f; --hud-glass-2: #1c2f3e; --hud-head: #1c2f40; --hud-field: #111e2b; --hud-line: #3a5367; --hud-line-soft: #283c4c; --hud-line-field: #53728d; --hud-text: #eef4fa; --hud-text-2: #b7c6d5; --hud-text-3: #91a6ba; --hud-accent: #8fb8d0; --hud-accent-text: #8fb8d0; --hud-accent-2: #8fb8d0; --hud-strong: #477c9e; --hud-on-strong: #ffffff; --hud-track: #2b3c4e; --hud-ok: #3ee08c; --hud-ok-text: #7cf0b4; --hud-warn: #f5c13c; --hud-warn-text: #ffd76e; --hud-danger: #ff5a5f; --hud-danger-text: #ff8f8a; --hud-missing: #8b98a6;
 }
+/* Baldur's Gate 3 (gold on illithid purple) */
+.rpgc.theme-bg3, .rpgc-wide-box.theme-bg3, .rpgc-float.theme-bg3, .rpgc-launch.theme-bg3 {
+  --hud-scheme: dark; --hud-bg: #120f14; --hud-bg-2: #18141b; --hud-glass: #1e1a22; --hud-glass-2: #28222c; --hud-head: #2a2230; --hud-field: #1a161e; --hud-line: #6b5a3a; --hud-line-soft: #3d3428; --hud-line-field: #8c7650; --hud-text: #f4efe6; --hud-text-2: #cfc4b2; --hud-text-3: #a39683; --hud-accent: #e0ad52; --hud-accent-text: #e0ad52; --hud-accent-2: #e0ad52; --hud-strong: #6b3fa0; --hud-on-strong: #ffffff; --hud-track: #302a33; --hud-ok: #3ee08c; --hud-ok-text: #7cf0b4; --hud-warn: #f5c13c; --hud-warn-text: #ffd76e; --hud-danger: #ff5a5f; --hud-danger-text: #ff8f8a; --hud-missing: #8b98a6;
+}
 /* SCP Foundation (clinical white on charcoal) */
 .rpgc.theme-scp, .rpgc-wide-box.theme-scp, .rpgc-float.theme-scp, .rpgc-launch.theme-scp {
   --hud-scheme: dark; --hud-bg: #0f1921; --hud-bg-2: #15212b; --hud-glass: #1a2631; --hud-glass-2: #223240; --hud-head: #233343; --hud-field: #15202c; --hud-line: #4d5e6e; --hud-line-soft: #324250; --hud-line-field: #697f94; --hud-text: #eef4fa; --hud-text-2: #b7c6d5; --hud-text-3: #91a6ba; --hud-accent: #e6ebef; --hud-accent-text: #e6ebef; --hud-accent-2: #e6ebef; --hud-strong: #c9d0d8; --hud-on-strong: #0b1016; --hud-track: #324051; --hud-ok: #3ee08c; --hud-ok-text: #7cf0b4; --hud-warn: #f5c13c; --hud-warn-text: #ffd76e; --hud-danger: #ff5a5f; --hud-danger-text: #ff8f8a; --hud-missing: #8b98a6;
@@ -2510,10 +2514,10 @@ export function setup(ctx) {
     // wall: Classroom of the Elite's classroom clock (12 hours, hour and minute hands). crystal: Re:Zero's time crystal, whose
     // light changes with the hour. sundial: Mushoku Tensei, Skyrim, Dark Souls. game: Overlord's YGGDRASIL ring. astrolabe:
     // Harry Potter. digital: SCP. analog: the round 24-hour dial for anything else. All drawn from numbers only.
-    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel'];
+    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel', 'd20'];
     // Every world has a clock of its own; no two share one.
-    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };
-    const DIAL_FACE_OF_THEME = { cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
+    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', bg3: 'd20', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };
+    const DIAL_FACE_OF_THEME = { cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', bg3: 'd20', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
     function dialFace() {
         const s = S() || {};
         if (DIAL_FACES.includes(s.uiDialFace)) return s.uiDialFace;
@@ -2551,6 +2555,19 @@ export function setup(ctx) {
             + ring + `<polygon points="50,10 74,32 68,76 50,90 32,76 26,32" fill="url(#${id})" stroke="#ffffff" stroke-opacity=".7" stroke-width="1"/>`
             + `<path d="M50 10L50 90M26 32L50 44L74 32M32 76L50 44L68 76" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width=".8"/>`
             + `<polygon points="50,14 60,26 50,40 40,26" fill="#ffffff" opacity=".35"/></svg>`;
+    }
+    /** Baldur's Gate 3's d20: the face glows with the light of the hour and the ring counts the hours, as the crystal does. */
+    const D20_LIGHT = { night: ['#8a6cff', '#1e1538'], dawn: ['#ffd27a', '#b5562a'], morning: ['#ffeeb0', '#d9a441'], noon: ['#fff8dc', '#f0c35a'], afternoon: ['#ffd08a', '#c98a2e'], evening: ['#f08a6a', '#7a2f5a'], dusk: ['#b98cff', '#3b2466'] };
+    function d20Svg(n, label) {
+        const part = skyPart(n.minute), [ca, cb] = D20_LIGHT[part];
+        const hour = Math.floor(n.minute / 60) % 24;
+        let ring = '';
+        for (let i = 0; i < 24; i++) { const [x, y] = P2(45, (i * 15 - 90) * Math.PI / 180); ring += `<circle cx="${x}" cy="${y}" r="${i === hour ? 2.4 : 1.2}" fill="${i <= hour ? ca : 'currentColor'}" opacity="${i === hour ? 1 : i < hour ? .7 : .25}"/>`; }
+        const id = 'rpgc-d20-' + part;
+        return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}" style="filter:drop-shadow(0 0 6px ${ca})"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ca}"/><stop offset="1" stop-color="${cb}"/></linearGradient></defs>`
+            + ring + `<polygon points="50,12 82,30 82,66 50,86 18,66 18,30" fill="url(#${id})" stroke="#e0ad52" stroke-width="1.4"/>`
+            + `<path d="M18 30L50 46L82 30M50 12L50 46M50 46L50 86M18 66L50 46L82 66" fill="none" stroke="#ffffff" stroke-opacity=".4" stroke-width=".8"/>`
+            + `<text x="50" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff" opacity=".9">${hour}</text></svg>`;
     }
     /** A stone sundial: by day the shadow lies on the hour line; at night there is only the moon. */
     function sundialSvg(n, label) {
@@ -2822,7 +2839,7 @@ export function setup(ctx) {
         const face = h('div', { class: 'face' + (kind === 'astrolabe' ? ' astro' : '') + ' ' + kind });
         const label = `${n.time}${n.part ? ', ' + String(n.part).replace(/[^\w ,.'-]/g, '') : ''}`;
         if (kind === 'digital') face.appendChild(lcdEl(n));
-        else face.innerHTML = kind === 'astrolabe' ? astroSvg(n, label) : kind === 'wall' ? wallSvg(n, label) : kind === 'crystal' ? crystalSvg(n, label)
+        else face.innerHTML = kind === 'astrolabe' ? astroSvg(n, label) : kind === 'wall' ? wallSvg(n, label) : kind === 'crystal' ? crystalSvg(n, label) : kind === 'd20' ? d20Svg(n, label)
             : kind === 'sundial' ? sundialSvg(n, label) : kind === 'game' ? gameSvg(n, label) : kind === 'rune' ? runeSvg(n, label)
             : kind === 'bonfire' ? bonfireSvg(n, label) : kind === 'pixel' ? pixelSvg(n, label) : svg;
         const took = n.elapsed === null ? null : n.elapsed === 0 ? 'no time' : n.elapsed < 60 ? `${n.elapsed} min` : n.elapsed < 1440 ? `${Math.floor(n.elapsed / 60)} h${n.elapsed % 60 ? ` ${n.elapsed % 60} min` : ''}` : `${Math.floor(n.elapsed / 1440)} d${Math.floor((n.elapsed % 1440) / 60) ? ` ${Math.floor((n.elapsed % 1440) / 60)} h` : ''}`;
@@ -6057,7 +6074,7 @@ export function setup(ctx) {
                     survival: { enabled: false }, health: { enabled: true, depth: 'light' } } } },
         { id: 'w-bg3', name: "Baldur's Gate 3 \u2014 The Sword Coast", hms: true,
             desc: 'HMS always on, with the BG3 HUD read as cards: your sheet (HP, AC, XP, Hit Dice, Inspiration), the Act and Canon, the tadpole and its powers, approval, Dark Urge and pacts. HP is the pool you watch; the HUD owns it in fights. Companions keep approval; the party carries on off screen. Comms off: the story runs on the road, not a phone.',
-            data: { ...HMS_ON, uiTheme: 'host', showDiceDisplay: true, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
+            data: { ...HMS_ON, uiTheme: 'bg3', showDiceDisplay: true, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
                 encounterSettings: { enabled: true, style: 'engine', fateDice: false, companionsMayRefuse: true, difficulty: 'balanced' },
                 hmsSystems: {
                     vitals: { enabled: true, pools: 'HP', healthPools: 'HP', invertedMeters: '', lowPct: 25, criticalPct: 10, showDeltas: true },
@@ -6108,7 +6125,7 @@ export function setup(ctx) {
         { id: 'social', name: 'Social & romance', desc: 'HMS always on. Relationships up front in the hearts layout, party moods and bonds tracked closely, the phone on.',
             data: { ...HMS_ON, 'positions.mode': 'off', 'hmsSystems.comms.enabled': true, 'hmsSystems.relations.enabled': true, 'hmsSystems.relations.layout': 'hearts', 'hmsSystems.party.enabled': true, 'hmsSystems.party.trackBond': true, 'hmsSystems.party.trackMask': true, 'uiTheme': 'sakura' } }
     ];
-    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'],
+    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['bg3', 'Baldur\'s Gate 3'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'],
         ['lantern', 'Lantern (warm, dark)'], ['tidepool', 'Tidepool (teal, dark)'], ['dusk', 'Dusk (plum, dark)'], ['paper', 'Paper (light)'],
         ['dnd', 'D&D'], ['heaven', 'Heaven'], ['horror', 'Horror'], ['hell', 'Hell'], ['space', 'Space'], ['parchment', 'Parchment'], ['midnight', 'Midnight'], ['terminal', 'Terminal'], ['sakura', 'Sakura']];
 
@@ -6206,7 +6223,7 @@ export function setup(ctx) {
             toggle('Easy reading', () => !!s.uiEasyRead, v => { s.uiEasyRead = v; render(); }, 'More air between letters, words and lines, bigger text, and no slanted type. Made for dyslexic readers.'),
             toggle('The day dial', () => s.uiDial !== false, v => { s.uiDial = v; render(); }, 'A small clock at the top of the panel: the time of day, the day, the date, and how long the last reply took in the story.'),
             s.uiDial !== false ? selectRow('Clock face', DIAL_FACES.includes(s.uiDialFace) ? s.uiDialFace : 'auto',
-                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
+                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['d20', 'D20 (Baldur\'s Gate 3)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
             s.uiDial !== false ? selectRow('Sky above the clock', ['off', 'full'].includes(s.uiDialSky) ? s.uiDialSky : 'time',
                 [['off', 'Off'], ['time', 'The sky follows the time of day'], ['full', 'Time, weather and season (asks the model for the weather and the temperature)']], v => { s.uiDialSky = v; saveSettings(); }) : null,
             s.uiDial !== false && s.uiDialSky === 'full' ? toggle('More weather detail', () => s.uiWeatherDetail !== false, v => { s.uiWeatherDetail = v; }, 'With the full sky, the model also gives what the weather feels like, the wind, rain or snow, what comes later and what it does to the scene (about 50 tokens a reply). Press the weather under the clock to read it.') : null,
