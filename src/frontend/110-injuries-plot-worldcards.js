@@ -375,9 +375,9 @@
             if (tl && tl.stations && tl.stations.length) {
                 out.push(h('div', { class: 'rpgc-set' }, h('h4', null, 'Campaign'),
                     h('div', { class: 'rpgc-bg3-track', role: 'list', 'aria-label': 'Campaign: Sagas and Acts' },
-                        ...tl.stations.map(s => h('div', { class: 'rpgc-bg3-st' + (s.current ? ' now' : s.done ? ' done' : ''), role: 'listitem', title: `${s.label}${s.year ? ' \u00B7 ' + s.year + ' DR' : ''} \u00B7 ${s.count} events` },
-                            h('i', { 'aria-hidden': 'true' }), h('span', null, s.label.split(' \u00B7 ')[0]), s.year ? h('small', null, `${s.year} DR`) : null))),
-                    tl.now ? h('p', { class: 'rpgc-note' }, `${tl.eraName}${tl.year ? ' \u00B7 ' + tl.year + ' DR' : ''} \u00B7 event ${tl.progress.done + 1} of ${tl.progress.of}: ${tl.now.name}`) : null));
+                        ...tl.stations.map(s => h('div', { class: 'rpgc-bg3-st' + (s.current ? ' now' : s.done ? ' done' : ''), role: 'listitem', title: `${s.label}${s.name ? ' \u00B7 ' + s.name : ''}${s.year ? ' \u00B7 ' + s.year + ' DR' : ''}${s.count !== null ? ' \u00B7 ' + s.count + ' events' : ''}` },
+                            h('i', { 'aria-hidden': 'true' }), h('span', null, s.label), s.year ? h('small', null, `${s.year} DR`) : null))),
+                    tl.here ? h('p', { class: 'rpgc-note' }, `${tl.eraName}${tl.year ? ' \u00B7 ' + tl.year + ' DR' : ''}${tl.progress ? ` \u00B7 event ${tl.progress.done + 1} of ${tl.progress.of}${tl.now ? ': ' + tl.now.name : ''}` : ''}`) : null));
                 if (tl.events.length) out.push(wDetails('bg3-events-' + tl.here, h('span', null, `${tl.eraName} \u00B7 ${tl.events.length} events`),
                     h('ul', { class: 'rpgc-wlist' }, ...tl.events.map(ev => h('li', { class: 'rpgc-bg3-ev ' + ev.state }, h('b', null, `${ev.code} ${ev.name}`), h('span', { class: 'rpgc-note' }, ` \u2014 ${ev.text}`))))));
             }

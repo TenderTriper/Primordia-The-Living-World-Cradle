@@ -107,9 +107,8 @@ const clocks = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/bg3/can
 const setPool = entries => B.lorePool.set('test-chat', { at: Date.now(), entries });
 setPool(clocks);
 const tlOpen = plain(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud)))).timeline;
-t('campaign: seven stations are the Sagas and Acts in order', () => {
-    assert.deepStrictEqual(tlOpen.stations.map(s => s.key), ['saga1', 'saga2', 'saga3', 'saga4', 'act1', 'act2', 'act3'].slice(0, tlOpen.stations.length));
-    assert.strictEqual(tlOpen.stations.length, 7);
+t('campaign: eight stations are the Sagas, Acts and Epilogue, in order', () => {
+    assert.deepStrictEqual(tlOpen.stations.map(s => s.key), ['saga1', 'saga2', 'saga3', 'saga4', 'act1', 'act2', 'act3', 'epilogue']);
     assert.strictEqual(tlOpen.stations[0].year, 1368); assert.strictEqual(tlOpen.stations[4].year, 1492);
 });
 t('campaign: the opening is Act I, first event, nothing done', () => {
@@ -130,11 +129,27 @@ t('campaign: in Act II, the events before A2-03 are past and the Act I station i
     assert.deepStrictEqual(act2.events.map(e => e.state).slice(0, 4), ['past', 'past', 'now', 'next']);
     assert.ok(act2.stations.find(s => s.key === 'act1').done);
 });
-t('campaign: no lorebook loaded gives no stations and no crash', () => {
+t('campaign: without the lorebook the track still shows, with no events', () => {
     setPool([]);
     const none = plain(B.worldBg3('empty-chat', B.worldLines(B.parseHud(hud)))).timeline;
-    assert.deepStrictEqual(none.stations, []);
+    assert.strictEqual(none.stations.length, 8);
+    assert.strictEqual(none.here, 'act1'); assert.strictEqual(none.stations[4].current, true);
+    assert.deepStrictEqual(none.events, []); assert.strictEqual(none.now, null); assert.strictEqual(none.progress, null);
     setPool(clocks);
+});
+// The user's Act III save: the track must mark Act III, with Sagas I-IV and Act I-II done.
+const hud3 = fs.readFileSync(path.join(__dirname, 'fixtures/bg3/hud_act3.txt'), 'utf8');
+t('campaign: an Act III save marks Act III and the earlier stations done, with or without the lorebook', () => {
+    setPool([]);
+    const bare = plain(B.worldBg3('empty-chat', B.worldLines(B.parseHud(hud3)))).timeline;
+    assert.strictEqual(bare.here, 'act3'); assert.strictEqual(bare.stations[6].current, true);
+    assert.deepStrictEqual(bare.stations.map(s => s.done), [true, true, true, true, true, true, false, false]);
+    assert.strictEqual(bare.year, 1492); assert.strictEqual(bare.eraName, "Act III · Baldur's Gate");
+    setPool(clocks);
+    const full = plain(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud3)))).timeline;
+    assert.strictEqual(full.stations[6].count, 11);
+    assert.strictEqual(full.now.code, 'A3-01');
+    assert.deepStrictEqual(full.progress, { done: 0, of: 11 });
 });
 t('the card shows the Campaign track and the Act\'s events', () => {
     const sec = JSON.stringify(plain(render({ id: 'bg3', label: "Baldur's Gate 3", ...card, timeline: tlOpen })));

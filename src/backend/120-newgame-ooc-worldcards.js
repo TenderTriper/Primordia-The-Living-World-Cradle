@@ -320,6 +320,7 @@ async function arcFix(chatId, value) {
 // Arc 0's one year axis, from the Start Handler: Year -20 to Year 0, where Year 0 is the eve of Arc 1.
 const RZ_ARC0_MARKS = [[-20, 'the oldest start \u2014 the whole world intact'], [-15, 'the Astrea break approaches'], [-10, 'the Oni-village attack'], [-7, 'Emilia\u2019s awakening']];
 const worldLoreTried = new Set();
+const bg3LoreTryAt = new Map();   // chatId -> last lorebook read for BG3's campaign timeline
 const WORLD_COVERS = {
     rezero: ['AUTHORITY', 'DIVINE PROTECTION', 'SPIRIT CONTRACT', 'MENTAL COUNCIL', 'CURSE', 'MAGIC', 'SPIRIT AFFINITY'],
     overlord: ['CLASSES', 'RACIAL LVL', 'SYSTEM', 'WORLD ITEM', 'ADVENTURER', 'WORKER', 'ROLE'],
@@ -468,6 +469,8 @@ function worldSkyrim(chatId, lines) {
  *  lorebook's CANON CLOCK entries. The HUD's Arc line says where you are; the events of that stretch say what is past, now and next. */
 const BG3_ERA_OF_CODE = { BG1: 'saga1', SoD: 'saga2', BG2: 'saga3', ToB: 'saga4', A1: 'act1', A2: 'act2', A3: 'act3', EP: 'epilogue' };
 const BG3_ERAS = [['saga1', 'Saga I'], ['saga2', 'Saga II'], ['saga3', 'Saga III'], ['saga4', 'Saga IV'], ['act1', 'Act I'], ['act2', 'Act II'], ['act3', 'Act III'], ['epilogue', 'Epilogue']];
+const BG3_STATIC = { saga1: ['The Iron Crisis', 1368], saga2: ['Siege of Dragonspear', 1368], saga3: ['Shadows of Amn', 1369], saga4: ['Throne of Bhaal', 1369],
+    act1: ['The Outlands', 1492], act2: ['The Shadow-Cursed Lands', 1492], act3: ["Baldur's Gate", 1492], epilogue: ['', null] };
 const BG3_ERA_HEAD = [['saga1', /SAGA I:/i], ['saga2', /SAGA II:/i], ['saga3', /SAGA III:/i], ['saga4', /SAGA IV:/i], ['act1', /ACT I:/i], ['act2', /ACT II:/i], ['act3', /ACT III:/i], ['epilogue', /EPILOGUE/i]];
 function bg3Timeline(chatId, lines) {
     const pool = lorePool.get(chatId);
@@ -499,16 +502,14 @@ function bg3Timeline(chatId, lines) {
     const dateLine = worldFind(lines, /(?:^|\|\s*)Date:\s*([^|]+)/i);
     const yrNow = dateLine ? (dateLine[1].match(/(\d{4})\s*DR/) || [])[1] : null;
     const hereIdx = here && eras[here] ? eras[here].events.findIndex(ev => ev.codes.includes(code)) : -1;
-    const stations = BG3_ERAS.filter(([k]) => eras[k]).map(([k, label], i, all) => {
-        const cur = k === here, idx = BG3_ERAS.findIndex(([x]) => x === here);
-        const at = BG3_ERAS.findIndex(([x]) => x === k);
-        return { key: k, label: eras[k].name ? `${label} · ${eras[k].name}` : label, year: eras[k].year, count: eras[k].events.length,
-            current: cur, done: idx >= 0 && at < idx };
-    });
+    const idx = BG3_ERAS.findIndex(([x]) => x === here);
+    const stations = BG3_ERAS.map(([k, label], at) => ({ key: k, label, name: eras[k] ? eras[k].name : BG3_STATIC[k][0],
+        year: (eras[k] && eras[k].year) || BG3_STATIC[k][1], count: eras[k] ? eras[k].events.length : null,
+        current: k === here, done: idx >= 0 && at < idx }));
     const now = here && hereIdx >= 0 ? eras[here].events[hereIdx] : null;
     const events = here && eras[here] ? eras[here].events.map((ev, i) => ({ ...ev, state: hereIdx < 0 ? 'next' : i < hereIdx ? 'past' : i === hereIdx ? 'now' : 'next' })) : [];
-    return { stations, here, eraName: here && eras[here] ? `${BG3_ERAS.find(([k]) => k === here)[1]} · ${eras[here].name}` : null,
-        year: yrNow ? Number(yrNow) : null, now, progress: hereIdx >= 0 ? { done: hereIdx, of: eras[here].events.length } : null, events };
+    return { stations, here, eraName: here ? `${BG3_ERAS.find(([k]) => k === here)[1]}${BG3_STATIC[here][0] ? ' · ' + BG3_STATIC[here][0] : ''}` : null,
+        year: yrNow ? Number(yrNow) : null, now, progress: here && eras[here] && hereIdx >= 0 ? { done: hereIdx, of: eras[here].events.length } : null, events };
 }
 /** Baldur's Gate 3: the sheet's HP, AC and XP, the Act and Canon, the tadpole, resources, supplies, approval and urges. */
 function worldBg3(chatId, lines) {
@@ -1038,9 +1039,11 @@ function worldPanel(chatId, chat, st) {
     const lines = worldLines(msg.h);
     const id = worldOf(lines);
     if (!id) return null;
-    if (!lorePool.has(chatId) && !worldLoreTried.has(chatId) && chatId !== SANDBOX_ID) {
+    const bg3Retry = id === 'bg3' && Date.now() - (bg3LoreTryAt.get(chatId) || 0) > 60000;
+    if (!lorePool.has(chatId) && chatId !== SANDBOX_ID && (!worldLoreTried.has(chatId) || bg3Retry)) {
         // With the watch off, the pool only fills on the first side call. Read it once now, then repaint.
-        worldLoreTried.add(chatId);
+        // BG3's campaign timeline needs the Canon Clock entries, so it asks again (once a minute) until they arrive.
+        worldLoreTried.add(chatId); if (id === 'bg3') bg3LoreTryAt.set(chatId, Date.now());
         loreBuildPoolFromApi(chatId).then(list => { if (list && list.length) pushState(chatId).catch(() => {}); }).catch(() => {});
     }
     const out = { id, label: WORLD_LABEL[id] };
