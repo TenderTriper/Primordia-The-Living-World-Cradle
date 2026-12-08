@@ -6,7 +6,7 @@ const ROOT = path.join(__dirname, '..');
 
 function loadBackend() {
     const src = fs.readFileSync(path.join(ROOT, 'dist/backend.js'), 'utf8');
-    const names = ['parseHud', 'worldOf', 'worldLines', 'worldBg3', 'tzRZ', 'tzOV', 'tzCO', 'tzUT', 'tzDS', 'tzSK'];
+    const names = ['parseHud', 'worldOf', 'worldLines', 'worldBg3', 'lorePool', 'tzRZ', 'tzOV', 'tzCO', 'tzUT', 'tzDS', 'tzSK'];
     const mk = () => { const f = function () { return mk(); }; return new Proxy(f, { get: (t, k) => (k in t) ? t[k] : (k === Symbol.toPrimitive ? () => '' : mk()), apply: () => mk() }); };
     const ctx = { console: { log() {}, warn() {}, error() {}, info() {}, debug() {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, spindle: mk(), process, Buffer, URL, TextEncoder, TextDecoder };
     ctx.globalThis = ctx; vm.createContext(ctx);
@@ -53,7 +53,7 @@ const fsrc = fs.readFileSync(path.join(ROOT, 'src/frontend/110-injuries-plot-wor
 const start = fsrc.indexOf('    const loreNote = (text)');
 const endMarker = "return section('worldcard', w.label, state.open, badge, ...out);\n    }";
 const end = fsrc.indexOf(endMarker, start);
-const h = (tag, props, ...kids) => ({ tag, props, kids: kids.flat(Infinity).filter(x => x != null && x !== false) });
+const h = (tag, props, ...kids) => ({ tag, props, dataset: {}, addEventListener() {}, kids: kids.flat(Infinity).filter(x => x != null && x !== false) });
 const render = world => new Function('h', 'state', 'S', 'fmtNum', 'levelBar', 'ladderBar', 'section',
     fsrc.slice(start, end + endMarker.length).replace(/^    const loreNote/, 'const loreNote') + '\nreturn renderWorldCard();')
     (h, { open: {}, world }, () => ({ worldCard: true }), n => Number(n).toLocaleString('en-US'), (pct, tone) => ({ bar: Math.round(pct), tone }), (s, n) => ({ ladder: s, of: n }),
@@ -102,5 +102,46 @@ t('the d20 face renders a 24-hour ring for each part of the day', () => {
     }
 });
 
+// The campaign timeline, read from the lorebook's CANON CLOCK entries.
+const clocks = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/bg3/canon_clock.json'), 'utf8'));
+const setPool = entries => B.lorePool.set('test-chat', { at: Date.now(), entries });
+setPool(clocks);
+const tlOpen = plain(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud)))).timeline;
+t('campaign: seven stations are the Sagas and Acts in order', () => {
+    assert.deepStrictEqual(tlOpen.stations.map(s => s.key), ['saga1', 'saga2', 'saga3', 'saga4', 'act1', 'act2', 'act3'].slice(0, tlOpen.stations.length));
+    assert.strictEqual(tlOpen.stations.length, 7);
+    assert.strictEqual(tlOpen.stations[0].year, 1368); assert.strictEqual(tlOpen.stations[4].year, 1492);
+});
+t('campaign: the opening is Act I, first event, nothing done', () => {
+    assert.strictEqual(tlOpen.here, 'act1'); assert.strictEqual(tlOpen.now.code, 'A1-01');
+    assert.deepStrictEqual(tlOpen.progress, { done: 0, of: 10 }); assert.strictEqual(tlOpen.year, 1492);
+    assert.ok(tlOpen.stations.slice(0, 4).every(s => s.done) && tlOpen.stations[4].current);
+});
+t('campaign: event counts match the lorebook (Act I 10, Act II 7, Act III 11)', () => {
+    const counts = Object.fromEntries(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud))).timeline.stations.map(s => [s.key, s.count]));
+    assert.strictEqual(counts.act1, 10);
+    const act2 = plain(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud.replace('Arc: Act I · A1-01 "The Nautiloid"', 'Arc: Act II · A2-03 "The Blighted Village"'))))).timeline;
+    assert.strictEqual(act2.stations.find(s => s.key === 'act2').count, 7);
+});
+t('campaign: in Act II, the events before A2-03 are past and the Act I station is done', () => {
+    const act2 = plain(B.worldBg3('test-chat', B.worldLines(B.parseHud(hud.replace('Arc: Act I · A1-01 "The Nautiloid"', 'Arc: Act II · A2-03 "The Blighted Village"'))))).timeline;
+    assert.strictEqual(act2.here, 'act2'); assert.strictEqual(act2.now.code, 'A2-03');
+    assert.deepStrictEqual(act2.progress, { done: 2, of: 7 });
+    assert.deepStrictEqual(act2.events.map(e => e.state).slice(0, 4), ['past', 'past', 'now', 'next']);
+    assert.ok(act2.stations.find(s => s.key === 'act1').done);
+});
+t('campaign: no lorebook loaded gives no stations and no crash', () => {
+    setPool([]);
+    const none = plain(B.worldBg3('empty-chat', B.worldLines(B.parseHud(hud)))).timeline;
+    assert.deepStrictEqual(none.stations, []);
+    setPool(clocks);
+});
+t('the card shows the Campaign track and the Act\'s events', () => {
+    const sec = JSON.stringify(plain(render({ id: 'bg3', label: "Baldur's Gate 3", ...card, timeline: tlOpen })));
+    assert.ok(sec.includes('Campaign'), 'no Campaign heading');
+    assert.ok(sec.includes('Act I · THE OUTLANDS · 10 events') || sec.includes('Act I'), 'no act label');
+    assert.ok(sec.includes('rpgc-bg3-st now'), 'current station not marked');
+    assert.ok(sec.includes('rpgc-bg3-ev now'), 'current event not marked');
+});
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

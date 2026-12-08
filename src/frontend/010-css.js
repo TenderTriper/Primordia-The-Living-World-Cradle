@@ -335,6 +335,16 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-arc0 { position: relative; height: 8px; border-radius: 4px; margin: 6px 0; background: linear-gradient(90deg, #3a5a8a, #6b2a3a 50%, #2a2a2a); }
 .rpgc-arc0 i { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--hud-text); }
 .rpgc-arc0 .mark { position: absolute; top: 0; width: 1px; height: 8px; background: rgba(255,255,255,.55); }
+.rpgc-bg3-track { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.rpgc-bg3-st { flex: 1 1 64px; min-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: .8em; opacity: .5; }
+.rpgc-bg3-st i { width: 10px; height: 10px; border-radius: 50%; background: var(--hud-line); display: block; }
+.rpgc-bg3-st.done { opacity: .85; }
+.rpgc-bg3-st.done i { background: var(--hud-ok); }
+.rpgc-bg3-st.now { opacity: 1; font-weight: 600; }
+.rpgc-bg3-st.now i { background: var(--hud-accent); box-shadow: 0 0 6px var(--hud-accent); }
+.rpgc-bg3-st small { color: var(--hud-text-3); }
+.rpgc-bg3-ev.past { opacity: .6; }
+.rpgc-bg3-ev.now { color: var(--hud-accent-text); font-weight: 600; }
 .rpgc-wlist li.past { opacity: .6; }
 .rpgc .rpgc-wrow.legendary .lbl { color: var(--hud-warn-text); }
 .rpgc-spells > summary { cursor: pointer; list-style: none; }

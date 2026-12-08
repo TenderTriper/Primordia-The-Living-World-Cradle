@@ -10581,6 +10581,52 @@ function worldSkyrim(chatId, lines) {
     };
 }
 
+/** The campaign's own timeline for Baldur's Gate 3: the Bhaalspawn Sagas (1368–1369 DR) and the Acts (1492 DR), read from the
+ *  lorebook's CANON CLOCK entries. The HUD's Arc line says where you are; the events of that stretch say what is past, now and next. */
+const BG3_ERA_OF_CODE = { BG1: 'saga1', SoD: 'saga2', BG2: 'saga3', ToB: 'saga4', A1: 'act1', A2: 'act2', A3: 'act3', EP: 'epilogue' };
+const BG3_ERAS = [['saga1', 'Saga I'], ['saga2', 'Saga II'], ['saga3', 'Saga III'], ['saga4', 'Saga IV'], ['act1', 'Act I'], ['act2', 'Act II'], ['act3', 'Act III'], ['epilogue', 'Epilogue']];
+const BG3_ERA_HEAD = [['saga1', /SAGA I:/i], ['saga2', /SAGA II:/i], ['saga3', /SAGA III:/i], ['saga4', /SAGA IV:/i], ['act1', /ACT I:/i], ['act2', /ACT II:/i], ['act3', /ACT III:/i], ['epilogue', /EPILOGUE/i]];
+function bg3Timeline(chatId, lines) {
+    const pool = lorePool.get(chatId);
+    const clocks = pool ? pool.entries.filter(e => /CANON CLOCK/i.test(String(e.content || '').slice(0, 200))) : [];
+    const eras = {};
+    for (const e of clocks) {
+        const text = String(e.content || '');
+        const head = (text.split('\n').find(l => /CANON CLOCK/i.test(l)) || '').replace(/^[#\[\s]+|[\]\s]+$/g, '');
+        const era = (BG3_ERA_HEAD.find(([, re]) => re.test(head)) || [])[0];
+        if (!era) continue;
+        const yr = head.match(/(\d{4})\s*DR/);
+        const name = head.replace(/^.*?(?:SAGA [IV]+|ACT [IV]+|EPILOGUE)\s*:?\s*/i, '').replace(/\s*\(.*$/, '').replace(/^[—–-]\s*/, '').trim();
+        const events = [];
+        for (const l of text.split('\n')) {
+            const m = l.match(/^\s*\d+\.\s*\**\s*((?:[A-Za-z0-9]+-\d{2}(?:\/[A-Za-z0-9]+-\d{2})*)?)\s*(.*)$/);
+            if (!m || !m[2].trim()) continue;
+            const codes = m[1] ? m[1].split('/') : [];
+            const rest = m[2].replace(/\*+/g, '').trim();
+            const sep = rest.match(/^(.+?)\s+[\u2014\u2013-]\s+(.+)$/);
+            const name = sep ? sep[1] : rest.split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:]+$/, '');
+            const body = sep ? sep[2] : rest;
+            events.push({ code: codes[0] || null, codes, name: name.trim(), text: body.trim().slice(0, 240) });
+        }
+        eras[era] = { key: era, name: name || BG3_ERAS.find(([k]) => k === era)[1], year: yr ? Number(yr[1]) : null, events };
+    }
+    const arc = worldFind(lines, /^Arc:\s*(.+)$/i);
+    const code = arc ? (arc[1].match(/\b((?:BG1|SoD|BG2|ToB|A[1-3])-\d{2}|EP(?:-\d{2})?)\b/) || [])[1] || null : null;
+    const here = code ? BG3_ERA_OF_CODE[code.split('-')[0]] || null : null;
+    const dateLine = worldFind(lines, /(?:^|\|\s*)Date:\s*([^|]+)/i);
+    const yrNow = dateLine ? (dateLine[1].match(/(\d{4})\s*DR/) || [])[1] : null;
+    const hereIdx = here && eras[here] ? eras[here].events.findIndex(ev => ev.codes.includes(code)) : -1;
+    const stations = BG3_ERAS.filter(([k]) => eras[k]).map(([k, label], i, all) => {
+        const cur = k === here, idx = BG3_ERAS.findIndex(([x]) => x === here);
+        const at = BG3_ERAS.findIndex(([x]) => x === k);
+        return { key: k, label: eras[k].name ? `${label} · ${eras[k].name}` : label, year: eras[k].year, count: eras[k].events.length,
+            current: cur, done: idx >= 0 && at < idx };
+    });
+    const now = here && hereIdx >= 0 ? eras[here].events[hereIdx] : null;
+    const events = here && eras[here] ? eras[here].events.map((ev, i) => ({ ...ev, state: hereIdx < 0 ? 'next' : i < hereIdx ? 'past' : i === hereIdx ? 'now' : 'next' })) : [];
+    return { stations, here, eraName: here && eras[here] ? `${BG3_ERAS.find(([k]) => k === here)[1]} · ${eras[here].name}` : null,
+        year: yrNow ? Number(yrNow) : null, now, progress: hereIdx >= 0 ? { done: hereIdx, of: eras[here].events.length } : null, events };
+}
 /** Baldur's Gate 3: the sheet's HP, AC and XP, the Act and Canon, the tadpole, resources, supplies, approval and urges. */
 function worldBg3(chatId, lines) {
     const hp = worldFind(lines, /(?:^|\|\s*)HP:\s*([\d,]+)\s*\/\s*([\d,]+)/i);
@@ -10608,7 +10654,8 @@ function worldBg3(chatId, lines) {
         tadpole: tad ? tad[1].trim() : null, powers: powers ? powers[1].trim() : null,
         gold: gold ? worldNum(gold[1]) : null, condition: cond ? cond[1].trim() : null,
         standing: standing ? standing[1].trim() : null, approval: approval ? approval[1].trim() : null,
-        urge: urge ? urge[1].trim() : null, pacts: pacts ? pacts[1].trim() : null
+        urge: urge ? urge[1].trim() : null, pacts: pacts ? pacts[1].trim() : null,
+        timeline: bg3Timeline(chatId, lines)
     };
 }
 

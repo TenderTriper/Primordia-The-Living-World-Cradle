@@ -371,6 +371,16 @@
                 w.level !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, String(w.level)), h('span', null, 'level')) : null,
                 w.ac !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, String(w.ac)), h('span', null, 'armour class')) : null,
                 w.gold !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, fmtNum(w.gold)), h('span', null, 'gold')) : null));
+            const tl = w.timeline;
+            if (tl && tl.stations && tl.stations.length) {
+                out.push(h('div', { class: 'rpgc-set' }, h('h4', null, 'Campaign'),
+                    h('div', { class: 'rpgc-bg3-track', role: 'list', 'aria-label': 'Campaign: Sagas and Acts' },
+                        ...tl.stations.map(s => h('div', { class: 'rpgc-bg3-st' + (s.current ? ' now' : s.done ? ' done' : ''), role: 'listitem', title: `${s.label}${s.year ? ' \u00B7 ' + s.year + ' DR' : ''} \u00B7 ${s.count} events` },
+                            h('i', { 'aria-hidden': 'true' }), h('span', null, s.label.split(' \u00B7 ')[0]), s.year ? h('small', null, `${s.year} DR`) : null))),
+                    tl.now ? h('p', { class: 'rpgc-note' }, `${tl.eraName}${tl.year ? ' \u00B7 ' + tl.year + ' DR' : ''} \u00B7 event ${tl.progress.done + 1} of ${tl.progress.of}: ${tl.now.name}`) : null));
+                if (tl.events.length) out.push(wDetails('bg3-events-' + tl.here, h('span', null, `${tl.eraName} \u00B7 ${tl.events.length} events`),
+                    h('ul', { class: 'rpgc-wlist' }, ...tl.events.map(ev => h('li', { class: 'rpgc-bg3-ev ' + ev.state }, h('b', null, `${ev.code} ${ev.name}`), h('span', { class: 'rpgc-note' }, ` \u2014 ${ev.text}`))))));
+            }
             if (w.hp) out.push(wRow('HP', levelBar(Math.min(100, w.hp.cur / Math.max(1, w.hp.max) * 100), w.hp.cur * 4 <= w.hp.max ? 'critical' : 'ok'), h('span', { class: 'val' }, `${fmtNum(w.hp.cur)} / ${fmtNum(w.hp.max)}`)));
             if (w.xp) out.push(wRow('XP', h('span', { class: 'val' }, `${fmtNum(w.xp.cur)} / ${fmtNum(w.xp.max)}`)));
             if (w.arc) out.push(wRow('Act', h('b', null, w.arc)));
