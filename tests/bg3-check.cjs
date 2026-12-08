@@ -1,0 +1,76 @@
+// Baldur's Gate 3 (HMS Lite 2.7) support: detection, the world card's data, the card's rendering, and no change
+// for the six other worlds whose HUD generators ship in the backend. Run from the repo root:  node tests/bg3-check.cjs
+// Loads dist/backend.js in a VM with a stub spindle, the same way the panel's backend runs. Needs no network.
+const fs = require('fs'), vm = require('vm'), path = require('path'), assert = require('assert');
+const ROOT = path.join(__dirname, '..');
+
+function loadBackend() {
+    const src = fs.readFileSync(path.join(ROOT, 'dist/backend.js'), 'utf8');
+    const names = ['parseHud', 'worldOf', 'worldLines', 'worldBg3', 'tzRZ', 'tzOV', 'tzCO', 'tzUT', 'tzDS', 'tzSK'];
+    const mk = () => { const f = function () { return mk(); }; return new Proxy(f, { get: (t, k) => (k in t) ? t[k] : (k === Symbol.toPrimitive ? () => '' : mk()), apply: () => mk() }); };
+    const ctx = { console: { log() {}, warn() {}, error() {}, info() {}, debug() {} }, setTimeout, clearTimeout, setInterval: () => 0, clearInterval() {}, spindle: mk(), process, Buffer, URL, TextEncoder, TextDecoder };
+    ctx.globalThis = ctx; vm.createContext(ctx);
+    vm.runInContext(src + '\n;globalThis.__exp={' + names.map(n => `${n}:(typeof ${n}!=="undefined"?${n}:undefined)`).join(',') + '};', ctx, { timeout: 30000 });
+    return ctx.__exp;
+}
+const B = loadBackend();
+// Cross-realm objects: compare as JSON so prototypes from the VM do not matter.
+const plain = x => JSON.parse(JSON.stringify(x));
+
+const hud = fs.readFileSync(path.join(__dirname, 'fixtures/bg3/hud_opening.txt'), 'utf8');
+let pass = 0, fail = 0;
+const t = (name, fn) => { try { fn(); pass++; console.log('PASS', name); } catch (e) { fail++; console.log('FAIL', name, '-', e.message.split('\n')[0]); } };
+
+t('the opening HUD is detected as bg3', () => assert.strictEqual(B.worldOf(B.worldLines(B.parseHud(hud))), 'bg3'));
+const card = plain(B.worldBg3(null, B.worldLines(B.parseHud(hud))));
+t('level, armour class, gold', () => { assert.strictEqual(card.level, 1); assert.strictEqual(card.ac, 12); assert.strictEqual(card.gold, 0); });
+t('HP and XP pairs', () => { assert.deepStrictEqual(card.hp, { cur: 10, max: 10 }); assert.deepStrictEqual(card.xp, { cur: 0, max: 300 }); });
+t('hit dice and inspiration', () => { assert.deepStrictEqual(card.hitDice, { cur: 1, max: 1 }); assert.deepStrictEqual(card.inspiration, { cur: 0, max: 1 }); });
+t('act, canon, difficulty', () => { assert.strictEqual(card.arc, 'Act I · A1-01 "The Nautiloid"'); assert.strictEqual(card.canon, 'Keep'); assert.strictEqual(card.difficulty, 'Balanced'); });
+t('tadpole, condition, standing', () => { assert.strictEqual(card.tadpole, 'Dormant'); assert.strictEqual(card.powers, 'none'); assert.strictEqual(card.condition, 'Healthy'); assert.match(card.standing, /^Githyanki/); });
+t('optional rows absent in the opening', () => { assert.strictEqual(card.approval, null); assert.strictEqual(card.urge, null); assert.strictEqual(card.pacts, null); });
+
+const mid = `### WORLD STATE ###\nDay: 14 | Date: 3 Kythorn, 1492 DR | Time: 21:05 (Evening) | Weather: Rain\n◆ Baldur's Gate → Lower City → Blighted Village\nArc: Act II · A2-03 "The Blighted Village"\nGame Mode: Canon Run | Canon: Change | Difficulty: Tactical | Narrative: Strict Agency\nRole: Tav · Level 4\nHealth: 38/44 | HP: 38/44 | AC: 16 | Level: 4 | XP: 2,700/6,500\nResources: Hit Dice — 3/4 | Inspiration — 1/1\nTadpole: Awakened | Powers: Mind Blast, Levitate | Call: Loud\nSupplies: Rations — 6 · Gold — 412 · Potions — 2\nApproval: Shadowheart 40 · Lae'zel -10\nDark Urge: Bloodlust 2/6\nPacts: Mephistopheles (Hellfire pact)\nStanding: Flaming Fist — Friendly\nCondition: Poisoned\n***`;
+const midLines = B.worldLines(B.parseHud(mid));
+const c2 = plain(B.worldBg3(null, midLines));
+t('mid-game HUD is detected as bg3', () => assert.strictEqual(B.worldOf(midLines), 'bg3'));
+t('mid-game HP and XP with thousands separators', () => { assert.deepStrictEqual(c2.hp, { cur: 38, max: 44 }); assert.deepStrictEqual(c2.xp, { cur: 2700, max: 6500 }); });
+t('gold from a middle-dot supplies line', () => assert.strictEqual(c2.gold, 412));
+t('approval, Dark Urge, pacts, condition', () => { assert.strictEqual(c2.approval, "Shadowheart 40 · Lae'zel -10"); assert.strictEqual(c2.urge, 'Bloodlust 2/6'); assert.strictEqual(c2.pacts, 'Mephistopheles (Hellfire pact)'); assert.strictEqual(c2.condition, 'Poisoned'); });
+t('mid-game resources', () => { assert.deepStrictEqual(c2.hitDice, { cur: 3, max: 4 }); assert.deepStrictEqual(c2.inspiration, { cur: 1, max: 1 }); });
+t('a lone Canon line is not enough to call it bg3', () => assert.strictEqual(B.worldOf(['Canon: Keep', 'Level: 3']), null));
+
+const fixtures = { tzRZ: 'rezero', tzOV: 'overlord', tzCO: 'cote', tzUT: 'undertale', tzDS: 'darksouls', tzSK: 'skyrim' };
+for (const [gen, id] of Object.entries(fixtures)) {
+    t(`other world unchanged: ${id}`, () => {
+        const txt = B[gen]('X', 'Y', 'Z', {});
+        assert.strictEqual(B.worldOf(B.worldLines(B.parseHud(txt))), id);
+    });
+}
+
+// The frontend card: run the real renderWorldCard source with a stub UI kit.
+const fsrc = fs.readFileSync(path.join(ROOT, 'src/frontend/110-injuries-plot-worldcards.js'), 'utf8');
+const start = fsrc.indexOf('    const loreNote = (text)');
+const endMarker = "return section('worldcard', w.label, state.open, badge, ...out);\n    }";
+const end = fsrc.indexOf(endMarker, start);
+const h = (tag, props, ...kids) => ({ tag, props, kids: kids.flat(Infinity).filter(x => x != null && x !== false) });
+const render = world => new Function('h', 'state', 'S', 'fmtNum', 'levelBar', 'ladderBar', 'section',
+    fsrc.slice(start, end + endMarker.length).replace(/^    const loreNote/, 'const loreNote') + '\nreturn renderWorldCard();')
+    (h, { open: {}, world }, () => ({ worldCard: true }), n => Number(n).toLocaleString('en-US'), (pct, tone) => ({ bar: Math.round(pct), tone }), (s, n) => ({ ladder: s, of: n }),
+        (key, title, open, badge, ...items) => ({ section: key, title, badge, items }));
+t('the BG3 card renders with its title and level badge', () => {
+    const sec = plain(render({ id: 'bg3', label: "Baldur's Gate 3", ...card }));
+    assert.strictEqual(sec.section, 'worldcard'); assert.strictEqual(sec.title, "Baldur's Gate 3"); assert.strictEqual(sec.badge, 'Level 1');
+    const s = JSON.stringify(sec);
+    for (const x of ['10 / 10', '0 / 300', 'Act I · A1-01', 'Keep', 'Balanced', 'Dormant', 'Healthy', 'Githyanki', 'Hit Dice 1 / 1', 'Inspiration 0 / 1']) assert.ok(s.includes(x), 'missing: ' + x);
+    assert.ok(!s.includes('Dark Urge') && !s.includes('Pacts'), 'optional rows must not show in the opening');
+});
+t('the mid-game card shows urge, pacts, approval and a critical HP bar', () => {
+    const s = JSON.stringify(plain(render({ id: 'bg3', label: "Baldur's Gate 3", ...c2 })));
+    for (const x of ['Dark Urge', 'Bloodlust 2/6', 'Pacts', 'Mephistopheles', 'Approval', '38 / 44', '"tone":"ok"']) assert.ok(s.includes(x), 'missing: ' + x);
+    const low = JSON.stringify(plain(render({ id: 'bg3', label: 'x', ...c2, hp: { cur: 3, max: 44 } })));
+    assert.ok(low.includes('"tone":"critical"'), 'HP at or below a quarter should be critical');
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

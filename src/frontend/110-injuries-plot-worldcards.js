@@ -366,6 +366,23 @@
             if (w.gold !== null) out.push(wRow('Gold', h('b', null, `${fmtNum(w.gold)} septims`)));
             if (w.carry) out.push(h('div', { class: 'rpgc-wrow' }, h('span', { class: 'lbl' }, 'Carry weight'), levelBar(Math.min(100, w.carry.cur / Math.max(1, w.carry.max) * 100), w.carry.cur > w.carry.max ? 'critical' : 'ok'), h('span', { class: 'val' }, `${fmtNum(w.carry.cur)} / ${fmtNum(w.carry.max)}${w.carry.cur > w.carry.max ? ' \u00B7 over-encumbered' : ''}`)));
             for (const a of w.afflictions) out.push(h('p', { class: 'rpgc-status warning' }, a));
+        } else if (w.id === 'bg3') {
+            out.push(h('div', { class: 'rpgc-wgrid' },
+                w.level !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, String(w.level)), h('span', null, 'level')) : null,
+                w.ac !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, String(w.ac)), h('span', null, 'armour class')) : null,
+                w.gold !== null ? h('div', { class: 'rpgc-wstat' }, h('b', null, fmtNum(w.gold)), h('span', null, 'gold')) : null));
+            if (w.hp) out.push(wRow('HP', levelBar(Math.min(100, w.hp.cur / Math.max(1, w.hp.max) * 100), w.hp.cur * 4 <= w.hp.max ? 'critical' : 'ok'), h('span', { class: 'val' }, `${fmtNum(w.hp.cur)} / ${fmtNum(w.hp.max)}`)));
+            if (w.xp) out.push(wRow('XP', h('span', { class: 'val' }, `${fmtNum(w.xp.cur)} / ${fmtNum(w.xp.max)}`)));
+            if (w.arc) out.push(wRow('Act', h('b', null, w.arc)));
+            if (w.canon || w.difficulty) out.push(wRow('Canon', ...[w.canon, w.difficulty].filter(Boolean).map(x => h('span', { class: 'rpgc-chip' }, x))));
+            if (w.tadpole || w.powers) out.push(wRow('Tadpole', w.tadpole ? h('span', { class: 'rpgc-chip' }, w.tadpole) : null, w.powers ? h('span', { class: 'rpgc-note' }, w.powers) : null));
+            const res = [w.hitDice ? `Hit Dice ${w.hitDice.cur} / ${w.hitDice.max}` : null, w.inspiration ? `Inspiration ${w.inspiration.cur} / ${w.inspiration.max}` : null].filter(Boolean).join(' \u00B7 ');
+            if (res) out.push(wRow('Resources', res));
+            if (w.condition) out.push(wRow('Condition', h('span', { class: 'rpgc-chip' }, w.condition)));
+            if (w.standing) out.push(wRow('Standing', h('span', { class: 'rpgc-chip' }, w.standing)));
+            if (w.approval) out.push(wRow('Approval', w.approval));
+            if (w.urge) out.push(wRow('Dark Urge', w.urge));
+            if (w.pacts) out.push(wRow('Pacts', w.pacts));
         }
         if (!out.length) return null;
         const badge = w.id === 'rezero' ? (w.deaths !== null ? `${w.deaths} death${w.deaths === 1 ? '' : 's'}` : w.theater ? 'Theater' : null)
@@ -376,6 +393,7 @@
             : w.id === 'undertale' ? (w.lv !== null ? `LV ${w.lv}` : null)
             : w.id === 'darksouls' ? (w.souls !== null ? `${fmtNum(w.souls)} souls` : null)
             : w.id === 'skyrim' ? (w.level !== null ? `Level ${w.level}` : null)
+            : w.id === 'bg3' ? (w.level !== null ? `Level ${w.level}` : null)
             : (w.year !== null ? `K. ${w.year}` : null);
         return section('worldcard', w.label, state.open, badge, ...out);
     }

@@ -10581,6 +10581,37 @@ function worldSkyrim(chatId, lines) {
     };
 }
 
+/** Baldur's Gate 3: the sheet's HP, AC and XP, the Act and Canon, the tadpole, resources, supplies, approval and urges. */
+function worldBg3(chatId, lines) {
+    const hp = worldFind(lines, /(?:^|\|\s*)HP:\s*([\d,]+)\s*\/\s*([\d,]+)/i);
+    const xp = worldFind(lines, /(?:^|\|\s*)XP:\s*([\d,]+)\s*\/\s*([\d,]+)/i);
+    const hd = worldFind(lines, /Hit Dice\s*[—–-]\s*(\d+)\s*\/\s*(\d+)/i);
+    const insp = worldFind(lines, /Inspiration\s*[—–-]\s*(\d+)\s*\/\s*(\d+)/i);
+    const lvl = worldFind(lines, /(?:^|\|\s*)Level:\s*(\d+)/i);
+    const ac = worldFind(lines, /(?:^|\|\s*)AC:\s*(\d+)/i);
+    const arc = worldFind(lines, /^Arc:\s*(.+)$/i);
+    const canon = worldFind(lines, /(?:^|\|\s*)Canon:\s*([^|]+)/i);
+    const diff = worldFind(lines, /(?:^|\|\s*)Difficulty:\s*([^|]+)/i);
+    const tad = worldFind(lines, /^Tadpole:\s*([^|]+)/i);
+    const powers = worldFind(lines, /(?:^|\|\s*)Powers:\s*([^|]+)/i);
+    const gold = worldFind(lines, /(?:^|[|·]\s*)Gold\s*[—–-]\s*([\d,]+)/i);
+    const cond = worldFind(lines, /^Condition:\s*(.+)$/i);
+    const standing = worldFind(lines, /^Standing:\s*(.+)$/i);
+    const approval = worldFind(lines, /(?:^|\|\s*)Approval:\s*([^|]+)/i);
+    const urge = worldFind(lines, /^Dark Urges?:\s*(.+)$/i);
+    const pacts = worldFind(lines, /^Pacts?:\s*(.+)$/i);
+    const pair = m => m ? { cur: worldNum(m[1]), max: worldNum(m[2]) } : null;
+    return {
+        level: lvl ? Number(lvl[1]) : null, ac: ac ? Number(ac[1]) : null,
+        hp: pair(hp), xp: pair(xp), hitDice: pair(hd), inspiration: pair(insp),
+        arc: arc ? arc[1].trim() : null, canon: canon ? canon[1].trim() : null, difficulty: diff ? diff[1].trim() : null,
+        tadpole: tad ? tad[1].trim() : null, powers: powers ? powers[1].trim() : null,
+        gold: gold ? worldNum(gold[1]) : null, condition: cond ? cond[1].trim() : null,
+        standing: standing ? standing[1].trim() : null, approval: approval ? approval[1].trim() : null,
+        urge: urge ? urge[1].trim() : null, pacts: pacts ? pacts[1].trim() : null
+    };
+}
+
 /** Does this HUD belong to a story where time can run backwards (Return by Death, Undertale's SAVE and RESET)? */
 function hudCanRewind(hud) {
     if (!hud) return false;
@@ -10595,7 +10626,7 @@ const WORLD_STANDARD_ISSUE = {
         note: 'Standard issue. The bot assumes every student carries these and puts one on the HUD only when something happens to it (confiscated, cracked, torn).' }
 };
 function worldStandardIssue(hud) { try { return hud ? WORLD_STANDARD_ISSUE[worldOf(worldLines(hud))] || null : null; } catch { return null; } }
-const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter' };
+const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter', bg3: "Baldur's Gate 3" };
 const RZ_RANKS = ['Lesser', 'Quasi', 'Full', 'Great', 'Sovereign'];
 const MT_MARTIAL = ['Beginner', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
 const MT_MAGIC = ['Elementary', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
@@ -10616,6 +10647,7 @@ function worldOf(lines) {
         darksouls: 2 * /(^|\|\s*)Souls:\s*[\d,]+/m.test(t) + /Estus/i.test(t) + /^(Bonfire|Last Bonfire):/m.test(t) + /Humanity:|Hollowing|\bEmbered\b/i.test(t) + 2 * /Lordran|Lothric|Drangleic|Firelink|Age of Fire|Kiln of the First Flame/i.test(t),
         scp: 2 * /^Weissnacht:/m.test(t) + /^The Coin:/m.test(t) + /^(Household|Team):/m.test(t) + /\bSCP-\d{3,4}\b|\bFoundation\b|#4666\d+/i.test(t),
         potter: 2 * /^House Points:/m.test(t) + /^Wand:/m.test(t) + /^Studies:/m.test(t) + 2 * /The Wizarding World/i.test(t) + /^Year \d\s*\/\s*7\b|\bHogwarts\b|\bHouse:\s*(Gryffindor|Hufflepuff|Ravenclaw|Slytherin|Unsorted)\b/im.test(t),
+        bg3: 2 * /^Tadpole:/m.test(t) + /^Canon:|\bIllithid\b|Nautiloid|Githyanki|Dark Urge/i.test(t) + 2 * /Baldur'?s Gate|Forgotten Realms|Faer[uú]n|Avernus|Sword Coast/i.test(t) + /^Arc: Act (?:I{1,3}|EP)\b/m.test(t),
         skyrim: 2 * /\bMagicka\b/i.test(t) + /Dragon Souls:/i.test(t) + /^Shouts?:/m.test(t) + /Standing Stone/i.test(t) + 2 * /\bSkyrim\b|Tamriel|Whiterun|Solitude|Windhelm|Riften|Markarth/i.test(t)
     };
     let best = null, top = 1;
@@ -11091,6 +11123,7 @@ function worldPanel(chatId, chat, st) {
     else if (id === 'potter') Object.assign(out, worldPotter(chatId, lines));
     else if (id === 'darksouls') Object.assign(out, worldDarkSouls(chatId, lines));
     else if (id === 'skyrim') Object.assign(out, worldSkyrim(chatId, lines));
+    else if (id === 'bg3') Object.assign(out, worldBg3(chatId, lines));
     // A D&D character sheet some Re:Zero modes print: the D&D card reads it instead of your own numbers.
     const sheet = worldFind(lines, /^\[D&D CHARACTER SHEET\]$/i) ? worldDndSheet(lines) : null;
     if (sheet) out.dndSheet = sheet;
@@ -16918,7 +16951,7 @@ const HL_ZONES = [
     ['l_wing', 'Left wing', 'wing'], ['r_wing', 'Right wing', 'wing'], ['tail', 'Tail', 'tail'],
 ];
 const HL_ZONE = Object.fromEntries(HL_ZONES.map(([id, label, group]) => [id, { id, label, group }]));
-const HL_GAME_WORLDS = new Set(['overlord', 'skyrim', 'darksouls', 'undertale']);
+const HL_GAME_WORLDS = new Set(['overlord', 'skyrim', 'darksouls', 'undertale', 'bg3']);
 const HL_DEPTH = {
     // None tracks only the wounds; Custom starts from Medium and every switch is set by hand
     none: { locks: false, hygiene: false, blood: false, sleep: false, stamina: false, food: false, stress: false, strain: false, sanity: false, temp: false, sickness: false },
