@@ -17,7 +17,7 @@ const HL_ZONES = [
     ['l_wing', 'Left wing', 'wing'], ['r_wing', 'Right wing', 'wing'], ['tail', 'Tail', 'tail'],
 ];
 const HL_ZONE = Object.fromEntries(HL_ZONES.map(([id, label, group]) => [id, { id, label, group }]));
-const HL_GAME_WORLDS = new Set(['overlord', 'skyrim', 'darksouls', 'undertale']);
+const HL_GAME_WORLDS = new Set(['overlord', 'skyrim', 'darksouls', 'undertale', 'bg3']);
 const HL_DEPTH = {
     // None tracks only the wounds; Custom starts from Medium and every switch is set by hand
     none: { locks: false, hygiene: false, blood: false, sleep: false, stamina: false, food: false, stress: false, strain: false, sanity: false, temp: false, sickness: false },
