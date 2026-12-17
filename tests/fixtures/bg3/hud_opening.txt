@@ -1,0 +1,20 @@
+### WORLD STATE ###
+Day: 1 | Date: 20 Eleasis, 1492 DR | Time: 04:12 (Night) | Weather: Hellfire skies, ash storm
+◆ Avernus → Nautiloid → Pod Chamber → Your Pod
+Arc: Act I · A1-01 "The Nautiloid"
+Game Mode: Canon Run | Canon: Keep | Difficulty: Balanced | Narrative: Strict Agency
+Role: Tav · (your persona) · Level 1 · (class from your persona)
+Health: 100/100 | HP: 10/10 | AC: 12 | Level: 1 | XP: 0/300
+Stats: (from your persona; the standard array 15, 14, 13, 12, 10, 8 if it gives none)
+Resources: Hit Dice — 1/1 | Inspiration — 0/1
+Tadpole: Dormant | Powers: none | Call: Silent
+Condition: Healthy
+Skills: (from your persona)
+Languages: Common (Native)
+Equipment: none — stripped by the illithids
+Supplies: Rations — none · Water — none · Gold — 0 · Potions — 0 · Scrolls — 0 · Ammo — none
+Next Canon Event: A githyanki warrior fights her way through the ship — the next chamber
+Countdown: The Nautiloid's flight — minutes before it tears apart
+Standing: Githyanki — Hostile · Mind Flayers — prey
+Quests: Escape the Nautiloid — active
+Thread: Can you get out of the pod before the ship comes apart?

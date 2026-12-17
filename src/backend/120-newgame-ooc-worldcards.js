@@ -320,6 +320,7 @@ async function arcFix(chatId, value) {
 // Arc 0's one year axis, from the Start Handler: Year -20 to Year 0, where Year 0 is the eve of Arc 1.
 const RZ_ARC0_MARKS = [[-20, 'the oldest start \u2014 the whole world intact'], [-15, 'the Astrea break approaches'], [-10, 'the Oni-village attack'], [-7, 'Emilia\u2019s awakening']];
 const worldLoreTried = new Set();
+const bg3LoreTryAt = new Map();   // chatId -> last lorebook read for BG3's campaign timeline
 const WORLD_COVERS = {
     rezero: ['AUTHORITY', 'DIVINE PROTECTION', 'SPIRIT CONTRACT', 'MENTAL COUNCIL', 'CURSE', 'MAGIC', 'SPIRIT AFFINITY'],
     overlord: ['CLASSES', 'RACIAL LVL', 'SYSTEM', 'WORLD ITEM', 'ADVENTURER', 'WORKER', 'ROLE'],
@@ -464,6 +465,84 @@ function worldSkyrim(chatId, lines) {
     };
 }
 
+/** The campaign's own timeline for Baldur's Gate 3: the Bhaalspawn Sagas (1368–1369 DR) and the Acts (1492 DR), read from the
+ *  lorebook's CANON CLOCK entries. The HUD's Arc line says where you are; the events of that stretch say what is past, now and next. */
+const BG3_ERA_OF_CODE = { BG1: 'saga1', SoD: 'saga2', BG2: 'saga3', ToB: 'saga4', A1: 'act1', A2: 'act2', A3: 'act3', EP: 'epilogue' };
+const BG3_ERAS = [['saga1', 'Saga I'], ['saga2', 'Saga II'], ['saga3', 'Saga III'], ['saga4', 'Saga IV'], ['act1', 'Act I'], ['act2', 'Act II'], ['act3', 'Act III'], ['epilogue', 'Epilogue']];
+const BG3_STATIC = { saga1: ['The Iron Crisis', 1368], saga2: ['Siege of Dragonspear', 1368], saga3: ['Shadows of Amn', 1369], saga4: ['Throne of Bhaal', 1369],
+    act1: ['The Outlands', 1492], act2: ['The Shadow-Cursed Lands', 1492], act3: ["Baldur's Gate", 1492], epilogue: ['', null] };
+const BG3_ERA_HEAD = [['saga1', /SAGA I:/i], ['saga2', /SAGA II:/i], ['saga3', /SAGA III:/i], ['saga4', /SAGA IV:/i], ['act1', /ACT I:/i], ['act2', /ACT II:/i], ['act3', /ACT III:/i], ['epilogue', /EPILOGUE/i]];
+function bg3Timeline(chatId, lines) {
+    const pool = lorePool.get(chatId);
+    const clocks = pool ? pool.entries.filter(e => /CANON CLOCK/i.test(String(e.content || '').slice(0, 200))) : [];
+    const eras = {};
+    for (const e of clocks) {
+        const text = String(e.content || '');
+        const head = (text.split('\n').find(l => /CANON CLOCK/i.test(l)) || '').replace(/^[#\[\s]+|[\]\s]+$/g, '');
+        const era = (BG3_ERA_HEAD.find(([, re]) => re.test(head)) || [])[0];
+        if (!era) continue;
+        const yr = head.match(/(\d{4})\s*DR/);
+        const name = head.replace(/^.*?(?:SAGA [IV]+|ACT [IV]+|EPILOGUE)\s*:?\s*/i, '').replace(/\s*\(.*$/, '').replace(/^[—–-]\s*/, '').trim();
+        const events = [];
+        for (const l of text.split('\n')) {
+            const m = l.match(/^\s*\d+\.\s*\**\s*((?:[A-Za-z0-9]+-\d{2}(?:\/[A-Za-z0-9]+-\d{2})*)?)\s*(.*)$/);
+            if (!m || !m[2].trim()) continue;
+            const codes = m[1] ? m[1].split('/') : [];
+            const rest = m[2].replace(/\*+/g, '').trim();
+            const sep = rest.match(/^(.+?)\s+[\u2014\u2013-]\s+(.+)$/);
+            const name = sep ? sep[1] : rest.split(/\s+/).slice(0, 6).join(' ').replace(/[.,;:]+$/, '');
+            const body = sep ? sep[2] : rest;
+            events.push({ code: codes[0] || null, codes, name: name.trim(), text: body.trim().slice(0, 240) });
+        }
+        eras[era] = { key: era, name: name || BG3_ERAS.find(([k]) => k === era)[1], year: yr ? Number(yr[1]) : null, events };
+    }
+    const arc = worldFind(lines, /^Arc:\s*(.+)$/i);
+    const code = arc ? (arc[1].match(/\b((?:BG1|SoD|BG2|ToB|A[1-3])-\d{2}|EP(?:-\d{2})?)\b/) || [])[1] || null : null;
+    const here = code ? BG3_ERA_OF_CODE[code.split('-')[0]] || null : null;
+    const dateLine = worldFind(lines, /(?:^|\|\s*)Date:\s*([^|]+)/i);
+    const yrNow = dateLine ? (dateLine[1].match(/(\d{4})\s*DR/) || [])[1] : null;
+    const hereIdx = here && eras[here] ? eras[here].events.findIndex(ev => ev.codes.includes(code)) : -1;
+    const idx = BG3_ERAS.findIndex(([x]) => x === here);
+    const stations = BG3_ERAS.map(([k, label], at) => ({ key: k, label, name: eras[k] ? eras[k].name : BG3_STATIC[k][0],
+        year: (eras[k] && eras[k].year) || BG3_STATIC[k][1], count: eras[k] ? eras[k].events.length : null,
+        current: k === here, done: idx >= 0 && at < idx }));
+    const now = here && hereIdx >= 0 ? eras[here].events[hereIdx] : null;
+    const events = here && eras[here] ? eras[here].events.map((ev, i) => ({ ...ev, state: hereIdx < 0 ? 'next' : i < hereIdx ? 'past' : i === hereIdx ? 'now' : 'next' })) : [];
+    return { stations, here, eraName: here ? `${BG3_ERAS.find(([k]) => k === here)[1]}${BG3_STATIC[here][0] ? ' · ' + BG3_STATIC[here][0] : ''}` : null,
+        year: yrNow ? Number(yrNow) : null, now, progress: here && eras[here] && hereIdx >= 0 ? { done: hereIdx, of: eras[here].events.length } : null, events };
+}
+/** Baldur's Gate 3: the sheet's HP, AC and XP, the Act and Canon, the tadpole, resources, supplies, approval and urges. */
+function worldBg3(chatId, lines) {
+    const hp = worldFind(lines, /(?:^|\|\s*)HP:\s*([\d,]+)\s*\/\s*([\d,]+)/i);
+    const xp = worldFind(lines, /(?:^|\|\s*)XP:\s*([\d,]+)\s*\/\s*([\d,]+)/i);
+    const hd = worldFind(lines, /Hit Dice\s*[—–-]\s*(\d+)\s*\/\s*(\d+)/i);
+    const insp = worldFind(lines, /Inspiration\s*[—–-]\s*(\d+)\s*\/\s*(\d+)/i);
+    const lvl = worldFind(lines, /(?:^|\|\s*)Level:\s*(\d+)/i);
+    const ac = worldFind(lines, /(?:^|\|\s*)AC:\s*(\d+)/i);
+    const arc = worldFind(lines, /^Arc:\s*(.+)$/i);
+    const canon = worldFind(lines, /(?:^|\|\s*)Canon:\s*([^|]+)/i);
+    const diff = worldFind(lines, /(?:^|\|\s*)Difficulty:\s*([^|]+)/i);
+    const tad = worldFind(lines, /^Tadpole:\s*([^|]+)/i);
+    const powers = worldFind(lines, /(?:^|\|\s*)Powers:\s*([^|]+)/i);
+    const gold = worldFind(lines, /(?:^|[|·]\s*)Gold\s*[—–-]\s*([\d,]+)/i);
+    const cond = worldFind(lines, /^Condition:\s*(.+)$/i);
+    const standing = worldFind(lines, /^Standing:\s*(.+)$/i);
+    const approval = worldFind(lines, /(?:^|\|\s*)Approval:\s*([^|]+)/i);
+    const urge = worldFind(lines, /^Dark Urges?:\s*(.+)$/i);
+    const pacts = worldFind(lines, /^Pacts?:\s*(.+)$/i);
+    const pair = m => m ? { cur: worldNum(m[1]), max: worldNum(m[2]) } : null;
+    return {
+        level: lvl ? Number(lvl[1]) : null, ac: ac ? Number(ac[1]) : null,
+        hp: pair(hp), xp: pair(xp), hitDice: pair(hd), inspiration: pair(insp),
+        arc: arc ? arc[1].trim() : null, canon: canon ? canon[1].trim() : null, difficulty: diff ? diff[1].trim() : null,
+        tadpole: tad ? tad[1].trim() : null, powers: powers ? powers[1].trim() : null,
+        gold: gold ? worldNum(gold[1]) : null, condition: cond ? cond[1].trim() : null,
+        standing: standing ? standing[1].trim() : null, approval: approval ? approval[1].trim() : null,
+        urge: urge ? urge[1].trim() : null, pacts: pacts ? pacts[1].trim() : null,
+        timeline: bg3Timeline(chatId, lines)
+    };
+}
+
 /** Does this HUD belong to a story where time can run backwards (Return by Death, Undertale's SAVE and RESET)? */
 function hudCanRewind(hud) {
     if (!hud) return false;
@@ -478,7 +557,7 @@ const WORLD_STANDARD_ISSUE = {
         note: 'Standard issue. The bot assumes every student carries these and puts one on the HUD only when something happens to it (confiscated, cracked, torn).' }
 };
 function worldStandardIssue(hud) { try { return hud ? WORLD_STANDARD_ISSUE[worldOf(worldLines(hud))] || null : null; } catch { return null; } }
-const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter' };
+const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter', bg3: "Baldur's Gate 3" };
 const RZ_RANKS = ['Lesser', 'Quasi', 'Full', 'Great', 'Sovereign'];
 const MT_MARTIAL = ['Beginner', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
 const MT_MAGIC = ['Elementary', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
@@ -499,6 +578,7 @@ function worldOf(lines) {
         darksouls: 2 * /(^|\|\s*)Souls:\s*[\d,]+/m.test(t) + /Estus/i.test(t) + /^(Bonfire|Last Bonfire):/m.test(t) + /Humanity:|Hollowing|\bEmbered\b/i.test(t) + 2 * /Lordran|Lothric|Drangleic|Firelink|Age of Fire|Kiln of the First Flame/i.test(t),
         scp: 2 * /^Weissnacht:/m.test(t) + /^The Coin:/m.test(t) + /^(Household|Team):/m.test(t) + /\bSCP-\d{3,4}\b|\bFoundation\b|#4666\d+/i.test(t),
         potter: 2 * /^House Points:/m.test(t) + /^Wand:/m.test(t) + /^Studies:/m.test(t) + 2 * /The Wizarding World/i.test(t) + /^Year \d\s*\/\s*7\b|\bHogwarts\b|\bHouse:\s*(Gryffindor|Hufflepuff|Ravenclaw|Slytherin|Unsorted)\b/im.test(t),
+        bg3: 2 * /^Tadpole:/m.test(t) + /^Canon:|\bIllithid\b|Nautiloid|Githyanki|Dark Urge/i.test(t) + 2 * /Baldur'?s Gate|Forgotten Realms|Faer[uú]n|Avernus|Sword Coast/i.test(t) + /^Arc: Act (?:I{1,3}|EP)\b/m.test(t),
         skyrim: 2 * /\bMagicka\b/i.test(t) + /Dragon Souls:/i.test(t) + /^Shouts?:/m.test(t) + /Standing Stone/i.test(t) + 2 * /\bSkyrim\b|Tamriel|Whiterun|Solitude|Windhelm|Riften|Markarth/i.test(t)
     };
     let best = null, top = 1;
@@ -959,9 +1039,11 @@ function worldPanel(chatId, chat, st) {
     const lines = worldLines(msg.h);
     const id = worldOf(lines);
     if (!id) return null;
-    if (!lorePool.has(chatId) && !worldLoreTried.has(chatId) && chatId !== SANDBOX_ID) {
+    const bg3Retry = id === 'bg3' && Date.now() - (bg3LoreTryAt.get(chatId) || 0) > 60000;
+    if (!lorePool.has(chatId) && chatId !== SANDBOX_ID && (!worldLoreTried.has(chatId) || bg3Retry)) {
         // With the watch off, the pool only fills on the first side call. Read it once now, then repaint.
-        worldLoreTried.add(chatId);
+        // BG3's campaign timeline needs the Canon Clock entries, so it asks again (once a minute) until they arrive.
+        worldLoreTried.add(chatId); if (id === 'bg3') bg3LoreTryAt.set(chatId, Date.now());
         loreBuildPoolFromApi(chatId).then(list => { if (list && list.length) pushState(chatId).catch(() => {}); }).catch(() => {});
     }
     const out = { id, label: WORLD_LABEL[id] };
@@ -974,6 +1056,7 @@ function worldPanel(chatId, chat, st) {
     else if (id === 'potter') Object.assign(out, worldPotter(chatId, lines));
     else if (id === 'darksouls') Object.assign(out, worldDarkSouls(chatId, lines));
     else if (id === 'skyrim') Object.assign(out, worldSkyrim(chatId, lines));
+    else if (id === 'bg3') Object.assign(out, worldBg3(chatId, lines));
     // A D&D character sheet some Re:Zero modes print: the D&D card reads it instead of your own numbers.
     const sheet = worldFind(lines, /^\[D&D CHARACTER SHEET\]$/i) ? worldDndSheet(lines) : null;
     if (sheet) out.dndSheet = sheet;

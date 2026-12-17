@@ -5,7 +5,7 @@
 *Formerly RPG Companion HMS Edition. Version 2.9 beta.*
 
 The side panel for the **HMS Living World** bots: Re:Zero, Mushoku Tensei, Classroom of the Elite,
-Overlord, Harry Potter and SCP-4666 (and Undertale, Dark Souls and Skyrim bots). In an HMS chat the bot's WORLD STATE HUD **is** the
+Overlord, Harry Potter and SCP-4666 (and Undertale, Dark Souls, Skyrim and Baldur's Gate 3 bots). In an HMS chat the bot's WORLD STATE HUD **is** the
 tracker: the extension reads it, shows it as cards, guards it, and never asks the model for a competing one.
 
 Made to work with the **HMS Reporter beta** preset.

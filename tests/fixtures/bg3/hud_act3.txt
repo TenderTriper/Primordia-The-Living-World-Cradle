@@ -1,0 +1,27 @@
+### WORLD STATE ###
+Day: 26 | Date: 14 Marpenoth, 1492 DR | Time: 11:40 (Morning) | Weather: Overcast, cool wind off the Chionthar
+◆ Faerûn → Sword Coast → Baldur's Gate → Rivington → Town Crossroads
+Arc: Act III · A3-01 "Rivington"
+Game Mode: Canon Run | Canon: Keep | Difficulty: Honour | Narrative: Strict Agency
+Role: Tav · Human (Custom) · Wizard 20 / Warlock 10 / Paladin 10 (Epic) · Noble
+Health: 100/100 | HP: 675/675 | AC: 24 | Level: 40 | XP: 355,000+
+Stats: STR 30 · DEX 30 · CON 30 · INT 30 · WIS 30 · CHA 30
+Resources: Spell Slots — L1 4/4, L2 3/3, L3 3/3, L4 3/3, L5 3/3, L6 3/3, L7 3/3, L8 3/3, L9 3/3, Pact L5 4/4 | Hit Dice — 40/40 (d6/d8/d10) | Inspiration — 1/1 | Arcane Recovery — 1/1
+Tadpole: Stirring | Powers: none | Call: Whispering
+Condition: Healthy
+Skills: Arcana (Expertise), History (Expertise), Persuasion (Expertise), Insight (Proficient), Religion (Proficient), Intimidation (Proficient)
+Languages: Common (Native), Chondathan (Native), Elvish (Fluent), Infernal (Fluent), Undercommon (Conversational)
+Equipment: Robe of the Archmagi, Staff of Power, Ring of Three Wishes (2 wishes), Ring of Regeneration, magic heavy armour, rapier, herbalism kit
+Supplies: Rations — 6 days · Water — 6 days · Gold — 10,000 pp · Potions — 4 · Scrolls — 7 · Ammo — 60
+Party: Tav — High · Jaheira — High · Astarion — Medium · Karlach — High
+Camp: Shadowheart, Gale, Lae'zel, Wyll, Halsin, Minthara, Scratch · Ketheric's Netherstone (secured)
+Next Canon Event: The Stone Lord's ambushes in Rivington — streets and warehouses
+Countdown: The Netherbrain's call — growing
+Standing: The Remnant — Allied (unknown to most of the party) · Flaming Fist — Friendly · Gortash's Banites — Unaware · Cazador's Spawn — Wary
+Quests: Obtain the Netherstones — Gortash and Orin hold them, active; Cure the Shadow-Cursed Lands — done (Halsin's ritual holds); Save the city from the Elder Brain — active
+[CHANGE: Orin freed from Bhaal in 1491 DR — in effect]
+[BLOODLINE: Netherese Blood — awakened]
+[CURSE: Immortal — in effect]
+[MARK: Mystra — Blessed]
+[TAV: Tav — human wizard 20/warlock 10/paladin 10 · HP 675/675 · approval of Mazaki Adachi 0/100 · curious]
+Thread: The city is a day's walk away, and Jaheira is circling a name she will not say.

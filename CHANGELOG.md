@@ -1,6 +1,12 @@
 # Changelog — Primordia — The Living World Cradle (formerly RPG Companion HMS Edition)
 
 ## Unreleased (after 2.9 beta) — Primordia
+- **Baldur's Gate 3 (HMS Lite 2.7).** The bot is recognised from its `### WORLD STATE ###` HUD (the tadpole, the Act line,
+  Canon, Dark Urge, Pacts). It gets a **Baldur's Gate 3** card: level, armour class, gold, HP and XP, the Act, Canon and
+  difficulty, the tadpole and its powers, Hit Dice and Inspiration, condition, standing, approval, Dark Urge and pacts.
+  HP stays on the panel, as it does for the other D&D worlds. The rest of the HUD (date, place, quests, supplies) shows
+  through the panel's usual lines. Tests: `node tests/bg3-check.cjs`. Nothing in the bot or in your saves changes.
+  spindle.json is 2.9.1.
 - **New name: Primordia — The Living World Cradle.** The panel's header, the drawer tab, the pop-out window, the round
   button, the host's toasts, spindle.json, the README and the guide carry it. Nothing you saved changes: the extension's
   id, settings, chats, `{{rpgc_*}}` macros and everything the model is told stay as they were.
