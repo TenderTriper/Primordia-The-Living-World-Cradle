@@ -79,16 +79,26 @@ function hlZoneOf(text) {
     if (/\b(chest|ribs?|rib cage|thorax|sternum|collarbone|clavicle|lungs?|heart|breast|back|spine|shoulder blade|torso)\b/.test(t)) return pick('chest');
     return { zone: null, sided: false };
 }
+// an amputation that is feared, planned or ruled out: "may need amputation", "has to be amputated"; "amputation likely". One that was done
+// stays done beside such words: "could not be saved and was amputated"
+const HL_AMPUTATION_DONE = /\b(was|were|been|got|had to be)\s+amputated/i;
+const HL_AMPUTATION_AHEAD = /\b(may|might|could|must|should|will|would|needs?|needing|requires?|requiring|risks?|threat\w*|faces|facing|avoid\w*|prevent\w*|pending|ha(s|ve) to|not|no)(\s+\w+){0,6}\s+amputat/i;
+const HL_AMPUTATION_OPEN = /\bamputations?\b[^.,;:]*\b(may|might|could|risk|likely|possible|needed|required|advised|recommended|considered|feared|avoided|averted|prevented|pending|planned|scheduled)\b/i;
+/** True when the words tell of an amputation that has happened. */
+const hlAmputated = (text) => /\bamput(at|ee)/i.test(text) && (HL_AMPUTATION_DONE.test(text) || !(HL_AMPUTATION_AHEAD.test(text) || HL_AMPUTATION_OPEN.test(text)));
+// a lost limb in plain words: "lost his left leg", "left arm gone"; not "lost her left hand's grip", "left leg gone numb"
+const HL_LOST_LIMB = /\blost (?:(?:an?|the|his|her|their|my|your|both|left|right|lower|upper) )*(?:(?:fore)?arms?|hands?|legs?|shins?|thighs?|foot|feet|wings?|tail)\b(?!['’-]|\s+(?:grip|strength|feeling|sensation|function|use|mobility|movement)\b)|\b(?:(?:fore)?arms?|hands?|legs?|shins?|thighs?|foot|feet|wings?|tail) (?:(?:is|are|was|were) )?(?:lost|gone)\s*(?=$|[.,;:()—–-])/;
 /** What kind of harm the words name, and how bad. */
 function hlKindOf(text) {
     const t = String(text || '').toLowerCase();
     // an illness or a poison with no wound in the words is not a wound
-    const woundy = /\b(cut|stab|bite|bitten|wound|gash|slash|lacerat|burn|fractur|broken|bruis|sprain|arrow|bullet|claw|sting)/.test(t);
+    const amputated = hlAmputated(t), woundy = amputated || /\b(cut|stab|bite|bitten|wound|gash|slash|lacerat|burn|fractur|broken|bruis|sprain|arrow|bullet|claw|sting|severed|stump)/.test(t);
     if (!woundy && /\b(food poison|fever|flu|influenza|\bcold\b|caught a cold|cough|pneumonia|plague|disease|illness|sick|nausea|vomit|dysentery|infection of the)/.test(t)) return 'sick';
     if (!woundy && /\b(venom|poison|toxin|envenom|toxic)/.test(t)) return 'venom';
     if (/\b(prosthe|peg leg|hook hand|metal arm|metal leg|artificial (arm|leg|hand|eye)|false (arm|leg|hand|eye)|glass eye|mechanical (arm|leg|hand))/.test(t)) return 'amputated';
-    if (/\b(severed|amputat|cut off|torn off|missing|lost (an? |the |his |her |their )?(arm|hand|fingers?|leg|foot|eye|ear)|stump)\b/.test(t)) return 'amputated';
-    if (/\b(fractur|broken|break|shatter|snapped|crushed|cracked (rib|bone|skull)|malunion|dislocat)/.test(t)) return /dislocat/.test(t) ? 'sprain' : 'fracture';
+    if (amputated || HL_LOST_LIMB.test(t) || /\b(severed|cut off|torn off|missing|lost (an? |the |his |her |their )?(fingers?|eye|ear)|stump)\b/.test(t)) return 'amputated';
+    // W6: a joint out of its socket is its own kind (it was a sprain): it is put back, not splinted
+    if (/\b(fractur|broken|break|shatter|snapped|crushed|cracked (rib|bone|skull)|malunion|dislocat)/.test(t)) return /dislocat/.test(t) ? 'dislocated' : 'fracture';
     if (/\b(sprain|twist|wrench|ligament|torn tendon|tendon)/.test(t)) return 'sprain';
     if (/\b(frostbit|frost-bit)/.test(t)) return 'frostbite';
     if (/\b(burn|scald|sear|scorch|blister|charred)/.test(t)) return 'burn';
@@ -113,7 +123,7 @@ function hlSevOf(text, kind, given = null) {
     return { fracture: 2, amputated: 3, internal: 2, deep: 2, lodged: 2, bruise: 0, strain: 0 }[kind] ?? 1;
 }
 const HL_BLEEDS = new Set(['cut', 'deep', 'bite', 'lodged', 'amputated']);
-const HL_PAIN = { cut: [6, 12, 22, 35], deep: [10, 18, 28, 40], bite: [8, 14, 24, 36], lodged: [12, 20, 30, 42], fracture: [15, 25, 35, 45], sprain: [6, 12, 18, 26],
+const HL_PAIN = { cut: [6, 12, 22, 35], deep: [10, 18, 28, 40], bite: [8, 14, 24, 36], lodged: [12, 20, 30, 42], fracture: [15, 25, 35, 45], sprain: [6, 12, 18, 26], dislocated: [10, 18, 26, 36],
     burn: [8, 18, 32, 50], frostbite: [6, 14, 26, 40], internal: [12, 22, 35, 50], bruise: [2, 5, 9, 14], strain: [3, 6, 10, 14], concussion: [6, 12, 20, 30],
     amputated: [30, 35, 40, 45], infection: [8, 14, 22, 32], other: [4, 8, 14, 20], sick: [3, 6, 10, 16], venom: [6, 12, 20, 30] };
 // the arteries that kill fastest when opened, and where they run
@@ -149,11 +159,31 @@ const HL_PROS = [[/\bpeg leg|\bpeg\b/, 'peg leg', { leg: 0.55, arm: 0.2 }], [/\b
 /** A limb that is gone but replaced: "peg leg", "metal arm" (Kenshi, RimWorld). */
 function hlProstheticOf(text) { const t = String(text || '').toLowerCase(); const hit = HL_PROS.find(([re]) => re.test(t)); return hit ? { kind: hit[1], f: hit[2], broken: /\b(broken|cracked|jammed|damaged|needs? repair)\b/.test(t) } : null; }
 
+// words that take only a piece: a chunk of flesh, the tip of a tail; and the head itself lost, not something on it
+const HL_SCRAP = /\b(chunks?|pieces?|patch(es)?|strips?|bits?) of\b|\btip\b|\b(missing|lost|torn off)\s+(flesh|skin|feathers?|scales?)\b/i;
+const HL_HEAD_OFF = /\b(behead\w*|decapitat\w*|severed head|head (was |is )?(severed|(cut|chopped|torn|ripped|taken|struck) off)(?!\s+((an?|the|his|her|their|left|right)\s+)*(ears?|eyes?|nose|tongue|lips?|jaw|horns?|scalp|tooth|teeth))|head (was |is )?(missing|gone)\s*$|lost (his|her|their|the) head)\b/i;
+// the pieces a body lives on without: losing one is no worse than the words say (an eye, an ear, an organ stays grave)
+const HL_SMALL = /\b(fingers?|fingertips?|fingernails?|thumbs?|pinky|knuckles?|toes?|toenails?|tooth|teeth|fangs?)\b/i;
+/** True when a lost part is only a piece of its zone (an eye, a tooth, a finger, a rib), so the zone itself is still there. */
+function hlIsPiece(zone, words) {
+    if (!zone) return false;
+    if (HL_SCRAP.test(words)) return true;
+    if (/_hand$/.test(zone)) return /\b(fingers?|fingertips?|fingernails?|thumbs?|pinky|knuckles?)\b/i.test(words) && !/\b(all|every)\b[^.,;]*\bfingers?\b/i.test(words);
+    if (/_foot$/.test(zone)) return /\b(toes?|toenails?)\b/i.test(words) && !/\b(all|every)\b[^.,;]*\btoes?\b/i.test(words);
+    if (zone === 'head') return !HL_HEAD_OFF.test(words);
+    return zone !== 'neck' && !hlLimbKey(zone);                          // a rib, an organ: the trunk is never gone; a neck, an arm, a leg, a wing, a tail is
+}
+
 /** One harm on the body, from a HUD wound line or an injury the model reported. */
 function hlAffliction(text, opt = {}) {
-    const z = hlZoneOf(`${opt.where || ''} ${text}`);
-    const kind = opt.kind && HL_PAIN[opt.kind] ? opt.kind : hlKindOf(text);
-    const sev = hlSevOf(text, kind, opt.severity);
+    // opt.zone: a wound moved to another part by hand (C3) is built as the story would have built it on that part: its artery, tourniquet, lost-limb and part flags follow the part
+    const z = opt.zone && HL_ZONE[opt.zone] ? { zone: opt.zone, sided: /^[lr]_/.test(opt.zone) } : hlZoneOf(`${opt.where || ''} ${text}`);
+    const partOk = (re) => !opt.zone || re.test(z.zone);
+    let kind = opt.kind && HL_PAIN[opt.kind] ? opt.kind : hlKindOf(text);
+    // W6: the model's injury kinds (wound, fracture, sprain, burn, internal, other) have no "dislocated": a joint out of its socket arrives as a sprain
+    if (kind === 'sprain' && /dislocat/i.test(text)) kind = 'dislocated';
+    const words = `${opt.where || ''} ${text}`, piece = kind === 'amputated' && hlIsPiece(z.zone, words);
+    const sev = hlSevOf(text, piece && (HL_SMALL.test(words) || HL_SCRAP.test(words)) ? null : kind, opt.severity);
     let state = opt.state || 'raw';
     if (state === 'treated' && kind === 'fracture' && !/\bunset\b/i.test(text)) state = 'splinted';
     if (/\bsplint/i.test(`${text} ${opt.dressing || ''}`) && kind === 'fracture' && state !== 'permanent') state = 'splinted';
@@ -166,15 +196,15 @@ function hlAffliction(text, opt = {}) {
     if (/\bbleed/i.test(text) && !bleed && state === 'raw') bleed = 1;
     // an opened artery, and a lost limb that has been replaced
     const pros = kind === 'amputated' ? hlProstheticOf(`${text} ${opt.where || ''}`) : null;
-    const artery = pros ? null : hlArteryOf(`${opt.where || ''} ${text}`, z.zone, kind, sev, b);
+    const artery = pros ? null : hlArteryOf(words, z.zone, piece ? null : kind, sev, b);
     if (artery && state === 'raw') bleed = 4;
     if (pros) { bleed = 0; state = 'permanent'; }
     const t2 = String(text).toLowerCase();
     return { artery, prosthetic: pros, venom: kind === 'venom' || /\b(venom|poison|toxin|envenom)/.test(t2), sick: kind === 'sick', foodpoison: /food poison/.test(t2),
         blast: /\b(blast|explosi|shockwave|grenade|bomb|thunderclap|concuss)/.test(t2) || kind === 'concussion', key: lockKey(`${opt.where || ''} ${text}`).slice(0, 80), text: String(text).trim(), where: opt.where || '', zone: z.zone, sided: z.sided, kind, sev, state, bleed,
         dressing: (opt.dressing === 'tourniquet' && !hlTourniquetZone(z.zone) ? '' : opt.dressing) || (state === 'treated' || state === 'splinted' ? 'clean' : 'none'), infected: /\binfect|fester/i.test(text), fresh: false,
-        lodged: kind === 'lodged', toe: /\btoes?\b/i.test(text), finger: /\bfingers?|thumb\b/i.test(text), eye: /\beyes?\b/i.test(text), ribs: /\bribs?\b/i.test(text),
-        spine: /\b(spine|spinal|vertebra)/i.test(text), lung: /\b(lung)/i.test(text), source: opt.source || 'sim', since: opt.since ?? null };
+        lodged: kind === 'lodged', toe: /\btoes?\b/i.test(text) && partOk(/_foot$/), finger: /\bfingers?|thumb\b/i.test(text) && partOk(/_hand$/), eye: /\beyes?\b/i.test(text) && partOk(/^head$/), ribs: /\bribs?\b/i.test(text) && partOk(/^chest$/),
+        spine: /\b(spine|spinal|vertebra)/i.test(text) && partOk(/^(neck|chest|stomach|pelvis)$/), lung: /\b(lung)/i.test(text) && partOk(/^chest$/), source: opt.source || 'sim', since: opt.since ?? null, ...(/\b(gangren|necros|necrot)/i.test(text) ? { necrotic: true } : {}), ...(piece ? { piece: true } : {}) };   // W2: necrotic is a flag (Q7), never a kind: the wound keeps its kind
 }
 
 // Conditions on the HUD that read as the body's meters (the Re:Zero condition lorebook's stage ladders).
@@ -244,6 +274,8 @@ function hlBiology(raceP) {
         form: raceP && raceP.now ? raceP.now.form : 'own', formLabel: raceP && raceP.now ? raceP.now.formLabel : null,
         bleeds: !(undead && !/vampire/.test(name)) && !construct && !spirit && !slime, pains: !undead && !construct, fears: !undead && !construct, tires: !undead && !construct && !spirit,
         eats: !undead && !construct && !spirit, bones: !slime && !spirit, name: raceP ? raceP.top : null,
+        // BP-1: four legs and hands are two things: a centaur has four legs and a person's arms and hands; a beast or a dragon has no hands
+        hands: !(quad && t.plan !== 'centaur'),
         dragon: /\b(dragons?|drakes?|wyrms?|wyverns?|dragonkin|dragonoid|dragonewt|ryujin)\b/.test(name),   // drawn with dragon horns, wings and tail
         // the weather in the body: the dead, spirits and constructs feel none; fire and ice keep to their own side
         coldProof: undead || construct || spirit || /\b(ice|frost|snow|winter|yeti|glacier|cryo|frost giant|white dragon)\b/.test(name),
@@ -318,14 +350,14 @@ function hlTick(S, mins, cfg, bio, affl, exert, bloodOnly = false) {
             // an open artery: a tourniquet stops a limb's, never a junction's (neck, chest, groin); pressure slows it for
             // about two hours while it clots; stitches close it. Two hours at most per gap: a story that skips on has dealt with it.
             if (a.artery && !w.healed && !a.prosthetic) {
-                if (dr === 'stitched' || (dr === 'tourniquet' && !a.artery.junction)) continue;
+                if (dr === 'stitched' || dr === 'cauterized' || (dr === 'tourniquet' && !a.artery.junction)) continue;
                 const hb = Math.min(h, 2);
                 if (dr === 'clean' || dr === 'dirty') { const since = (now - mins) - (w.dressedAt ?? (now - mins)); rate += 10 * Math.max(0, Math.min(hb, (120 - since) / 60)); }
                 else rate += 60 * hb;
                 continue;
             }
             const bl = w.reopened ? Math.max(1, a.bleed) : a.bleed;
-            if (!bl || dr === 'tourniquet' || ((dr === 'clean' || dr === 'dirty' || dr === 'stitched') && !w.reopened)) continue;
+            if (!bl || dr === 'tourniquet' || ((dr === 'clean' || dr === 'dirty' || dr === 'stitched' || dr === 'cauterized') && !w.reopened)) continue;
             const at = w.bleedAt ?? w.first ?? (now - mins);      // when this bleed started (RV-2); a hand-made record has no clock of its own: it starts at the gap
             rate += hlBleedLoss(Math.min(4, w.bleedLv || bl), (now - mins) - at, now - at);
         }
@@ -359,12 +391,16 @@ function hlTick(S, mins, cfg, bio, affl, exert, bloodOnly = false) {
         if (!w || w.dressedAt == null || !['clean', 'dirty'].includes(w.dressing)) continue;
         const dirtyAfter = (a.bleed || exert === 'heavy') ? 12 * 60 : 24 * 60;
         if (now - w.dressedAt > dirtyAfter) w.dressing = 'dirty';
-        if (w.dressing === 'dirty' && now - w.dressedAt > dirtyAfter + 12 * 60 && ['cut', 'deep', 'bite', 'burn', 'lodged'].includes(a.kind)) w.infected = true;
+        if (w.dressing === 'dirty' && now - w.dressedAt > dirtyAfter + 12 * 60 && ['cut', 'deep', 'bite', 'burn', 'lodged'].includes(a.kind)) { w.infected = true; if (w.infectedAt == null) w.infectedAt = w.dressedAt + dirtyAfter + 12 * 60; }
+        // W2: an infected wound left dirty for a day more turns necrotic; only healing (a healer, magic) ends it, and cleaning does not
+        if (w.infected && w.infectedAt != null && w.dressing === 'dirty' && now - w.infectedAt > 24 * 60) w.necrotic = true;
     }
 }
 /** zones a tourniquet can go on: a limb, never the neck, chest, stomach, head or a wing */
 const hlTourniquetZone = (z) => /_(upper_arm|forearm|hand|thigh|shin|foot)$/.test(String(z || ''));
-const HL_CARE = { bandage: 'clean', dressing: 'clean', dress: 'clean', change_dressing: 'clean', clean: 'clean', disinfect: 'clean', splint: 'splint', tourniquet: 'tourniquet', stitch: 'stitched', suture: 'stitched', sew: 'stitched' };
+const HL_CARE = { bandage: 'clean', dressing: 'clean', dress: 'clean', change_dressing: 'clean', clean: 'clean', disinfect: 'clean', splint: 'splint', tourniquet: 'tourniquet', stitch: 'stitched', suture: 'stitched', sew: 'stitched', cauterize: 'cauterized', cauterise: 'cauterized', sear: 'cauterized', burn_shut: 'cauterized' };
+// W6: the act words that put a joint back
+const HL_REDUCE_RE = /^(reduc(e|ed|ing|tion)|set|setting|pop(ped)?_back|put(_it)?_back)(?![a-z])/;
 function hlCare(S, affl, act, where, at) {
     const a0 = String(act || '').toLowerCase().replace(/[\s-]+/g, '_');
     if (/painkill|pill|analges|morphine/.test(a0)) { S.pk = 240; if (Array.isArray(S.pkDoses)) S.pkDoses.push(at); return; }
@@ -372,15 +408,26 @@ function hlCare(S, affl, act, where, at) {
     // the Treat tray's water and food
     if (/^(drink|drank|water)/.test(a0)) { S.hydration = hlClamp(S.hydration + 45); return; }
     if (/^(eat|ate|food|meal)/.test(a0)) { S.energy = hlClamp(S.energy + 40); return; }
-    const z = hlZoneOf(where).zone, wk = lockKey(where || '');
+    const zoneKey = HL_ZONE[String(where || '')] ? String(where) : null;      // the Treat tray's Put it back names its joint by its own zone key: the words of a four-legged body or a slime do not map back
+    const z = zoneKey || hlZoneOf(where).zone, wk = lockKey(where || '');
     const hits = affl.filter(a => (z && a.zone === z) || (wk && a.key.includes(wk)));
+    // W6: putting a joint back (from the story, or from the Treat tray's "Put it back" button); only a dislocated joint is reduced, and a splint does not do it
+    if (HL_REDUCE_RE.test(a0)) {
+        // a zone key (the button) reduces exactly that joint, and nothing if it is not out of its socket; the story's own words map as before, and when nothing maps the first joint
+        const outs = zoneKey ? affl.filter(x => x.zone === zoneKey && x.kind === 'dislocated') : hits.length ? hits.filter(x => x.kind === 'dislocated') : affl.filter(x => x.kind === 'dislocated').slice(0, 1);
+        for (const a of outs) (S.wounds[a.key] || (S.wounds[a.key] = { first: at })).reduced = true;
+        return;
+    }
     for (const a of hits.length ? hits : affl.filter(a => a.state === 'raw').slice(0, 1)) {
         const w = S.wounds[a.key] || (S.wounds[a.key] = { first: at });
         if (/heal|magic|potion|cure/.test(a0)) { w.healed = true; continue; }
         if (/remove|tweez|extract|pull/.test(a0)) { w.unlodged = true; continue; }
-        const d = HL_CARE[a0] || (/bandag|wrap|gauze|cloth/.test(a0) ? 'clean' : null);
+        const d = HL_CARE[a0] || (/bandag|wrap|gauze|cloth/.test(a0) ? 'clean' : /^(cauteri[sz]|sear(ed|ing)$|burn(ed|ing)?_shut)/.test(a0) ? 'cauterized' : null);
         if (!d) continue;
-        if (d === 'clean') { w.infected = false; if (Math.max(a.bleed || 0, w.bleedMax || 0) >= 2 && !w.dressedAt && HL_BLEEDS.has(a.kind)) w.freshUntil = at + 30; }
+        // W1: only an open wound can be seared shut
+        if (d === 'cauterized' && !HL_BLEEDS.has(a.kind)) continue;
+        if (d === 'cauterized') { w.seared = true; w.sears = (w.sears || 0) + 1; }      // sears: how many Treats seared it (the burn's reply is the latest one's, 4C/C)
+        if (d === 'clean') { w.infected = false; w.infectedAt = null; if (Math.max(a.bleed || 0, w.bleedMax || 0) >= 2 && !w.dressedAt && HL_BLEEDS.has(a.kind)) w.freshUntil = at + 30; }
         if (d === 'splint' && a.kind !== 'fracture' && a.kind !== 'sprain') continue;
         if (d === 'tourniquet' && !hlTourniquetZone(a.zone)) continue;
         w.dressing = d; w.dressedAt = at; w.reopened = false;
@@ -449,6 +496,70 @@ function hlOrgans(affl, conds, bio, raceP, shapeNow) {
     return list;
 }
 
+// ── Design 3 (4C/C): where a wound came from (C2), a wound moved to another body part by hand (C3: hlFold's `mk`) and the zone check (C1) ──
+/**
+ * C1: the harms with no single part by nature. A wound of one of these kinds (or a blast) with no part in its words is not warned about:
+ *   sick (an illness is in the whole body), venom (a poison is in the blood), infection (it spreads; the words name no part), internal (damage inside the trunk is
+ *   no one drawn part), other (a generic harm: dazed, a blast, exhaustion, a bleed). A concussion is not here: hlZoneOf places it on the head by its name.
+ */
+const HL_WHOLE_BODY = new Set(['sick', 'venom', 'infection', 'internal', 'other']);
+const HL_WOUND_LINE_RE = /^\s*(?:[^\p{L}\p{N}\s]\s*)?(injuries|injury|wounds?)\s*:/iu;
+/** The HUD line that lists a wound the HUD keeps (prov.line and prov.quote): the Injuries line that holds its words; null when none does. */
+function hlWoundLine(hud, w) {
+    const on = (re) => hud.lines.find(x => x && x.block !== 'fence' && re.test(x.text) && (x.text.includes(w.text) || x.text.includes(w.name)));
+    return hud && Array.isArray(hud.lines) ? on(HL_WOUND_LINE_RE) || on(HMS_COND_LINE_RE) || null : null;
+}
+/**
+ * C3: the wound moves a reply sees: the ones anchored to it and to the replies before it, as movesNow replays them (order, last wins, undo). movesNow runs once for each
+ * distinct place the moves are anchored at (few), on the chain up to it, and a reply takes the map of the latest of those at or before its own place. Returns fn(e): e a
+ * story entry of the chain (a reply that is not on the shown chain sees none), or null for the whole chain.
+ */
+function hlMovesAt(st, chain) {
+    const at = new Map(chain.map((c, i) => [c.msgId, i]));
+    const all = movesNow(st, chain, 'wound'), none = new Map();
+    if (!all.size) return () => none;
+    const shown = new Map(chain.map(c => [c.msgId, c.swipeId]));
+    const places = [...new Set(movesOps(st).filter(op => isPlainObject(op) && op.kind === 'wound' && moveOnChain(op, shown)).map(op => at.get(op.msgId)))].sort((a, b) => a - b);
+    const maps = new Map(places.map(i => [i, movesNow(st, chain.slice(0, i + 1), 'wound')]));
+    return (e) => {
+        if (!e) return all;
+        const i = at.get(e.msg.id);
+        if (i === undefined) return none;
+        let best = -1;
+        for (const q of places) { if (q <= i) best = q; else break; }
+        return best < 0 ? none : maps.get(best);
+    };
+}
+/**
+ * C1: does this body have a part for the zone? The same answer as the player's figure (150 hlFigureOf, target(): HL_PLANS, its folds and
+ * its wings and tail rules): every plan draws or folds the 17 limb and trunk zones; wings only on a body that has them out; a tail on a
+ * body that has one, and on the serpent, naga, insect and spirit plans, which draw or fold it whatever the race says. The drift test is
+ * tests/regress/4c-C1-wound.test.mjs.
+ */
+function hlZonePlace(bio, zone) {
+    if (!zone || !HL_ZONE[zone]) return false;
+    const b = bio || {};
+    if (b.plan === 'slime') return true;                                  // one body: every wound lands on it
+    if (zone === 'l_wing' || zone === 'r_wing') return !!b.wings;
+    if (zone === 'tail') return ['serpent', 'naga', 'insect', 'spirit'].includes(b.plan) || !!b.tail;
+    return true;
+}
+
+/** The limbs a HUD's Condition line names as lost ("Amputated (left forearm, bandaged)", "Missing lower leg"), each as { c: the condition, a: the
+ *  wound it is }. With no state said it is an old loss. A lost eye or finger stays a condition, and so does a limb that lost its blood or feeling. */
+function hlLostOnCond(hud) {
+    return hmsReadSystems(hud).conditions.filter(c => hlKindOf(c.text) === 'amputated' && !/\b(circulation|blood (flow|supply)|feeling|sensation)\b/i.test(c.text)).map(c => {
+        const tag = hmsWoundTag(c.text);
+        return { c, a: hlAffliction(c.text, { state: tag === 'raw' || tag === 'treated' ? tag : 'permanent', source: 'hud' }) };
+    }).filter(({ a }) => hlLimbKey(a.zone) && !a.piece);
+}
+/** True when the lost limb x takes the limb of a with it: the same one, or the arm or leg that a hand or foot is on. A side nobody named fits both. */
+function hlTakesLimb(x, a) {
+    if (x.kind !== 'amputated' || x.piece) return false;
+    const limb = (w) => String(hlLimbKey(w.zone) || '').replace(x.sided && a.sided ? '' : /^[lr]_/, ''), own = limb(a);
+    return [own, own.replace('hand', 'arm').replace('foot', 'leg')].includes(limb(x));
+}
+
 /** Walk the replies on the live path (swipes and Return by Death rewinds followed) and keep the body. */
 function hlFold(chatId, chat, st, opt = {}) {
     const cfg = hlCfg();
@@ -465,10 +576,46 @@ function hlFold(chatId, chat, st, opt = {}) {
         env: null, coldMin: 0, heatMin: 0, pkDoses: [], venom: 0, sick: 0, foodpois: 0, withdrawal: 0, tinnitus: 0 };
     let prev = null, affl = [], exert = null;
     const { live } = simReplies(chat, opt.excludeId || null);
+    // Design 3: where each wound came from (the reply that first lists it on the shown chain), and this chat's moves of wounds to other parts
+    const chain = storyChain(chat, { excludeId: opt.excludeId || null });
+    // this chat's wound moves hold from the reply they were made on: a reply sees the moves anchored to it and to the replies before it (the chain up to it). e null: the whole chain
+    const movesFor = hlMovesAt(st, chain);
+    const made = new WeakMap();           // the input each wound of this fold was built from: a wound a reply only carries on is built again from it
+    /** hlAffliction for the wound the story gave, on the part it was moved to when it was (key: the wound's key when it is not the words'). */
+    const mk = (e, text, o, key = null) => {
+        const k = key || lockKey(`${o.where || ''} ${text}`).slice(0, 80), to = movesFor(e).get(k);
+        let a;
+        if (!to || !HL_ZONE[to]) a = hlAffliction(text, o);
+        else {
+            const from = hlZoneOf(`${o.where || ''} ${text}`).zone || null;
+            a = hlAffliction(text, { ...o, zone: to });
+            if (from !== to) a.moved = { from, to };
+        }
+        made.set(a, { text, o, k });
+        return a;
+    };
+    /** A reply that lists no wounds carries the last list on: a wound moved after it is built again on its new part (or back on its own). */
+    const carry = (list, e) => list.map(a => {
+        const m = made.get(a);
+        if (!m) return a;
+        const want = movesFor(e).get(m.k), now = a.moved ? a.moved.to : null;
+        if ((HL_ZONE[want] ? want : null) === now) return a;
+        const b = mk(e, m.text, m.o, m.k);
+        b.prov = a.prov;
+        if (!!a.artery === !!b.artery) b.bleed = a.bleed;
+        return b;
+    });
+    // where each wound came from: the first reply of the unbroken stretch of replies that list it (a wound that healed and came back points at its return)
+    const run = new Map();
+    const seenIn = (a, e, src, line, quote) => { if (!run.has(a.key)) run.set(a.key, provOf(src, line, null, e.msg.id, chain, quote)); a.prov = run.get(a.key); return a; };
+    const endRuns = () => { for (const k of [...run.keys()]) if (!affl.some(x => x.key === k)) run.delete(k); };
+    // the reply a wound was seared shut after (its Treat op's reply, or the story's care), and whose act it was
+    const searAt = new Map(), searSeen = new Map();
+    const noteSear = (e, src) => { for (const [k, w] of Object.entries(S.wounds)) if ((w.sears || 0) > (searSeen.get(k) || 0)) { searSeen.set(k, w.sears); searAt.set(k, { msgId: e.msg.id, src }); } };
     for (const e of live.slice(-300)) {
         const d = e.d || {};
         // read mode: the wounds this reply's HUD lists (the bot's own word)
-        const readNow = read ? (e.hud ? hmsReadWounds(e.hud).filter(w => w.cls !== 'healed').map(w => hlAffliction(w.name, { state: /permanent/i.test(w.tag) ? 'permanent' : /treated|bandag|splint|stitch/i.test(w.tag) ? 'treated' : /heal/i.test(w.tag) ? 'healed' : 'raw', source: 'hud' })).filter(a => a.state !== 'healed') : affl) : null;
+        const readNow = read ? (e.hud ? hmsReadWounds(e.hud).filter(w => w.cls !== 'healed').map(w => [mk(e, w.name, { state: /permanent/i.test(w.tag) ? 'permanent' : /treated|bandag|splint|stitch|regenerating/i.test(w.tag) ? 'treated' : /heal/i.test(w.tag) ? 'healed' : 'raw', source: 'hud' }), w]).filter(([a]) => a.state !== 'healed').map(([a, w]) => { const l = hlWoundLine(e.hud, w); return seenIn(a, e, 'hud', l ? hudLineNo(e.hud, l.key) : null, l ? l.text : null); }) : affl) : null;
         // the clocks run only where the extension keeps the body; where the bot does, its HUD is the clock (the blood alone runs, REV-3: while a wound stays listed as raw on both sides of a gap)
         if (e.clock != null) {
             S.now = e.clock;
@@ -486,13 +633,15 @@ function hlFold(chatId, chat, st, opt = {}) {
             affl = readNow;
         } else if (Array.isArray(d.injuries)) {
             affl = d.injuries.filter(r => r && r.status !== 'scar').map(r => {
-                const a = hlAffliction(r.what || '', { where: r.where, kind: ['wound', 'other', 'internal'].includes(r.kind) && hlKindOf(r.what || '') !== 'other' ? null : r.kind === 'wound' ? 'cut' : r.kind, severity: r.severity, state: r.status === 'permanent' ? 'permanent' : r.status, bleed: r.bleed, dressing: r.dressing, source: 'sim' });
+                const a = mk(e, r.what || '', { where: r.where, kind: ['wound', 'other', 'internal'].includes(r.kind) && hlKindOf(r.what || '') !== 'other' ? null : r.kind === 'wound' ? 'cut' : r.kind, severity: r.severity, state: r.status === 'permanent' ? 'permanent' : r.status, bleed: r.bleed, dressing: r.dressing, source: 'sim' });
                 // REV-4: a wound listed again without "bleed" keeps the bleed of its last report, not a new guess from its severity
                 const was = S.wounds[a.key];
                 if ((r.bleed === undefined || r.bleed === null || r.bleed === '') && was && was.lastBleed != null && a.state === 'raw' && !a.artery) a.bleed = was.lastBleed;
-                return a;
+                return seenIn(a, e, 'story', null, null);
             });
         }
+        if (read ? !e.hud : !Array.isArray(d.injuries)) affl = carry(affl, e);
+        endRuns();
         for (const a of affl) {
             const w = S.wounds[a.key] || (S.wounds[a.key] = { first: S.now });
             // RV-2: a new bleed starts its curve when the model raises the level (the first sighting counts as a raise); the same level
@@ -522,6 +671,7 @@ function hlFold(chatId, chat, st, opt = {}) {
             }
         }
         if (Array.isArray(d.care) && !read) for (const c of d.care.slice(0, 8)) if (isPlainObject(c)) hlCare(S, affl, c.act, c.where, S.now);
+        noteSear(e, 'story');
         // your own care, from the Treat tray, at the reply it was given after
         for (const op of (st && st.health && Array.isArray(st.health.ops) ? st.health.ops : [])) {
             if (!opOnReply(op, e.msg)) continue;
@@ -529,6 +679,7 @@ function hlFold(chatId, chat, st, opt = {}) {
             if (op.mark) { const w = S.wounds[op.mark] || (S.wounds[op.mark] = { first: S.now }); if (op.as === 'healed') w.healed = true; else if (op.as === 'treated') { w.dressing = 'clean'; w.dressedAt = S.now; w.marked = 'treated'; w.reopened = false; } continue; }
             if (!read) hlCare(S, affl, op.act, op.where, S.now);
         }
+        noteSear(e, 'you');
     }
     // manual injuries added in the Injuries card stay until healed; with no list on any reply, the card's list is the body
     const anyList = live.some(e => e.d && Array.isArray(e.d.injuries));
@@ -541,9 +692,23 @@ function hlFold(chatId, chat, st, opt = {}) {
     }
     if (!read && st && st.injuries && Array.isArray(st.injuries.list)) for (const r of st.injuries.list) {
         if (!r || r.status === 'scar' || (!r.manual && anyList)) continue;
-        const a = hlAffliction(r.what || '', { where: r.where, kind: r.kind, severity: r.severity, state: r.status, source: 'you' });
+        const a = mk(null, r.what || '', { where: r.where, kind: r.kind, severity: r.severity, state: r.status, source: 'you' }, r.dupKey ? r.key : null);
         if (r.dupKey) a.key = r.key;          // STA-6: two hand-added wounds that read alike stay two wounds
+        a.prov = provOf(r.manual ? 'you' : 'story', null, null, r.sinceMsg, chain);
         if (!affl.some(x => x.key === a.key)) affl.push(a);
+    }
+    // a limb the latest HUD's Condition line names as lost is gone, whoever keeps the wounds; one that is lost among them already is there once
+    for (const { c, a: own } of hlLostOnCond(lastHud)) {
+        if (affl.some(x => hlTakesLimb(x, own))) continue;
+        let from = tl[tl.length - 1], said = c;                              // the first reply of the run whose HUD lists it
+        for (let i = tl.length - 2; i >= 0; i--) {
+            const was = hlLostOnCond(tl[i].hud).find(x => hlTakesLimb(x.a, own));
+            if (!was) break;
+            from = tl[i]; said = was.c;
+        }
+        const a = mk(null, c.text, { state: own.state, source: 'hud' }), l = from.hud.lines.find(x => x.block !== 'fence' && HMS_COND_LINE_RE.test(x.text) && x.text.includes(said.text));
+        a.prov = provOf('hud', l ? hudLineNo(from.hud, l.key) : null, null, from.msg.id, chain, l ? l.text : null);
+        affl.push(a);
     }
     // the wounds' own state from the clocks
     for (const a of affl) {
@@ -552,11 +717,14 @@ function hlFold(chatId, chat, st, opt = {}) {
         if (w.healed) { a.state = 'healed'; a.bleed = 0; continue; }
         if (w.dressing) a.dressing = w.dressing;
         if (w.infected) a.infected = true;
+        if (w.necrotic) { a.necrotic = true; a.infected = true; }
+        // W6: a joint put back mends like a sprain, in a sprain's own words
+        if (w.reduced && a.kind === 'dislocated') { a.kind = 'sprain'; a.reduced = true; }
         if (w.unlodged) a.lodged = false;
         if (w.reopened) { a.reopened = true; a.bleed = Math.max(a.bleed, 1); }      // how long it bleeds is the curve's (RV-2)
         if (w.freshUntil && S.now <= w.freshUntil) a.fresh = true;
         if (w.dressing === 'splint' && a.kind === 'fracture' && a.state === 'raw') a.state = 'splinted';
-        if (['clean', 'dirty', 'stitched', 'tourniquet'].includes(w.dressing) && !w.reopened) a.bleed = 0;
+        if (['clean', 'dirty', 'stitched', 'tourniquet', 'cauterized'].includes(w.dressing) && !w.reopened) a.bleed = 0;
         if (w.dressing === 'tourniquet' && w.dressedAt != null && S.now - w.dressedAt > 120) a.tourniquetLong = true;
         a.since = w.first;
         // marked treated by hand; an artery under pressure oozes for about two hours, one under a tourniquet at a junction does not stop
@@ -568,11 +736,21 @@ function hlFold(chatId, chat, st, opt = {}) {
             else if ((w.dressing === 'clean' || w.dressing === 'dirty') && !w.marked && w.dressedAt != null && S.now - w.dressedAt < 120) a.bleed = 2;
         }
     }
+    // W1: searing a wound shut leaves a minor burn on its zone, for as long as the wound is listed
+    for (const a of [...affl]) {
+        const w = S.wounds[a.key];
+        if (!w || !w.seared || w.healed || a.state === 'healed') continue;
+        // the burn is on the part the wound is on now (a wound moved by hand: the part it was moved to); its reply is the one the sear was done after
+        const burn = hlAffliction('Burn from searing the wound shut', { where: a.moved && HL_ZONE[a.zone] ? HL_ZONE[a.zone].label : a.where || (HL_ZONE[a.zone] ? HL_ZONE[a.zone].label : ''), kind: 'burn', severity: 'minor', state: 'raw', source: 'sim' });
+        const sr = searAt.get(a.key);
+        burn.prov = provOf(sr ? sr.src : 'you', null, null, sr ? sr.msgId : null, chain);
+        if (!affl.some(x => x.key === burn.key)) affl.push(burn);
+    }
     // a lost limb replaced by hand (a peg leg, a metal arm), and what the words already said
     const prosSet = st && st.health && isPlainObject(st.health.pros) ? st.health.pros : {};
     for (const a of affl) {
         if (a.kind !== 'amputated' || !a.zone) continue;
-        const g = hlLimbKey(a.zone);
+        const g = a.piece ? null : hlLimbKey(a.zone);
         const p = g && isPlainObject(prosSet[g]) ? prosSet[g] : null;
         if (p && p.kind) { const hit = HL_PROS.find(x => x[1] === p.kind) || HL_PROS[HL_PROS.length - 1]; a.prosthetic = { kind: p.kind, f: hit[2], broken: !!p.broken }; }
         if (a.prosthetic) { a.bleed = 0; a.artery = null; a.state = 'permanent'; a.limb = g; }
@@ -603,15 +781,15 @@ function hlFold(chatId, chat, st, opt = {}) {
         }
     } catch { /* no conditions line */ }
     // the HUD's own "Condition:" words that are a wound by another name
-    if (read) for (const c of conds) if (!c.read && /\b(fractur|broken|sprain|burn|frostbit|concuss|lacerat|bleed)/i.test(c.name)) live2.push(hlAffliction(`${c.name} ${c.stage || ''}`, { source: 'hud' }));
+    if (read) for (const c of conds) if (!c.read && /\b(fractur|broken|sprain|burn|frostbit|concuss|lacerat|bleed)/i.test(c.name)) { const a = mk(null, `${c.name} ${c.stage || ''}`, { source: 'hud' }); a.prov = provOf('hud', null, null, tl[tl.length - 1].msg.id, chain); live2.push(a); }
     // a "Sanity:" line on the HUD is the bot's own word on it
     try { const sl = worldLines(lastHud).map(l => l.match(/(?:^|\|\s*)Sanity:\s*(\d{1,3})\s*(?:%|\/\s*(\d{1,3}))?/i)).find(Boolean); if (sl) S.sanity = hlClamp(sl[2] ? Math.round(100 * Number(sl[1]) / Number(sl[2])) : Number(sl[1])); } catch { /* none */ }
     const organs = hlOrgans(live2, conds, bio, raceP, raceP && raceP.now);
     const caps = hlCaps(S, live2, cfg, bio, organs);
     const fig = hlFigureOf(tl.map(x => x.hud).filter(Boolean), cfg);
     return { mode: read ? 'read' : 'sim', cfg, bio, S, affl: live2, conds, organs, figure: fig.figure, figureSrc: fig.src,
-        temp: S.env ? { ...S.env, coldMin: Math.round(S.coldMin), heatMin: Math.round(S.heatMin), word: hlTempWord(S, bio, cfg) } : null, shape: raceP && raceP.now ? { form: raceP.now.form, formLabel: raceP.now.formLabel, shown: raceP.now.shown } : null, ...caps, race: raceP ? raceP.top : null, at: S.now, world: worldOf(worldLines(lastHud)),
-        build: cfg.tellSize ? hlBuildLine(st, lastHud, raceP, cfg) : null };
+        temp: S.env ? { ...S.env, coldMin: Math.round(S.coldMin), heatMin: Math.round(S.heatMin), word: hlTempWord(S, bio, cfg) } : null, shape: raceP && raceP.now ? { form: raceP.now.form, formLabel: raceP.now.formLabel, shown: raceP.now.shown } : null, ...caps, race: raceP ? raceP.top : null, at: S.now, world: hudWorld(lastHud),
+        build: cfg.tellSize ? hlBuildLine(st, lastHud, raceP, cfg, relKnow(chat, st).you()) : null };
 }
 
 /** which limb a zone belongs to, for prosthetics: l_arm, r_hand, l_leg, r_foot, l_wing, tail. */
@@ -681,6 +859,7 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
     const bad = (st) => st && HL_ORGAN_RANK[st] >= 2;
     const INNER = ['liver', 'stomach', 'spleen', 'kidneys', 'guts'];
     const side = { l: 'Left', r: 'Right' };
+    const centaur = bio.plan === 'centaur';
     const limb = (s, grp) => {
         const zones = grp === 'leg' ? [`${s}_thigh`, `${s}_shin`, `${s}_foot`] : [`${s}_upper_arm`, `${s}_forearm`, `${s}_hand`];
         let f = 1; const why = [];
@@ -688,14 +867,16 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
             if (!zones.includes(a.zone)) continue;
             const end = a.zone.endsWith('_foot') || a.zone.endsWith('_hand');
             let m = 1;
-            if (a.kind === 'amputated' && a.prosthetic) m = a.prosthetic.broken ? (grp === 'leg' ? 0.2 : 0) : (a.prosthetic.f[grp] ?? 0.45) * (end ? 1.15 : 1);
+            if (a.piece) m = 0.85;
+            else if (a.kind === 'amputated' && a.prosthetic) m = a.prosthetic.broken ? (grp === 'leg' ? 0.2 : 0) : (a.prosthetic.f[grp] ?? 0.45) * (end ? 1.15 : 1);
             else if (a.kind === 'amputated') m = end ? (grp === 'leg' ? 0.3 : 0) : 0;
             else if (a.kind === 'fracture' && bio.bones) m = a.state === 'raw' ? (end && (a.toe || a.finger) ? 0.85 : end ? 0.3 : 0) : a.state === 'splinted' || a.state === 'treated' ? (end && (a.toe || a.finger) ? 0.95 : 0.45) : 0.75;
+            else if (a.kind === 'dislocated' && bio.bones) m = end ? 0.3 : 0;      // W6: out of its socket counts as a raw fracture until it is put back
             else if (a.kind === 'sprain') m = a.state === 'raw' ? [0.75, 0.6, 0.45, 0.3][a.sev] : [0.9, 0.8, 0.7, 0.6][a.sev];
             else if (a.kind === 'bruise') m = a.toe || a.finger ? 0.97 : 1 - 0.04 * (a.sev + 1);
             else if (['cut', 'deep', 'bite', 'lodged', 'burn', 'frostbite'].includes(a.kind)) m = 1 - (a.state === 'raw' ? 0.08 : 0.04) * (a.sev + 1);
             else if (a.kind === 'strain') m = 0.9;
-            if (a.infected) m *= 0.9;
+            if (a.necrotic) m *= 0.8; else if (a.infected) m *= 0.9;
             if (m < 1) { f *= m; why.push(a); }
         }
         if (cfg.strain && S.strain.some(x => x.group === grp && S.now >= x.at && S.now < x.until)) { f *= 0.85; why.push({ text: 'delayed muscle strain', kind: 'strain', zone: null }); }
@@ -709,7 +890,7 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
         for (const a of affl) {
             if (a.prosthetic) continue;                                         // never bleeds, never hurts
             const p = (HL_PAIN[a.kind] || HL_PAIN.other)[a.sev] * (a.state === 'raw' ? 1 : a.state === 'permanent' ? 0.25 : 0.5);
-            pain += p + (a.infected ? 10 : 0) + (a.reopened ? 6 : 0);
+            pain += p + (a.necrotic ? 20 : a.infected ? 10 : 0) + (a.reopened ? 6 : 0);
         }
         if (S.crash > 0) pain += 10;
         for (const k of INNER) if (bad(os(k))) pain += 8;
@@ -743,8 +924,8 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
     // moving: two legs; one useless leg leaves hopping, two leave crawling
     let move;
     if (spine) { move = 0; reasons.move.push('spine'); }
-    else if (bio.quad) {
-        // four legs: one useless leg leaves a hobble, two leave a drag
+    else if (bio.quad && bio.hands === false) {
+        // four legs and no hands (a beast, a dragon): one useless leg leaves a hobble, two leave a drag
         const legs = [L.f, R.f, LA.f, RA.f], gone = legs.filter(f => f === 0).length;
         move = gone >= 2 ? 0.15 : gone === 1 ? 0.6 * (legs.reduce((a, b) => a + b, 0) / 3) : legs.reduce((a, b) => a + b, 0) / 4;
         for (const a of [...L.why, ...R.why, ...LA.why, ...RA.why]) reasons.move.push(a.text);
@@ -757,7 +938,7 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
     if (bio.plan === 'serpent' || bio.plan === 'slime') move = Math.max(move, 0.6);
     move *= cf;
     if (cfg.stamina) move = Math.min(move, 0.35 + 0.65 * (S.legStam / 100));
-    let hands = bio.quad ? (affl.some(a => a.zone === 'head' && (a.kind === 'fracture' || a.sev >= 2)) ? 0.5 : 1) * cf : ((LA.f + RA.f) / 2) * cf;
+    let hands = bio.quad && bio.hands === false ? (affl.some(a => a.zone === 'head' && (a.kind === 'fracture' || a.sev >= 2)) ? 0.5 : 1) * cf : ((LA.f + RA.f) / 2) * cf;
     for (const a of [...LA.why, ...RA.why]) reasons.hands.push(a.text);
     const shiver = !!(S.coldC || (cfg.temp && S.coldMin >= 30 && !bio.coldProof));
     if (shiver) { hands *= 0.85; reasons.hands.push('shivering'); }
@@ -791,21 +972,22 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
     if (S.heatC || (cfg.temp && S.heatMin >= 150 && S.env && S.env.scorching && !bio.heatProof)) { sight *= 0.88; reasons.sight.push('heat haze'); }
     if (cfg.food && S.hydration < 20) { sight *= 0.85; reasons.sight.push('thirst haze'); }
     const pct = (x) => Math.round(hlClamp(x * 100));
-    const capacities = [['Consciousness', pct(con), reasons.con], ['Moving', pct(move), reasons.move], [bio.quad ? 'Jaws and claws' : 'Manipulation', pct(hands), reasons.hands], ['Breathing', pct(breath), reasons.breath], ['Sight', pct(sight), reasons.sight], ['Hearing', pct(hear), reasons.hear]]
+    const capacities = [['Consciousness', pct(con), reasons.con], ['Moving', pct(move), reasons.move], [bio.quad && bio.hands === false ? 'Jaws and claws' : 'Manipulation', pct(hands), reasons.hands], ['Breathing', pct(breath), reasons.breath], ['Sight', pct(sight), reasons.sight], ['Hearing', pct(hear), reasons.hear]]
         .map(([name, value, why]) => ({ name, value, why: [...new Set(why)].slice(0, 4) }));
     // the locks: structure first, then what the body forces
     const locks = [];
     if (cfg.locks) {
         const nm = (s, g) => `${side[s]} ${g}`;
-        const legNote = (s, X) => { const a = X.why.find(w => w.kind === 'fracture' || w.kind === 'amputated') || X.why[0]; return a && a.text ? ` (${a.text})` : ''; };
+        const legNote = (s, X) => { const a = X.why.find(w => w.kind === 'fracture' || (w.kind === 'amputated' && !w.piece)) || X.why.find(w => !w.piece) || X.why[0]; return a && a.text ? ` (${a.text})` : ''; };
         if (spine) locks.push({ text: 'Spine hurt — CANNOT walk or stand; any move risks worse. Lie still and be carried.', zone: 'chest' });
-        else if (bio.quad) { /* four legs: counted with the forelegs below */ }
-        else if (L.f === 0 && R.f === 0) locks.push({ text: 'Both legs useless — CANNOT stand, walk, run or jump. Crawl only, or be carried.', zone: 'l_shin', zones: ['l_shin', 'r_shin'] });
+        else if (bio.quad && bio.hands === false) { /* four legs and no hands: counted with the forelegs below */ }
+        // BP-1: a centaur's leg zones are a side's front and hind leg (a pair), its arms are a person's
+        else if (L.f === 0 && R.f === 0) locks.push({ text: centaur ? 'Both leg pairs useless — CANNOT stand or walk; drags itself.' : 'Both legs useless — CANNOT stand, walk, run or jump. Crawl only, or be carried.', zone: 'l_shin', zones: ['l_shin', 'r_shin'] });
         else for (const [s, X] of [['l', L], ['r', R]]) {
-            if (X.f === 0) locks.push({ text: `${nm(s, 'leg')} useless${legNote(s, X)} — CANNOT run or jump; walks only with support (a crutch, a wall, a shoulder), slowly.`, zone: `${s}_shin` });
-            else if (X.why.some(a => a.kind === 'fracture' && a.state === 'splinted' && !(a.toe))) locks.push({ text: `${nm(s, 'leg')} splinted — limps; CANNOT run, jump or kick with it.`, zone: `${s}_shin` });
+            if (X.f === 0) locks.push({ text: centaur ? `${side[s]} front and hind leg useless — CANNOT run or leap; hobbles on the other side.` : `${nm(s, 'leg')} useless${legNote(s, X)} — CANNOT run or jump; walks only with support (a crutch, a wall, a shoulder), slowly.`, zone: `${s}_shin` });
+            else if (!centaur && X.why.some(a => a.kind === 'fracture' && a.state === 'splinted' && !(a.toe))) locks.push({ text: `${nm(s, 'leg')} splinted — limps; CANNOT run, jump or kick with it.`, zone: `${s}_shin` });
         }
-        if (bio.quad) { const g = [L.f, R.f, LA.f, RA.f].filter(f => f === 0).length; if (g) locks.push({ text: g >= 2 ? `${g} legs useless \u2014 CANNOT run, leap or stand for long; drags itself.` : 'One leg useless \u2014 CANNOT run or leap; hobbles on three.', zone: 'l_shin' }); }
+        if (bio.quad && bio.hands === false) { const g = [L.f, R.f, LA.f, RA.f].filter(f => f === 0).length; if (g) locks.push({ text: g >= 2 ? `${g} legs useless \u2014 CANNOT run, leap or stand for long; drags itself.` : 'One leg useless \u2014 CANNOT run or leap; hobbles on three.', zone: 'l_shin' }); }
         else if (LA.f === 0 && RA.f === 0) locks.push({ text: 'Both arms useless — CANNOT grip, lift, climb or fight with the hands at all.', zone: 'l_forearm', zones: ['l_forearm', 'r_forearm'] });
         else for (const [s, X] of [['l', LA], ['r', RA]]) {
             if (X.f === 0) locks.push({ text: `${nm(s, 'arm')} useless${legNote(s, X)} — CANNOT grip, lift, swing or block with it. One-handed only.`, zone: `${s}_forearm` });
@@ -817,7 +999,7 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
         for (const a of affl) if (a.artery && a.bleed >= 2 && bio.bleeds) locks.unshift({ text: `${a.artery.label.toUpperCase()} OPEN (${a.text}) — ${a.bleed >= 4 ? 'spurting' : 'oozing under pressure'}; ${clock0 ? hlClockPhrase(clock0.mins) : 'deadly'}. ${a.artery.junction ? 'Hard pressure and packing only: a tourniquet cannot go here.' : 'A tourniquet above it, or hard pressure, now.'}`, zone: a.zone, artery: a.artery.key });
         if (S.venom >= 3) locks.push({ text: 'Venom deep in the blood — breathing and waking are failing; without an antidote or healing magic soon, the body stops.', zone: 'chest' });
         if (bio.bones && affl.some(a => a.ribs && a.kind === 'fracture' && a.state !== 'permanent')) locks.push({ text: 'Broken ribs — every deep breath stabs; CANNOT sprint, shout or lift heavy without the break shifting. Pills hide the pain, not the break.', zone: 'chest' });
-        if (bio.wings && affl.some(a => /wing/.test(a.zone || '') && (a.kind === 'fracture' || a.kind === 'amputated' || a.sev >= 2))) locks.push({ text: 'A wing is hurt — CANNOT fly. Gliding down, at best.', zone: 'l_wing' });
+        if (bio.wings && affl.some(a => /wing/.test(a.zone || '') && (a.kind === 'fracture' || (a.kind === 'amputated' && !a.piece) || a.sev >= 2))) locks.push({ text: 'A wing is hurt — CANNOT fly. Gliding down, at best.', zone: 'l_wing' });
         if (con < 0.3) locks.push({ text: 'Unconscious — CANNOT act, speak or decide until woken.', zone: 'head' });
         if (S.blood < 40 && bio.bleeds) locks.push({ text: 'Too little blood — any effort brings collapse. Rest does not fix this; blood or healing does.', zone: 'chest' });
         if (S.awake >= 96 && bio.tires) locks.push({ text: 'The body forces sleep — no will, Authority or Divine Protection stops it.', zone: 'head' });
@@ -849,10 +1031,12 @@ function hlCaps(S, affl, cfg, bio, organs = []) {
     if (S.crash > 0) misery.push('crashing after adrenaline (shaking, sick, heavy limbs)');
     if (S.stims >= 3) misery.push('too many stimulants (headache, nausea when they wear off)');
     for (const a of affl) {
-        if (a.infected) misery.push(`${a.text}: infected (hot, throbbing; slows healing)`);
+        if (a.necrotic) misery.push(`${a.text}: necrotic (the flesh is dying; it must be cut away, or it spreads)`);
+        else if (a.infected) misery.push(`${a.text}: infected (hot, throbbing; slows healing)`);
         else if (a.dressing === 'dirty') misery.push(`${a.text}: dirty dressing (change it, or it festers)`);
         if (a.fresh) misery.push(`${a.text}: fresh wound (sprinting, jumping or a hit tears it open)`);
         if (a.lodged) misery.push(`${a.text}: something is still in it (out first, then stitch)`);
+        if (a.kind === 'dislocated') misery.push(`${a.text}: out of its socket (put it back first; a splint does not fix it)`);
         if (a.kind === 'sprain' && a.state === 'raw' && masked) misery.push(`${a.text}: pushing on a masked sprain makes it worse`);
     }
     for (const n of S.notes.filter(n => S.now - n.at <= 360).slice(-2)) misery.push(n.text);
@@ -935,22 +1119,32 @@ function hlGoneLines(H) {
     const out = [], seen = new Set();
     const by = {};
     for (const a of H.affl || []) {
-        if (a.kind !== 'amputated' || !a.zone) continue;
+        if (a.kind !== 'amputated' || !a.zone || a.piece) continue;
         const k = a.limb || hlLimbKey(a.zone);
         if (!k || seen.has(k)) continue;
         seen.add(k);
         by[k] = a;
     }
     const side = (k) => (k.startsWith('l_') ? 'LEFT ' : k.startsWith('r_') ? 'RIGHT ' : '');
-    const what = { arm: 'ONE-HANDED ONLY', hand: 'ONE-HANDED ONLY', leg: 'CANNOT WALK WITHOUT A CRUTCH OR A PROSTHETIC', foot: 'LIMPS; CANNOT RUN', wing: 'CANNOT FLY', tail: 'NO TAIL' };
+    // H2B-31: a beast or a dragon (by plan, not bio.quad) has forelegs, forepaws, hind legs and hind paws, not arms and hands; a centaur keeps
+    // its person's arms and hands, and each of its leg zones is the front and the hind leg of that side
+    const plan = H.bio && H.bio.plan;
+    const beast = plan === 'beast' || plan === 'dragon', centaur = plan === 'centaur';
+    const what = beast ? { arm: 'HOBBLES ON THREE; CANNOT RUN OR LEAP', hand: 'LIMPS; CANNOT RUN', leg: 'HOBBLES ON THREE; CANNOT RUN OR LEAP', foot: 'LIMPS; CANNOT RUN', wing: 'CANNOT FLY', tail: 'NO TAIL' }
+        : { arm: 'ONE-HANDED ONLY', hand: 'ONE-HANDED ONLY', leg: centaur ? 'HOBBLES ON THE OTHER SIDE; CANNOT RUN OR LEAP' : 'CANNOT WALK WITHOUT A CRUTCH OR A PROSTHETIC', foot: 'LIMPS; CANNOT RUN', wing: 'CANNOT FLY', tail: 'NO TAIL' };
+    const word = beast ? { arm: 'FORELEG', hand: 'FOREPAW', leg: 'HIND LEG', foot: 'HIND PAW' } : centaur ? { leg: 'FRONT AND HIND LEG', foot: 'HOOF' } : {};
     const both = (p) => by[`l_${p}`] && by[`r_${p}`] && !by[`l_${p}`].prosthetic && !by[`r_${p}`].prosthetic;
-    if (both('arm') || (both('hand') && !by.l_arm && !by.r_arm)) { out.push(`BOTH ${both('arm') ? 'ARMS' : 'HANDS'} GONE — NO HANDS AT ALL`); for (const s of ['l_', 'r_']) { delete by[s + 'arm']; delete by[s + 'hand']; } }
-    if (both('leg')) { out.push('BOTH LEGS GONE — CANNOT STAND OR WALK; CARRIED OR A CHAIR'); delete by.l_leg; delete by.r_leg; }
+    if (both('arm') || (both('hand') && !by.l_arm && !by.r_arm)) {
+        out.push(beast ? `BOTH ${both('arm') ? 'FORELEGS' : 'FOREPAWS'} GONE — DRAGS ITSELF; CANNOT RUN OR LEAP` : `BOTH ${both('arm') ? 'ARMS' : 'HANDS'} GONE — NO HANDS AT ALL`);
+        for (const s of ['l_', 'r_']) { delete by[s + 'arm']; delete by[s + 'hand']; }
+    }
+    if (both('leg')) { out.push(beast ? 'BOTH HIND LEGS GONE — DRAGS ITS HINDQUARTERS; CANNOT RUN OR LEAP' : centaur ? 'BOTH LEG PAIRS GONE — CANNOT STAND OR WALK; DRAGS ITSELF' : 'BOTH LEGS GONE — CANNOT STAND OR WALK; CARRIED OR A CHAIR'); delete by.l_leg; delete by.r_leg; }
     for (const [k, a] of Object.entries(by)) {
         const part = k.replace(/^[lr]_/, '');
         if (by[k.replace(/hand$/, 'arm')] && part === 'hand' && k.replace(/hand$/, 'arm') !== k) continue;   // the arm says it
-        out.push(a.prosthetic ? `${side(k)}${part.toUpperCase()} GONE — ${a.prosthetic.kind.toUpperCase()} IN ITS PLACE${a.prosthetic.broken ? ' (BROKEN: needs a repair)' : ''}: no feeling, weaker than flesh; never bleeds; repairs, not bandages`
-            : `${side(k)}${part.toUpperCase()} GONE — ${what[part] || 'GONE FOR GOOD'}`);
+        const name = word[part] || part.toUpperCase();
+        out.push(a.prosthetic ? `${side(k)}${name} GONE — ${a.prosthetic.kind.toUpperCase()} IN ITS PLACE${a.prosthetic.broken ? ' (BROKEN: needs a repair)' : ''}: no feeling, weaker than flesh; never bleeds; repairs, not bandages`
+            : `${side(k)}${name} GONE — ${what[part] || 'GONE FOR GOOD'}`);
     }
     const eyes = (H.organs || []).filter(o => /_eye$/.test(o.key) && (o.status === 'lost' || o.status === 'broken'));
     if (eyes.length >= 2) out.push('BOTH EYES GONE — BLIND');
@@ -997,7 +1191,7 @@ function hlRequest(userName) {
     if (askSan) keys.push('"sanity": 100');
     return {
         json: `"body": {${keys.join(', ')}}, "care": [{"where": "body part", "act": "bandage|clean|change_dressing|splint|tourniquet|stitch|remove_object|healed_by_magic"}]`,
-        rules: `"body" says only what happened to ${userName}'s body in this reply (heavy exertion: a sprint, a fight, a climb; eating; drinking; hours slept; a painkiller or stimulant taken${c.stress ? '; a fright raises stress, calm lowers it, -30 to 30' : ''}${askSan ? '; "sanity" is the mind now, 100 steady, 0 broken' : ''}); leave it out when nothing did. "care" lists treatment given in this reply, else leave it out. In "injuries", "where" names the body part with its side ("left shin", "right forearm"), and always add "bleed": "none|light|medium|heavy|arterial" for an open wound, every time it is listed.`
+        rules: `"body": what happened to ${userName}'s body in this reply (heavy exertion such as a sprint, a fight or a climb; eating; drinking; hours slept; a painkiller or stimulant${c.stress ? '; a fright raises "stress", calm lowers it, -30 to 30' : ''}${askSan ? '; "sanity": the mind now, 100 steady, 0 broken' : ''}); null when nothing did. "care": treatment given in this reply. In "injuries", "where" names the part with its side ("left shin"), and an open wound always has "bleed".`
     };
 }
 
@@ -1005,7 +1199,7 @@ function hlRequest(userName) {
 function hlHideHp(you, hud) {
     const c = hlCfg();
     if (!c.on || !you || !Array.isArray(you.vitals) || c.hideHp === 'never') return you;
-    const w = worldOf(worldLines(hud));
+    const w = hudWorld(hud);
     if (c.hideHp === 'grounded' && (HL_GAME_WORLDS.has(w) || /Game Mode:\s*D&D|\bTHE SYSTEM\b|\[STATUS\]|\bGamer\b/i.test(hud ? hud.lines.map(l => l.text).join('\n') : ''))) return you;
     const gone = you.vitals.filter(v => /^(hp|health|hit points)$/i.test(v.label)).map(v => v.label);
     if (gone.length) { you.vitals = you.vitals.filter(v => !gone.includes(v.label)); you.hpHidden = gone; }
@@ -1038,17 +1232,17 @@ function hlAgeOf(hud) {
     if (!hud) return null;
     const lines = worldLines(hud);
     for (const l of lines) { const m = l.match(/(?:^|\|\s*)Age:\s*(\d{1,4})\b/i); if (m) return Number(m[1]); }
-    if (worldOf(lines) === 'cote') for (const l of lines) { const m = l.match(/\bClass\s*([123])\s*-\s*[A-D]\b/i); if (m) return 14 + Number(m[1]); }   // a first-year is 15
-    if (worldOf(lines) === 'potter') for (const l of lines) {
+    if (hudWorld(hud) === 'cote') for (const l of lines) { const m = l.match(/\bClass\s*([123])\s*-\s*[A-D]\b/i); if (m) return 14 + Number(m[1]); }   // a first-year is 15
+    if (hudWorld(hud) === 'potter') for (const l of lines) {
         const m = l.match(/(?:^|\|\s*)Year:?\s*(\d)\s*\/\s*7\b/i) || l.match(/\b(first|second|third|fourth|fifth|sixth|seventh)[- ]year\b/i);
         if (m) return 10 + (Number(m[1]) || ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'].indexOf(String(m[1]).toLowerCase()) + 1);
     }
     return null;
 }
 /** One line of your build for the story (only with "Tell the story your measurements" on). */
-function hlBuildLine(st, hud, raceP, cfg) {
+function hlBuildLine(st, hud, raceP, cfg, young = false) {
     let M = null;
-    try { M = hlMeasures(st, hud, raceP); } catch { M = null; }
+    try { M = hlMeasures(st, hud, raceP, young); } catch { M = null; }
     if (!M) return null;
     const imp = cfg && cfg.units === 'imperial';
     const len = (cm) => { if (!imp) return `${Math.round(cm)} cm`; const i = Math.round(cm / 2.54); return i >= 48 ? `${Math.floor(i / 12)} ft ${i % 12} in` : `${i} in`; };
@@ -1060,15 +1254,18 @@ function hlBuildLine(st, hud, raceP, cfg) {
     return `Build: ${[a.join(', '), b.length ? `${b.join(', ')} ${imp ? 'in' : 'cm'}` : ''].filter(Boolean).join('; ')}.`;
 }
 /** Your height, weight and measurements: the HUD's own lines first, then what you typed. The race's size from its book. */
-function hlMeasures(st, hud, raceP) {
+function hlMeasures(st, hud, raceP, young = false) {
     // another shape keeps its own numbers (a dragon's human form is not the dragon's size)
     const fk = raceP && raceP.now && raceP.now.form && raceP.now.form !== 'own' ? lockKey(raceP.now.formLabel || raceP.now.form).slice(0, 40) : null;
     const forms = st && st.health && isPlainObject(st.health.measureForm) ? st.health.measureForm : {};
     const mine = fk ? (isPlainObject(forms[fk]) ? forms[fk] : {}) : st && st.health && isPlainObject(st.health.measure) ? st.health.measure : {};
-    const out = { height: null, weight: null, bust: null, waist: null, hips: null, src: {}, form: fk ? (raceP.now.formLabel || raceP.now.form) : null, formKey: fk };
+    const out = { height: null, weight: null, bust: null, waist: null, hips: null, hair: null, src: {}, form: fk ? (raceP.now.formLabel || raceP.now.form) : null, formKey: fk };
     for (const k of ['height', 'weight', 'bust', 'waist', 'hips']) if (Number.isFinite(mine[k])) { out[k] = mine[k]; out.src[k] = 'you'; }
     const lines = hud ? worldLines(hud) : [];
     const field = (re) => { for (const l of lines) { const m = l.match(re); if (m) return m[1].trim(); } return null; };
+    if (typeof mine.hair === 'string' && mine.hair) { out.hair = mine.hair; out.src.hair = 'you'; }
+    const hr = field(/(?:^|\|\s*)Hair:\s*([^|]+)/i);
+    if (hr) { out.hair = hr.replace(/[<>]/g, '').slice(0, 60); out.src.hair = 'hud'; }
     const hh = field(/(?:^|\|\s*)Height:\s*([^|]+)/i), ww = field(/(?:^|\|\s*)Weight:\s*([^|]+)/i);
     if (hh) { const v = hlMeasureParse('height', hh.replace(/\s*[(\[].*$/, '').replace(/\s*(tall|high)$/i, ''), false); if (v) { out.height = v; out.src.height = 'hud'; } }
     if (ww) { const v = hlMeasureParse('weight', ww.replace(/\s*[(\[].*$/, ''), false); if (v) { out.weight = v; out.src.weight = 'hud'; } }
@@ -1077,9 +1274,9 @@ function hlMeasures(st, hud, raceP) {
         const nums = (sz.match(/\d+(?:\.\d+)?/g) || []).map(Number).slice(0, 3);
         if (nums.length === 3) { const inch = nums.every(n => n < 60); ['bust', 'waist', 'hips'].forEach((k, i) => { out[k] = Math.round((inch ? nums[i] * 2.54 : nums[i]) * 10) / 10; out.src[k] = 'hud'; }); }
     }
-    // a character under 18 keeps no bust, waist or hip measurements
+    // a character under 18 keeps no bust, waist or hip measurements (`young`: relKnow knows you are, by the HUD or otherwise)
     out.age = hlAgeOf(hud);
-    out.minor = out.age != null && out.age < 18;
+    out.minor = young || (out.age != null && out.age < 18);
     if (out.minor) { out.bust = null; out.waist = null; out.hips = null; for (const k of ['bust', 'waist', 'hips']) delete out.src[k]; }
     out.race = raceP && raceP.measure ? raceP.measure : null;
     return out;
@@ -1092,6 +1289,7 @@ const HL_TREAT = [
     [/\b(splints?|sticks?|planks?|crutch|brace)\b/i, 'splint', 'Splint'],
     [/\b(tourniquet|belt)\b/i, 'tourniquet', 'Tourniquet'],
     [/\b(needle|thread|sutures?|stitch)/i, 'stitch', 'Stitch'],
+    [/\b(cauteri[sz]\w*|hot (iron|knife|blade|poker)|branding iron|torch|brand)\b/i, 'cauterize', 'Cauterize'],
     [/\b(tweezers?|pliers|forceps|knife)\b/i, 'remove_object', 'Take it out'],
     [/\b(painkillers?|pills?|aspirin|ibuprofen|paracetamol|morphine|analgin|willow bark)\b/i, 'painkiller', 'Painkiller'],
     [/\b(healing potion|potion|elixir|salve|ointment)\b/i, 'healed_by_magic', 'Heal'],
@@ -1101,20 +1299,76 @@ const HL_TREAT = [
 function hlPanel(chatId, chat, st, raceP, userName = null) {
     const H = hlFold(chatId, chat, st, { race: raceP });
     if (!H) return null;
+    // the Treat tray reads the one list of what you carry (160 invList: HUD, kept, added and handed over, moves applied; "one list" with On you)
     const items = [];
-    try {
-        const y = isPlainObject(st.you) ? st.you : {};
-        for (const it of [...(Array.isArray(y.carried) ? y.carried : []), ...(Array.isArray(y.items) ? y.items : [])]) items.push(typeof it === 'string' ? it : (it && (it.name || it.text)) || '');
-        const hud = hlLastHud(chat);
-        if (hud) for (const l of hud.lines) if (/^\s*(?:[^\p{L}\s]\s*)?(inventory|items|equipment|carried|gear|standard issue)\s*:/iu.test(l.text)) items.push(...l.text.replace(/^[^:]*:/, '').split(/\s*[,·|]\s*/));
-    } catch { /* nothing carried */ }
+    try { for (const it of (invList(chat, st) || { items: [] }).items) items.push(it.note ? `${it.name} (${it.note})` : it.name); } catch { /* nothing carried */ }
     const tray = [];
     for (const raw of items.map(s => String(s).trim()).filter(Boolean).slice(0, 60)) for (const [re, act, label] of HL_TREAT) if (re.test(raw) && !tray.some(t => t.act === act)) tray.push({ act, label, item: raw.slice(0, 40) });
     const ops = st.health && Array.isArray(st.health.ops) ? st.health.ops.slice(-6) : [];
     let measure = null;
-    try { measure = hlMeasures(st, hlLastHud(chat), raceP && !raceP.now && H.shape ? { ...raceP, now: { form: H.shape.form, formLabel: H.shape.formLabel } } : raceP); } catch { measure = null; }
+    try { measure = hlMeasures(st, hlLastHud(chat), raceP && !raceP.now && H.shape ? { ...raceP, now: { form: H.shape.form, formLabel: H.shape.formLabel } } : raceP, relKnow(chat, st).you()); } catch { measure = null; }
     const pros = st.health && isPlainObject(st.health.pros) ? st.health.pros : {};
-    return { ...H, cfg: H.cfg, tray, ops, measure, pros, gone: hlGoneLines(H), units: H.cfg.units, block: hlBlock(H, userName), S: { blood: H.S.blood, hydration: H.S.hydration, energy: H.S.energy, awake: H.S.awake, stress: H.S.stress, pk: H.S.pk, adr: H.S.adr } };
+    return { ...H, cfg: H.cfg, tray, ops, measure, pros, gone: hlGoneLines(H), units: H.cfg.units, block: hlBlock(H, userName), S: { blood: H.S.blood, hydration: H.S.hydration, energy: H.S.energy, awake: H.S.awake, stress: H.S.stress, pk: H.S.pk, adr: H.S.adr },
+        resources: hlResources(H, measure, hlLastHud(chat)), protection: hlProtection(chat, st) };
+}
+
+// Design 3 (4C/C, C1): the wounds that have no place on this body: a zone the body plan has no part for, or none at all. The harms with no single part by nature
+// (HL_WHOLE_BODY) have no zone to miss. Shown above the wound rows, with Move to a body part and Dismiss; hms.warn.wounds (228/125).
+warnList('wounds', ({ hms }) => {
+    const H = hms && hms.health;
+    if (!H || !Array.isArray(H.affl)) return [];
+    // a wound with a part this body has not, or with no part when its kind belongs on one; HL_WHOLE_BODY kinds and a blast with no part are left alone
+    return H.affl.filter(a => a && a.state !== 'healed' && !hlZonePlace(H.bio, a.zone) && !(!a.zone && (HL_WHOLE_BODY.has(a.kind) || a.blast || a.sick || a.venom))).map(a => ({ key: a.key, zone: a.zone || null, text: a.text }));
+});
+
+// Body & Health 2 (Wave 4B, contract B5, B7; Q80-2): two fields of the panel's health payload, display only (no storage, no model text).
+/** B5: the Resources strip's meters. Blood in mL for any body that bleeds, whatever the depth setting says and even at 100% (the engine's blood % of the body's volume: 70 mL a kg of the
+ *  measured weight, else 5,000 mL); Mana and Stamina as the HUD prints them (the fight's own reader, immHudPools); a pool the HUD does not report is left out. [{ id, label, cur, max, unit }] */
+function hlResources(H, measure, hud) {
+    const out = [];
+    try {
+        if (H.bio && H.bio.bleeds) {
+            const vol = measure && Number.isFinite(measure.weight) && measure.weight > 0 ? Math.round(measure.weight * 70) : 5000;
+            out.push({ id: 'blood', label: 'Blood', cur: Math.round(vol * hlClamp(H.S.blood) / 100), max: vol, unit: 'mL' });
+        }
+        const pools = immHudPools(hud);
+        if (pools.mp) out.push({ id: 'mana', label: 'Mana', cur: Math.round(pools.mp.cur), max: Math.round(pools.mp.max), unit: '' });
+        if (pools.stamina) out.push({ id: 'stamina', label: 'Stamina', cur: Math.round(pools.stamina.cur), max: Math.round(pools.stamina.max), unit: '' });
+    } catch { /* no resources */ }
+    return out;
+}
+/** B7: the one word list that reads a protective item's slot, in the contract's order, specific words before the generic ones ("plate gauntlets" is a gauntlet).
+ *  slot → the engine zones it covers (a side word in the item's text takes that side only; a shield is carried on the left arm unless it says right). */
+const HL_SLOT_WORDS = [
+    ['circlet', /\b(circlet|crown|diadem|tiara)\b/i], ['helm', /\b(helm|helmet|casque|bascinet)\b/i],
+    ['pauldron', /\bpauldrons?\b/i], ['vambrace', /\b(vambraces?|bracers?)\b/i], ['gauntlet', /\bgauntlets?\b/i], ['greave', /\bgreaves?\b/i], ['boot', /\bboots?\b/i], ['shield', /\b(shield|buckler)\b/i],
+    ['cuirass', /\b(cuirass|brigandine|breastplate|hauberk|chain ?mail)\b/i],
+];
+const HL_SLOT_ZONES = { circlet: ['head'], helm: ['head'], cuirass: ['chest', 'stomach'], pauldron: ['upper_arm'], vambrace: ['forearm'], gauntlet: ['hand'], greave: ['shin'], boot: ['foot'], shield: ['forearm'] };
+const HL_TINT_WORDS = [['gold', /\b(gold|golden|gilded|crown|circlet)\b/i], ['violet', /\b(runed|warded|enchanted|arcane|blessed)\b/i], ['steel', /\b(steel|iron|plate|mail|vambrace)\b/i], ['bronze', /\b(leather|hide|fur)\b/i]];
+const HL_WEAR_WORDS = /\b(worn|damaged|battered|dented|cracked|broken|ruined|torn|frayed|rusty|rusted|scorched|pristine|intact)\b/i;
+function hlProtection(chat, st) {
+    const out = [];
+    try {
+        const inv = invPanel(chat, st);
+        const items = inv ? inv.groups.flatMap(g => g.items) : [];
+        for (const it of items) {
+            const text = `${it.name} ${it.note || ''}`;
+            const hit = HL_SLOT_WORDS.find(([, re]) => re.test(it.name));
+            // an item the Inventory reads as armour with no slot word ("Dragon armour", "Kevlar vest") is body armour; clothing is never listed (a slot word, "boots", wins over the clothes word)
+            const slot = hit ? hit[0] : it.kind === 'armour' ? 'cuirass' : null;
+            // money, food and medicine are never worn; nor is a weapon, but a shield or a buckler is listed whichever group the Inventory put it in (B7 lists shield as a slot)
+            if (!slot || it.kind === 'money' || it.kind === 'food' || it.kind === 'medical' || (it.kind === 'weapon' && slot !== 'shield')) continue;
+            const left = /\bleft\b/i.test(text), right = /\bright\b/i.test(text), base = HL_SLOT_ZONES[slot];
+            const zones = base.flatMap(z => /^(head|chest|stomach)$/.test(z) ? [z] : slot === 'shield' ? [right ? 'r_' + z : 'l_' + z] : left && !right ? ['l_' + z] : right && !left ? ['r_' + z] : ['r_' + z, 'l_' + z]);
+            let pct = null;
+            const pm = text.match(/(\d{1,3})\s*%/), fm = text.match(/(\d{1,4})\s*\/\s*(\d{1,4})/);
+            if (pm) pct = hlClamp(Number(pm[1])); else if (fm && Number(fm[2]) > 0) pct = hlClamp(Math.round(100 * Number(fm[1]) / Number(fm[2])));
+            const wear = pct === null ? (it.note || '').match(HL_WEAR_WORDS) : null;
+            out.push({ name: it.name, slot, zones, pct, word: wear ? wear[1].toLowerCase() : null, tint: (HL_TINT_WORDS.find(([, re]) => re.test(it.name)) || ['accent'])[0] });
+        }
+    } catch { /* nothing worn */ }
+    return out.slice(0, 12);
 }
 
 /** {{rpgc_status}} and {{rpgc_study}}: the same text the extension would add by itself, for a preset slot. */
@@ -1129,7 +1383,7 @@ async function rpgcMacroChat(mctx) {
     const last = chat[chat.length - 1];
     const excludeId = (gt === 'swipe' || gt === 'regenerate') && last && last.role === 'assistant' ? last.id : null;
     if (oocTurnIn(chat, excludeId)) return null;
-    const userName = (env.names && String(env.names.user || '').trim()) || await getUserName(chatId);
+    const userName = await macroUserName(env, chatId);
     // `live`: the chat as the turn is asked, without the reply being redone (H2S-4); `chat` stays whole for the folds' excludeId
     const live = excludeId ? chat.filter(m => m.id !== excludeId) : chat;
     return { chatId, chat, live, excludeId, userName, st: await getChatState(chatId) };
@@ -1217,6 +1471,18 @@ function spellReach(chatId, hud) {
         }
         if (out.tiers.size || out.systems.size) { out.mode = 'tier'; return out; }
     }
+    // Tensura: "Magic: Aspectual (Fire): Advanced | Holy (Basic): Elementary", a rank for each school held; with no line, no school is held
+    if (worldOf(lines) === 'tensura') {
+        out.mode = 'ts';
+        const ml = worldFind(lines, /^Magic:\s*(.+)$/i);
+        for (const unit of ml ? ml[1].split(/\s+\|\s+/) : []) {
+            const m = unit.match(/^(.+?):\s*([^:]+)$/);
+            if (!m) continue;
+            const sf = spellSchoolFrom(m[1]);
+            out.schools.set(tsSchoolKey(sf.system, sf.school), { name: m[1].trim(), rank: m[2].trim(), step: tsStep(m[2]) });
+        }
+        return out;
+    }
     const mg = worldFind(lines, /^Magic:\s*([^|]+?)\s*\|\s*Gate:\s*([^|]+?)(?:\s*\|.*)?$/i);
     if (mg) {
         out.mode = 'rz';
@@ -1257,11 +1523,34 @@ function spellStudyFold(chat, excludeId = null, rep = null) {
 }
 function spellStudyNormalize(v) {
     if (!isPlainObject(v)) return null;
-    const spell = partyText(v.spell ?? v.name, 60);
-    if (!spell) return null;
+    const spell = partyText(v.spell ?? v.name, 60) || '';          // '' is filed under the spell the request named (spellStudyFiled)
+    if (!spell && !v.progress && !v.note) return null;
     const p = String(v.progress ?? '').toLowerCase().trim();
     const progress = SPELL_PROGRESS.includes(p) ? p : /learn|master|clean|success/.test(p) ? 'learned' : /clos|almost|near/.test(p) ? 'close' : /some|part|progress|practi/.test(p) ? 'some' : 'none';
     return { spell, progress, note: partyText(v.note, 160) };
+}
+
+/** The spell each chat's last prompt named as being studied (null: none), noted when the prompt is built (060). */
+const studyAsked = new Map();
+/**
+ * What a reply's record keeps as its study reading: filed under the spell the request named, whatever the model wrote in "spell" (the
+ * example names none). Which one that was: the separate call's own (`comp.studyAsked`), the one this swipe's record already has, or for the
+ * newest reply the one its prompt named (the spell being studied when nothing was noted). An older reply read for the first time, and a
+ * reply asked with no spell being studied, keep what the model wrote.
+ */
+function spellStudyFiled(comp, prev, chat, st, msgId) {
+    const s = comp.study;
+    if (!s) return prev.study || null;
+    let name = comp.studyAsked;
+    if (name === undefined && prev.study) name = prev.study.spell;
+    if (name === undefined) {
+        const list = Array.isArray(chat) ? chat : [], at = list.findIndex(m => m && m.id === msgId);
+        const newest = at < 0 || !list.slice(at + 1).some(m => m && m.role === 'assistant');
+        const noted = at >= 0 ? studyAsked.get(chatIdOf(chat)) : undefined;
+        if (newest) name = noted !== undefined ? noted : (isPlainObject(st && st.spells) && isPlainObject(st.spells.study) ? st.spells.study.name : null);
+    }
+    const spell = name || s.spell;
+    return spell ? { ...s, spell } : (prev.study || null);
 }
 
 /** Everything the list needs for one chat: the catalogue, what the HUD allows, what is known, and a status per spell. */
@@ -1288,10 +1577,11 @@ function spellView(chatId, chat, st, hud, opt = {}) {
             if (own) s = 'reach';
             else { s = 'locked'; why = named ? `a spirit art: needs a contract with ${sp.spirit}` : `a spirit art${sp.spirit !== '*' ? ` (${sp.spirit}'s)` : ''}: needs ${multi ? 'contracted spirits of several elements' : `a contracted ${sp.school ? sp.school + ' ' : ''}spirit`}`; }
         }
-        else if (sp.special) s = 'special';
+        else if (sp.special && !(reach.mode === 'ts' && sp.special === 'forbidden')) s = 'special';     // Forbidden is a rank of Tensura's ladder
         else if (sp.parts.length && depth < 3) {
             const miss = sp.parts.filter(part => {
                 const k = spellSchoolKey(part);
+                if (reach.mode === 'ts') { const sf = spellSchoolFrom(part), own = reach.schools.get(tsSchoolKey(sf.system, sf.school)); if (own) return (own.step ?? -1) < (tsStep(sp.rank) ?? 0); }
                 if (reach.mode === 'mt' && reach.schools.has(k)) return (reach.schools.get(k).step ?? -1) < (sp.ladder === 'mt' && sp.step !== null ? sp.step : 0);
                 if (reach.mode === 'rz' && (reach.all || reach.elements.has(k))) return false;
                 const other = cat.byKey.get(lockKey(part));
@@ -1303,6 +1593,10 @@ function spellView(chatId, chat, st, hud, opt = {}) {
             const sc = reach.schools.get(sp.schoolKey), have = sc && sc.step !== null ? sc.step : -1;
             s = sp.step <= have ? 'reach' : sp.step === have + 1 ? 'next' : 'locked';
             if (s !== 'reach') why = sc ? `${sc.name} is ${sc.rank}` : `no rank in ${sp.school || 'this school'} yet`;
+        } else if (reach.mode === 'ts' && tsStep(sp.rank) !== null) {
+            const sc = reach.schools.get(tsSchoolKey(sp.system, sp.school)), have = sc && sc.step !== null ? sc.step : -1, step = tsStep(sp.rank);
+            s = step <= have ? 'reach' : sc && step === have + 1 ? 'next' : 'locked';
+            if (s !== 'reach') why = sc ? `${sc.name} is ${sc.rank}` : `no rank in ${sp.system ? `${sp.system} (${sp.school})` : sp.school || 'this school'} yet`;
         } else if (reach.mode === 'tier' && sp.ladder === 'tier' && sp.step !== null) {
             const t = reach.tiers.get(sp.schoolKey) || (sp.system ? reach.systems.get(spellSchoolKey(sp.system)) : null) || reach.systems.get(sp.schoolKey);
             if (!t) { s = 'locked'; why = `${sp.school || 'this school'} is not your tradition`; }
@@ -1349,11 +1643,12 @@ function spellPanel(chatId, chat, st, hud) {
     for (const sp of cat.spells) {
         const r = v.statusOf(sp);
         counts[r.s]++;
-        const gk = sp.schoolKey || '~';
+        const ts = reach.mode === 'ts';
+        const gk = (ts ? tsSchoolKey(sp.system, sp.school) : sp.schoolKey) || '~';
         if (!groups.has(gk)) {
-            const hs = reach.mode === 'mt' ? reach.schools.get(gk) : null;
+            const hs = reach.mode === 'mt' || ts ? reach.schools.get(gk) : null;
             const tt = reach.mode === 'tier' ? (reach.tiers.get(gk) || (sp.system ? reach.systems.get(spellSchoolKey(sp.system)) : null) || reach.systems.get(gk)) : null;
-            groups.set(gk, { key: gk, name: sp.school || 'Other', system: sp.system || null, yours: reach.mode === 'mt' ? !!hs : reach.mode === 'rz' ? (reach.all || reach.elements.has(gk)) : reach.mode === 'tier' ? !!tt : null,
+            groups.set(gk, { key: gk, name: ts && sp.system ? `${sp.system} (${sp.school})` : sp.school || 'Other', system: ts ? null : sp.system || null, yours: reach.mode === 'mt' || ts ? !!hs : reach.mode === 'rz' ? (reach.all || reach.elements.has(gk)) : reach.mode === 'tier' ? !!tt : null,
                 rank: hs ? hs.rank : tt ? `LV ${tt.lv}` : null, spells: [] });
         }
         const lean = cat.spells.length > 600 && (r.s === 'locked' || r.s === 'listed');
@@ -1362,6 +1657,7 @@ function spellPanel(chatId, chat, st, hud) {
             special: sp.special, melded: sp.melded, series: sp.series, spirit: sp.spirit, mark: v.marks[sp.key] || null });
     }
     const schools = [...groups.values()];
+    if (reach.mode === 'ts') for (const g of schools) for (const x of g.spells) x.step = tsStep(x.rank);
     for (const g of schools) g.spells.sort((a, b) => ((a.step ?? 99) - (b.step ?? 99)) || (ORDER[a.status] - ORDER[b.status]) || a.name.localeCompare(b.name));
     schools.sort((a, b) => (Number(!!b.yours) - Number(!!a.yours)) || (a.key === '~' ? 1 : b.key === '~' ? -1 : a.name.localeCompare(b.name)));
     // a rank-up on the HUD: which spells it opened (the newest one, while it is still recent)
@@ -1373,12 +1669,13 @@ function spellPanel(chatId, chat, st, hud) {
             if (now.mode !== was.mode || !now.mode) continue;
             const ups = [];
             if (now.mode === 'mt') for (const [k, sc] of now.schools) { const p = was.schools.get(k), from = p && p.step !== null ? p.step : -1; if (sc.step !== null && sc.step > from) ups.push({ school: sc.name, from: p ? p.rank : null, to: sc.rank, names: cat.spells.filter(sp => sp.schoolKey === k && sp.ladder === 'mt' && sp.step > from && sp.step <= sc.step && !sp.special).map(sp => sp.name) }); }
+            if (now.mode === 'ts') for (const [k, sc] of now.schools) { const p = was.schools.get(k), from = p && p.step !== null ? p.step : -1; if (sc.step !== null && sc.step > from) ups.push({ school: sc.name, from: p ? p.rank : null, to: sc.rank, names: cat.spells.filter(sp => tsSchoolKey(sp.system, sp.school) === k && tsStep(sp.rank) !== null && tsStep(sp.rank) > from && tsStep(sp.rank) <= sc.step).map(sp => sp.name) }); }
             if (now.mode === 'tier') for (const [k, t] of now.tiers) { const p = was.tiers.get(k), from = p ? p.lv : 0; if (t.lv > from) ups.push({ school: t.name, from: p ? `LV ${p.lv}` : null, to: `LV ${t.lv}`, names: cat.spells.filter(sp => sp.ladder === 'tier' && sp.schoolKey === k && sp.step > from && sp.step <= t.lv).map(sp => sp.name) }); }
             if (now.mode === 'rz' && now.cap !== null && was.cap !== null && now.cap > was.cap) ups.push({ school: 'Gate', from: was.gate, to: now.gate, names: cat.spells.filter(sp => sp.ladder === 'rz' && (now.all || now.elements.has(sp.schoolKey)) && sp.step > was.cap && sp.step <= now.cap).map(sp => sp.name) });
             if (ups.length) opened = { ago: tl.length - 1 - i, ups: ups.map(u => ({ ...u, names: u.names.slice(0, 24) })) };
         }
     } catch { opened = null; }
-    const sn = spellStudyNow(chatId, chat, st, hud);
+    const now = spellStudyNow(chatId, chat, st, hud), sn = now && !now.sp && pforgeOn() && pforgeMade(st, now.key) ? null : now;      // what no spell list holds stands in the Power Forge
     return {
         total: cat.spells.length, counts, schools, mode: reach.mode, opened,
         casting: reach.casting ? { method: reach.casting, voiceless: reach.voiceless } : null,
@@ -1392,7 +1689,8 @@ function spellPanel(chatId, chat, st, hud) {
 function spellStudyText(chatId, chat, st, hud, userName, opt = {}) {
     const sn = spellStudyNow(chatId, chat, st, hud, opt);
     if (!sn) return '';
-    const sp = sn.sp, who = userName || 'the player';
+    const sp = sn.sp, who = userName || 'the player', made = sp ? null : pforgeMade(st, sn.key);
+    if (made) return pforgeStudyText(made, who, sn.last, pforgeOwn(made, chatId));          // a power of the Power Forge that no spell list holds
     const bits = [];
     if (sp) {
         bits.push(`${sp.name}${[sp.school, sp.rank].filter(Boolean).length ? ` (${[sp.school, sp.rank].filter(Boolean).join(', ')})` : ''}`);
@@ -1410,15 +1708,17 @@ function spellStudyText(chatId, chat, st, hud, userName, opt = {}) {
     return s;
 }
 
-/** What to report while a spell is being studied. */
+/**
+ * What to report while a spell is being studied (Prompt 1, P2): `json` and `rules` are the side-panel rules (the spell named by the
+ * request, not in them), `lines` the spell studied now. Not studying: null, or with `opt.keep` (studied before: option C) the rules alone.
+ */
 function spellStudyRequest(chatId, chat, st, hud, userName, opt = {}) {
-    const sn = spellStudyNow(chatId, chat, st, hud, opt);
-    if (!sn) return null;
     const who = userName || 'the player';
-    return {
-        json: `"study": {"spell": ${JSON.stringify(sn.name)}, "progress": "none|some|close|learned", "note": "what the practice showed, one line"}`,
-        rules: `"study": ${who} is studying ${sn.name}. Report only what this reply showed: "none" when they did not practise it, "some" or "close" as real practice builds, and "learned" only for the first clean cast of it, once the practice, the rank and the casting the world asks for are all there. The story decides; this only reports it.`
-    };
+    const json = '"study": {"spell": "\u2026", "progress": "none|some|close|learned", "note": "what the practice showed, one line"}';
+    const rules = `"study": how ${who}'s practice of the spell the request names went in this reply: "none" when not practised, "some" or "close" as real practice builds, "learned" only for the first clean cast, once the practice, the rank and the casting the world asks for are all there.`;
+    const sn = isPlainObject(st && st.spells) && st.spells.study ? spellStudyNow(chatId, chat, st, hud, opt) : null;
+    if (!sn) return opt.keep && spellCfg().on && spellCfg().study ? { json, rules, lines: [], asked: false } : null;
+    return { json, rules, lines: [`${who} is studying ${sn.name}.`], asked: true, study: sn.name };
 }
 
 /** The player's hand: study a spell, stop, mark one known or not known. Kept per chat. */

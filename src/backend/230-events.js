@@ -6,7 +6,8 @@ onGenerationEnded(async (p, userId) => {
     noteUser(userId);
     const mode = p && p.chatId ? replyModeTake(p.chatId) : 'together';          // H2B-28: the mode this reply was asked in
     try {
-        if (!settings.enabled || !p || p.error || !p.messageId || !p.chatId) return;
+        if (p && p.error && p.chatId) return void await oocAnswerCut(p.chatId);
+        if (!settings.enabled || !p || !p.messageId || !p.chatId) return;
         const chat = await chatApi.getMessages(p.chatId);
         const found = chat.find(m => m.id === p.messageId);
         if (!found || found.role !== 'assistant') return;
@@ -14,10 +15,8 @@ onGenerationEnded(async (p, userId) => {
         const msg = swipeView(found, swipeId);
 
         if (isHmsChat(p.chatId, null, chat)) {
-            // the guide's OOC answer has no HUD and is no story turn: nothing to read, nothing to guard
-            const at = chat.findIndex(m => m.id === msg.id);
-            const before = at > 0 ? chat[at - 1] : null;
-            if (before && before.role === 'user' && isOocText(textOf(before.content)) && !findHud(textOf(msg.content))) {
+            // the guide's OOC answer is no story turn: nothing to read, nothing to guard (225)
+            if (await oocAnswerRead(p.chatId, chat, msg)) {
                 setStatus(p.chatId, 'info', 'An OOC answer: the story waits where it was. Nothing in it is read as the story.');
                 await pushState(p.chatId);
                 return;
@@ -94,7 +93,14 @@ onGenerationEnded(async (p, userId) => {
 });
 
 // A stopped generation emits GENERATION_STOPPED, not GENERATION_ENDED: the chat is no longer generating (PRM-8).
-try { spindle.on('GENERATION_STOPPED', (p, userId) => { genChatDrop(); noteUser(userId); if (p && p.chatId) { generating.delete(p.chatId); replyModeTake(p.chatId); } }); } catch { /* event not available */ }
+try {
+    spindle.on('GENERATION_STOPPED', async (p, userId) => {
+        genChatDrop(); noteUser(userId);
+        if (!p || !p.chatId) return;
+        generating.delete(p.chatId); replyModeTake(p.chatId);
+        try { await oocAnswerCut(p.chatId); } catch (e) { logW(`[RPG Companion HMS] A stopped OOC answer was not noted: ${e?.message || e}`); }
+    });
+} catch { /* event not available */ }
 
 spindle.on('PERSONA_CHANGED', (_p, userId) => { noteUser(userId); userNameCache.clear(); });
 // Switching the active connection in Lumiverse moves "Same as my chat" for chats that have not replied on one yet.

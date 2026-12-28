@@ -171,6 +171,7 @@ export function setup(ctx) {
     const unsubBackend = ctx.onBackendMessage((msg) => {
         if (!msg) return;
         if (msg.type === 'diagnostics') { onDiagnostics(msg); return; }
+        if (msg.type === 'hud_edited') { onHudEdited(msg); return; }
         if (msg.type === 'catalog') {
             if (msg.chatId === state.chatId) { state.catalog = msg.catalog ? { ...msg.catalog, chatId: msg.chatId } : { none: true, chatId: msg.chatId, pages: [] }; state.catReq = false; render(); }
             return;
@@ -182,6 +183,10 @@ export function setup(ctx) {
         if (msg.type === 'mapbank_view') {
             state.mapView = msg.svg ? { key: msg.key, svg: msg.svg, vars: msg.vars || '', name: msg.name || '' } : null;
             render();
+            return;
+        }
+        if (msg.type === 'map_picture') {     // the player's own picture of a place on the map, by the place's number; null = there is none
+            if (msg.chatId === state.chatId) { state.mapPics = { ...state.mapPics, [msg.map]: msg.data ? { at: msg.at, data: msg.data } : null }; render(); }
             return;
         }
         if (msg.type === 'chronicle') {
@@ -259,6 +264,7 @@ export function setup(ctx) {
             if (!mine && Number(msg.settingsRev) > settingsRev) settingsRev = Number(msg.settingsRev);   // FE-13: continue from the backend's count
         }
         if (msg.paletteDefault) state.paletteDefault = msg.paletteDefault;
+        if (msg.perch !== undefined) state.perch = msg.perch;      // Ask Perch: the player's own answers, whatever chat is open
         // A message for no chat (chatId null: a settings change made elsewhere, the startup push) carries settings only; it says nothing about the open chat
         if (msg.chatId !== undefined && msg.chatId !== null) {
             if (msg.data) state.data = msg.data;
@@ -300,7 +306,8 @@ export function setup(ctx) {
         // player types; else a tap or a typed setting would write into an object nothing reads any more, and the next save
         // would send the old value.
         keepPaintedObjects(before);
-        if (!pendingRender && paintSig !== null && stateSig() === paintSig) return;
+        const answered = mapHandAnswered();       // a refused change to the map brings the same state again, and the map shows it still
+        if (!answered && !pendingRender && paintSig !== null && stateSig() === paintSig) return;
         render(true);
     });
 
@@ -334,7 +341,9 @@ export function setup(ctx) {
         state.cost = null; state.costOpen = false;
         state.hlZone = null; state.hlMeasEdit = false; state.hlMeasVals = {}; state.raceFormText = '';
         // the views of the old chat (FE-7, FE-11): a new chat opens on its default view
-        state.atlasReq = false; state.atlasData = null; state.atlasIndex = null; state.atlasFocus = null; state.atlasSel = null;
+        if (state.mapHand) mapHandSend();
+        state.mapHand = null; state.mapMove = null; state.mapHeld = null; state.mapSetup = null; state.mapPicOpen = null; state.mapPicAsked = null; state.mapPicSay = '';
+        state.atlasReq = false; state.mapPics = null; state.atlasData = null; state.atlasIndex = null; state.mapAt = null; state.mapZoom = null; state.mapFloor = null; state.mapStages = null; state.mapTrail = null; state.atlasSel = null;
         state.phoneWith = null; state.npcEdit = null; state.planSel = null; state.planFloor = null; state.mapView = null;
         state.buildingView = null; state.sheetEdit = null; state.wxOpen = false;
         // what was typed or picked in the old chat (H2B-14): the OOC question box, the Chronicle's filter and person, the paper being read

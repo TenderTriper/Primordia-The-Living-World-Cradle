@@ -259,8 +259,53 @@
     }
 
 
+    // "Edit the HUD" (task 106): every line of the newest reply's HUD as a field, Remove beside it, a field for a new line. Nothing is
+    // sent before Save. The edit is on the lines as they were when it was opened, belongs to that reply (state.hudEdit.msg) and closes when a
+    // newer one comes in. It stays open until the backend has taken it ("hud_edited"), so a refused edit loses no words.
+    const hudEditName = (l) => l.kind === 'location' ? 'Location' : (l.fields && l.fields[0] && l.fields[0].label) || l.key.replace(/^module:/, '');
+    /** Opens the edit on the World State card; from another card it goes there first. */
+    function hudEditOpen(go = false) {
+        state.hudEdit = { msg: state.hms.messageId, lines: state.hms.hud.lines.filter(l => !l.block), vals: {}, gone: {}, add: '', sent: false, why: null };
+        if (go) { state.view = 'trackers'; state.open.world = true; if (wideOn()) { state.widePage = 'world'; state.wideScroll = 0; } }
+        render();
+        if (go) setTimeout(() => { const d = root.querySelector('details.rpgc-sec[data-open-key="world"]'); if (d) { d.open = true; if (d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 30);
+    }
+    function onHudEdited(msg) {
+        if (!state.hudEdit || msg.chatId !== state.chatId || msg.messageId !== state.hudEdit.msg) return;
+        if (msg.why) Object.assign(state.hudEdit, { sent: false, why: msg.why }); else state.hudEdit = null;
+        render();
+    }
+    function hudEditEl() {
+        const E = state.hudEdit, lines = E.lines;
+        const box = (label, value, attrs, put) => h('textarea', { 'aria-label': label, rows: Math.min(6, Math.max(1, Math.ceil((value || '').length / 38))), ...attrs,
+            oninput: (e) => put(e.target.value), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault(); } }, value || '');   // a HUD line is one line
+        const save = () => {
+            const set = [], remove = [];
+            for (const l of lines) {
+                if (E.gone[l.key]) remove.push({ key: l.key, was: l.text });
+                else if (E.vals[l.key] !== undefined && E.vals[l.key].trim() !== l.text.trim()) set.push({ key: l.key, was: l.text, text: E.vals[l.key] });
+            }
+            const add = E.add.trim() ? [E.add] : [];
+            if (!set.length && !remove.length && !add.length) state.hudEdit = null; else Object.assign(E, { sent: true, why: null });
+            render();
+            if (E.sent) send({ type: 'hud_edit', chatId: state.chatId, messageId: E.msg, set, remove, add });
+        };
+        return h('div', { class: 'rpgc-hudedit' },
+            h('p', { class: 'rpgc-note' }, 'This changes the newest reply itself, so the story and every card read your words. A condition or a wound the bot keeps is changed here too.'),
+            lines.map(l => {
+                const gone = !!E.gone[l.key], name = hudEditName(l);
+                return h('div', { class: 'line' + (gone ? ' gone' : '') }, box(name, E.vals[l.key] ?? l.text.trim(), { disabled: gone ? true : null }, v => { E.vals[l.key] = v; }),
+                    h('button', { class: 'rpgc-mini', 'aria-label': `${gone ? 'Keep' : 'Remove'}: ${name}`, 'aria-pressed': gone ? 'true' : 'false', onclick: () => { E.gone[l.key] = !gone; render(); } }, gone ? 'Keep' : 'Remove'));
+            }),
+            h('div', { class: 'line' }, box('A new line', E.add, { placeholder: 'A new line, for example: Condition: Fever (mild)' }, v => { E.add = v; })),
+            E.why ? h('p', { class: 'rpgc-status warning', role: 'alert' }, E.why) : null,
+            h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn primary', disabled: E.sent ? true : null, onclick: save }, 'Save to the reply'),
+                h('button', { class: 'rpgc-btn', onclick: () => { state.hudEdit = null; render(); } }, 'Cancel')));
+    }
+
     function renderWorldState() {
         const hud = state.hms.hud;
+        if (state.hudEdit && (!hud || state.hudEdit.msg !== state.hms.messageId)) state.hudEdit = null;
         const content = [];
         // the start handlers' ARC NAME LAW: an Arc line that is no key loads nothing, silently
         const ac = state.hms.arcCheck;
@@ -301,12 +346,13 @@
                 blk = null;
                 rows.push(hudLineEl(l));
             }
-            content.push(h('div', { class: 'rpgc-hud' }, rows));
+            content.push(state.hudEdit ? hudEditEl() : h('div', { class: 'rpgc-hud' }, rows));
             const sysw = sysOf();
             if (sysw && sysw.rolls && sysw.rolls.length) content.push(h('div', { class: 'rpgc-rolls' }, sysw.rolls.map(r => h('div', { class: 'rpgc-rollline ' + (/SUCC|CRIT|PASS|HIT/.test(r.result) ? 'win' : /FAIL|MISS/.test(r.result) ? 'lose' : '') },
                 '\uD83C\uDFB2 ', h('b', null, r.what), ` ${r.total}${r.dc !== null ? ` vs DC ${r.dc}` : ''} \u2192 `, h('b', null, r.result)))));
             if (sysw && sysw.notices && sysw.notices.length) content.push(h('ul', { class: 'rpgc-notices' }, sysw.notices.map(n => h('li', null, '\u2726 ' + n))));
             if (!Object.keys(state.hms.pins || {}).length) content.push(h('p', { class: 'rpgc-note' }, 'Pin a line to have it carried forward unchanged every turn.'));
+            if (!state.hudEdit && !hud.fromHtml) content.push(h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn', title: 'Change, remove or add a line of the newest reply\u2019s HUD', onclick: () => hudEditOpen() }, 'Edit the HUD')));
         }
         if (hud && hud.fromHtml) content.push(h('p', { class: 'rpgc-note' }, 'This HUD was written in HTML and is read through it. The guard can flag dropped lines here, but cannot put them back into the reply.'));
         return section('world', 'World State', state.open, hud && hud.time ? hud.time : null, ...content);
@@ -370,15 +416,18 @@
         put('world', safe(renderWorldState));
         put('world', safe(renderWorldCard));
         put('map', safe(renderMap));
-        put('map', safe(renderAtlas));
-        put('map', safe(renderPlans));
         put('you', safe(renderYou));
         put('you', safe(renderOnYou));
+        put('you', safe(renderRenown));
         put('you', safe(renderRace));
         put('you', safe(renderHealth));
         put('you', safe(renderDnd));
         put('people', safe(renderPeopleAll));
         put('people', safe(renderOffscreen));
+        put('people', safe(renderFamily));
+        put('people', safe(renderTies));
+        put('people', safe(renderRivals));
+        put('people', safe(renderForge));
         put('letters', safe(renderPhone));
         put('letters', safe(renderPaperShelf));
         put('you', safe(renderBody));
@@ -387,6 +436,7 @@
         put('you', safe(renderSurvival));
         put('magic', safe(renderMagic));
         put('magic', safe(renderAbilities));
+        put('magic', safe(renderPowerForge));
         if (s.showQuests) put('story', safe(renderHmsQuests));
         put('story', safe(renderChronicle));
         put('story', safe(renderPicturePrompt));

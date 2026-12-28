@@ -2,13 +2,24 @@
 
 # Primordia — The Living World Cradle
 
-*Formerly RPG Companion HMS Edition. Version 2.9 beta.*
+*Formerly RPG Companion HMS Edition. Version 3.0.0 (Primordia 1.1).*
 
 The side panel for the **HMS Living World** bots: Re:Zero, Mushoku Tensei, Classroom of the Elite,
-Overlord, Harry Potter and SCP-4666 (and Undertale, Dark Souls and Skyrim bots). In an HMS chat the bot's WORLD STATE HUD **is** the
+Overlord, Tensura, Harry Potter and SCP-4666 (and Undertale, Dark Souls and Skyrim bots). In an HMS chat the bot's WORLD STATE HUD **is** the
 tracker: the extension reads it, shows it as cards, guards it, and never asks the model for a competing one.
 
-Made to work with the **HMS Reporter beta** preset.
+Made to work with the **HMS Reporter beta** preset (`preset/`): four versions (Ultimate, HMS, Radiant, Vexa),
+all built from `src/preset/`.
+
+**New in 3.0 (Primordia 1.1): a drawn map, a new body, and people with ties, families and plans.** **One Map card**, drawn from
+the whole world down to your room, with **standard maps** for Re:Zero, Mushoku Tensei, Overlord, Tensura and Classroom of
+the Elite (about 3,700 places, the same for every player). **Body & health** drawn anew for every kind of body, with
+bones, organs, armour and 183 new symbols. **Family tree** with portraits, **Relationships** (how the others stand with
+each other), **Rivals** who work against you on their own time, **Reputation** and **Hidden events**. A **Character
+Forge** (nine kinds of card, 300 to 40,000 tokens) and a **Power Forge** for skills, spells and gifts. **Tensura** is a
+world of its own. **Edit the HUD** by hand, see **where a thing came from** and **move** it, ask **Perch** about the
+panel, set **limits** and the **panel's size**. Far less new text in every reply, and long chats answer faster. HMS
+Reporter 1.9 comes in four versions: HMS, Radiant, Vexa and Ultimate. Everything in detail: `CHANGELOG.md`.
 
 **New in 2.9 beta: seals, exams and contracts; lives of their own; history; a closer map.** Letters carry their
 writer's **seal**; **exam papers** have a red mark out of 100 and a stamp, with a grades list; **contracts** keep their
@@ -124,7 +135,7 @@ Needs Lumiverse 1.2.0 or newer.
    (portraits only). Skip any you don't want — that part switches itself off and says so.
    The extension asks only for what it uses. The round button on the screen is drawn by the extension itself and needs no
    permission. Nothing reads your other characters, personas or chats.
-4. Import `preset/HMS_Reporter_beta.json` (it ships in this folder) in Lumiverse's Preset Manager and pick it
+4. Import `preset/HMS_Reporter_Ultimate.json` (it ships in this folder) in Lumiverse's Preset Manager and pick it
    for your HMS chats.
 5. Open the **Primordia** tab (labelled **RPG**) in the side drawer. After the first reply, the panel offers the world
    preset for your bot: one click sets it up.
@@ -152,7 +163,7 @@ into the panel.
 - **The HUD as a card.** In the chat, the World State is drawn as a card: the date and time on top,
   the location path, your lines in rows (bars for HP-style values, chips for lists and standings),
   quests with their barcodes and states, module lines and inline blocks as their own panels. It takes
-  the colours of the bot's world (Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter,
+  the colours of the bot's world (Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Tensura, Harry Potter,
   SCP-4666, Undertale, Dark Souls, Skyrim), one of the four looks (Lantern, Tidepool, Dusk, Paper), or
   Lumiverse's own. A small clock sits before the time, in the world's own face. **HUD style**: *Rows* (the
   whole card) or *Pills* (each line a small pill; a long one opens on a press). A dot marks a line that loads
@@ -185,19 +196,20 @@ into the panel.
   Program", "World of Re:Zero"). Coming back the next day, or a new chat with the same bot, uses the
   saved room and spends no tokens drawing it again. A room that changes in one chat (a table went over)
   stays that chat's own; the bank keeps the first drawing unless you save the newer one. The Map card
-  lists the bank (view, forget, save, clear), and the Atlas marks each place with a saved map.
+  lists the bank (view, forget, save, clear) and marks each place with a saved map.
   Windows are drawn into the wall they belong to, not as furniture.
-- **Atlas: the bot's location book as a map.** The HMS bots write every place the same way — `◆ TIER n
+- **The drawn map: the bot's location book as land, cities and houses.** The HMS bots write every place the same way — `◆ TIER n
   — KIND`, `◈ PATH: Root → Zone → Site → (Floor) → Room`, the `◈ TIER n NAVIGATION` and `◈ SCENE ANCHORS`
   lists, and the `[SURVEILLANCE]`, `[ACCESS & HOURS]` and `[WHO'S USUALLY HERE]` blocks. The extension
   reads those entries from the lorebooks the chat already loads (no extra calls, no setup), builds the
   whole graph and finds the HUD's ◆ line in it, short names included ("Main Building" is The Main School
-  Building). The Atlas card shows where you are as a trail, the place around you with its rooms
-  grouped by floor (roof at the top, basement at the bottom), and a details pane for any place: what it
-  is, how watched it is, access and hours, who is usually there, its scene anchors. Click a place to go
-  in, Up to go out, a trail step to jump. Shells shared by many rooms ("A Classroom") are dashed;
-  places the book lists without an entry are dotted. Internal states' Scene tab says how watched the
-  current place is, and the map draws a new room from the book: its own walls, or the shell it shares,
+  Building). The Map card draws it (no model, no internet): where you are as a trail, the land, city or house
+  around you, a list of its places grouped by floor, and a details pane for any place: what it
+  is, how watched it is, access and hours, who is usually there, its scene anchors. Press a place twice to go
+  in, the arrow to go out, a trail step to jump. Re:Zero, Mushoku Tensei, Overlord, Tensura and Classroom
+  of the Elite follow their known maps; any other world is laid out from the book's words. Places can be
+  moved by hand, and a map picture of your own can take the place of the drawing. Internal states' Scene
+  tab says how watched the current place is, and the map draws a new room from the book: its own walls, or the shell it shares,
   its anchors and where it opens.
   Every bot's book is read, however it is spelled: `## Heading` or `**Bold label:**` sections,
   `- NAME — note` or `- **Name** *(note)*` lists, navigation addenda, population and fauna overlays
@@ -313,11 +325,11 @@ swipe, rebuilt from the replies themselves, so a swipe or an edit is always refl
 ## Modules
 **Settings → Modules** switches any feature off: You, Magic, People (with the Party and Present characters parts
 of each person's card), Phone, Vitals (in You), Wounds, Conditions, Abilities, Quest details, the survival clock,
-Fights, Quests, D&D, Weather, Portraits, Thoughts in chat, the Atlas, the Chronicle, the New game builder, the OOC
+Fights, Quests, D&D, Weather, Portraits, Thoughts in chat, the drawn map, the Chronicle, the New game builder, the OOC
 guide, Minds and feelings, Agendas, Who knows what, Chekhov's gun, Building maps, the World card, Injuries,
 Chapters, Lorebook context, Long-term memory, the Test zone button, and recovering a HUD from the model's
 thinking — plus the Spell list and Study a spell (in Magic), Gates (in People) and Profiles (people without a
-card), Powers (in Magic), the Race card and Body & health (in You), and from 2.8 On you (in You), Statuses and Party bodies (in People), and the Picture prompt (in Story). Off means it leaves the panel *and* the prompt, so it costs no tokens. These are the same switches as in
+card), Powers and the Power Forge (in Magic), the Race card and Body & health (in You), and from 2.8 On you (in You), Statuses and Party bodies (in People), and the Picture prompt (in Story), and the Living world group: Hidden events, Reputation, the Family tree, Rivals, Relationships, the Character Forge and Ask Perch. Off means it leaves the panel *and* the prompt, so it costs no tokens. These are the same switches as in
 the sections below; 2.4 puts a small arrow next to each that opens its section (`modSection(path)`).
 
 The side-panel request goes in **its own system message just before your turn** — your own message is sent
@@ -399,7 +411,7 @@ Map, Magic & Skills, Story, Letters); in the other windows a row of **page short
 - **World State** — the HUD itself: the ◆ path (folded layers dimmed), arc, every line, inline
   blocks as cards (or a one-line pointer when a card below shows the block in full), pins, the guard,
   the engine's own dice rolls (`[JUDGMENT — d20 … → SUCCESS]`) and ✦ notices from below the wall.
-- **The world card** — Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter, SCP-4666,
+- **The world card** — Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Tensura, Harry Potter, SCP-4666,
   Undertale, Dark Souls or Skyrim, found from the HUD. See *World cards*.
 - **The fight** — while an immersive fight runs, its tracker sits here. See *Fights*.
 - **You** — your body in one card: resource pools as bars (HP, MP, Focus, Super-Tier Slots, Blood Pool…)
@@ -419,7 +431,10 @@ Map, Magic & Skills, Story, Letters); in the other windows a row of **page short
   own wounds, or **keeps** them where the bot has none (`hlBody`, `{{rpgc_health}}`).
 - **On you** (2.8) — the HUD's inventory, money and gear in groups (`invPanel`, `INV_KINDS`). No tokens; the Body
   card's Treat tray uses the same list.
-- **Floor plans** (2.8, Map page) — after the room atlas of Ryah | Wireless: **This room**, **Floor plan** (2D) and
+- **Map** (Map page) — one card in place of Map, Atlas and Floor plan: world, country, city, house, room, drawn by the panel
+  itself (see *How it cooperates*). It remembers where you have been and hides what comes later in the story. **Move places**
+  and **My picture** change it by hand.
+- **Floor plans** (2.8, in the Map card) — after the room atlas of Ryah | Wireless: **This room**, **Floor plan** (2D) and
   **3D** views, floors, who stands where with their status badge. 2.9: **things** in the rooms (`planThings`,
   `PLAN_THING_WORDS`; "has" words become things), the room map's spots and furniture, the HUD's floor (`planFloorHint`),
   a stale room let go (`lost`), the lorebook's words, size and floors for a new room (`planLoreFor`). The model's `plan` note is asked only for a room
@@ -439,6 +454,9 @@ Map, Magic & Skills, Story, Letters); in the other windows a row of **page short
     over or stale.
   - **📜 History** (2.9): what passed with you, their milestones, and **Between them** (`npcHistoryOf`: the Chronicle
     plus Minds' pair events).
+- **Family**, **Relationships**, **Rivals** and the **Character Forge** (People page), **Reputation** (You page) and **Hidden
+  events** (in Quests) — the living world. Who belongs to whom, how the others stand with each other, who works against you
+  (`st.rivals`), what is said about you, and lorebook cards for people who have none. See the guide, part 6.
 - **Injuries** — for HUDs that do not keep wounds, run on the Re:Zero HUD's own injury law: every injury is
   raw until tended, basic field care makes it treated, and treated is not healed. Each shows its kind
   (wound, fracture, sprain, burn, internal), its severity, and how long it has been in its state; a treated
@@ -515,7 +533,7 @@ the relationship reading, what is on their mind from their thoughts in the scene
 
 ## World cards
 Each world gets a card of its own, found from its HUD — no preset needed: the four HMS bots, Harry Potter and
-SCP-4666 (2.2–2.3), and Undertale, Dark Souls and Skyrim. Everything on it
+SCP-4666 (2.2–2.3), Undertale, Dark Souls and Skyrim, and Tensura. Everything on it
 is read from the HUD; the only arithmetic is the time left on the HUD's own clock and the change between
 two of its own readings.
 - **Re:Zero** — deaths, the witch's scent and your save point; each Authority with its state and what
@@ -565,8 +583,10 @@ two of its own readings.
 - **Skyrim** — level and the progress to the next; dragon souls and perks to spend; race and Standing Stone;
   every shout with its words; your skills as bars; bounties by hold; factions and ranks; gold; carry weight,
   with a warning when you are over-encumbered; afflictions.
+- **Tensura** — EP with the way to the next rank; magicules, with a warning when they run low; class and titles; who named
+  you; followers and nation; Free Guild rank; spirits; and the bot's own Perch line.
 
-The lines each of those three cards reads, for a bot that wants to print them:
+The lines the cards of Undertale, Dark Souls and Skyrim read, for a bot that wants to print them:
 `LV: 2 | EXP: 20 | NEXT: 10 | G: 42` · `SOUL: Red — Determination` · `Route: Neutral | Kills: 3/20` ·
 `SAVE: Snowdin — Town` · `AT: 10 (1) | DF: 10 (2)` · `Weapon: … | Armor: …` · `KR: 12` · `Resets: 1`;
 `Level: 31 | Souls: 4,120` · `Estus Flask: 3/5 (+2)` · `Ashen Estus: 2/2` · `Humanity: 2 | Form: Hollow` ·
@@ -748,7 +768,7 @@ a raw block is processed on the next update.
 **Test zone** in the top bar opens a practice chat that lives inside the extension. It runs exactly the
 code a real chat runs — the prompt injection, reply processing, the HUD guard and pins, party, people,
 the phone, immersive and turn-based fights — and touches none of your chats.
-- **Demo** plays scripted turns for Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter,
+- **Demo** plays scripted turns for Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Tensura, Harry Potter,
   SCP-4666, Undertale, Dark Souls, Skyrim or a classic
   chat — each printing its bot's current HUD, so the world cards show there too — and fights
   answer from a script too — an immersive fight plays out over three scripted exchanges: no tokens. Turn 2 wounds you and hands you a contact; turn 3 drops a carrier
@@ -805,7 +825,7 @@ name (`settingsHero`, `settingsFilter`). Sections that touch the same thing link
   the guard, pin reminders.
 - **Play style** — world presets, play styles and your own presets.
 - **Look** (2.4) — the theme, density, text size, Easy reading, the day dial, the clock face, the sky above the
-  clock, the wide window's menu labels, Perch, the round button (`uiPerchFloat`: wide, always, or off, 2.8), and the page shortcuts. Where the panel lives is chosen in the top bar.
+  clock, the panel's size (`uiPanelScale`), the wide window's menu labels, Perch, the round button (`uiPerchFloat`: wide, always, or off, 2.8), and the page shortcuts. Where the panel lives is chosen in the top bar.
 - **Modules** — every feature in one place; switch off what you do not use. The arrow opens a switch's section.
 - **Chat display** (called *Chat and panel extras* before 2.4) — under each reply (Internal states, thoughts
   only, or nothing), the map (off, only in fights, every reply) and the map bank, the HUD card (its colours and
@@ -827,11 +847,13 @@ name (`settingsHero`, `settingsFilter`). Sections that touch the same thing link
 - **Characters** (2.2) — the tracking level (None, Light, Standard, Full, Custom; 2.9), every switch about people in one place,
   profiles for people without a card, your party's bodies (`party.trackBody`, 2.8), the **Statuses** switches
   (`statuses`: on, ask, tell, hooks; 2.8), and undoing your profile changes.
-- **Maps** (2.8) — floor plans (`plans`: tier off / room / plan / 3d, who, ask), the Atlas, the room map and map
-  bank, building maps.
-- **Magic & Skills** (2.8) — the Magic card, the spell list, studying, powers, and Skills & traits.
+- **Limits** — 26 numbers in one place: how much lorebook, memory and history is sent, how many people are followed, and more.
+- **Maps** (2.8) — floor plans (`plans`: tier off / room / plan / 3d, who, ask), the drawn map (`showAtlas`), the room map
+  and map bank, building maps.
+- **Magic & Skills** (2.8) — the Magic card, the spell list, studying, powers, the Power Forge (`powerForge.enabled`), and Skills & traits.
 - **Minds (from FrankenSIM)** — feelings (twelve or the classic bars), between the others too, the step size, the
   fading speed, handing the state back, agendas, who knows what, Chekhov's gun, building maps, and the credits.
+- **Living world** — Hidden events, Reputation, the Family tree, Rivals (`rivals`: enabled, pace, showPlans, max), Relationships (`ties`: enabled, known), the Character Forge (`forge`: enabled, kind, size, storyChars) and Ask Perch.
 - **Gates (card progression)** — on or off, moving by itself or asking you first, handing the positions back, the
   cards it read, and undoing your own changes.
 - **Quests** — the Quests panel, the plot, objectives, quest details, the journal, the quest line labels and states.
@@ -1008,9 +1030,11 @@ and others), suggested features and ran the iPhone tests.
 **Minds, agendas, who knows what, Chekhov's gun, building maps and the tone tags** are ported from
 **FrankenSIM 4 Mini** by **Wireless (Ryah)**, with permission. **TFDY** (Tenderness, Fury, Dread, Yearning)
 is by **Pyropia**. Ideas from **Vexa**, FrankenSIM's successor, are used with its author's permission.
-**Floor plans** follow the room atlas of **Ryah | Wireless**, with permission. **Radiant's R. Prompt** (Core
-Engine v3.1.7 and Writing Style v3.1.5, made for **Megumin Suite**) runs in HMS Reporter's **Max** mode with
-**Radiant's** permission; its intimacy section is left out. **Megumin Suite** also gave ideas (no code) for the wide
+**Floor plans** follow the room atlas of **Ryah | Wireless**, with permission. The places of the drawn **Re:Zero map**
+lie where the map by **Witch Cult Translations** has them. **Radiant's R. Prompt** (Core
+Engine 3.2.9 and Writing Style 3.2.9, made for **Megumin Suite**) runs in HMS Reporter (**Max** mode, Radiant's style, a part of the Ultimate style) with
+**Radiant's** permission; its intimacy section is left out. **Vexa 1.5** by **Ryan** gave HMS Reporter the Vexa style, four
+of its blocks and a part of the Ultimate style, with permission. **Megumin Suite** also gave ideas (no code) for the wide
 window, the cost chip and the round button on the screen.
 **Body & health** takes ideas (no code or text) from Escape from Tarkov, Gray Zone Warfare, Project Zomboid,
 Barotrauma, Kenshi and RimWorld.

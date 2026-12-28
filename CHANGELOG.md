@@ -1,6 +1,63 @@
 # Changelog — Primordia — The Living World Cradle (formerly RPG Companion HMS Edition)
 
-## Unreleased (after 2.9 beta) — Primordia
+## 3.0.0 — Primordia 1.1: one drawn map, a new body, and people with ties, families and plans
+With **HMS Reporter beta 1.9.0**.
+- **HMS Reporter 1.9.0:** four versions, and each starts in its own style: **HMS**, **Radiant**, **Vexa** (by Ryan) and **Ultimate**, a new style that joins
+  the best of all three. Import the one you want again: 1.9 is a new preset in Lumiverse. A lock at the top of every version says what no rule may ever
+  do to the bot: touch the HUD, decide who wins or dies, move its clock, speak for the player, or change its tone and voices. 39 lines of Radiant's and
+  Ryan's texts are fitted to the eight bots. Bolder people, Stricter knowledge and Living places are on where they belong, never in Potato. "Ryan" is now
+  called Vexa; the files are `HMS_Reporter_Ultimate.json` (was `HMS_Reporter_beta.json`) and `HMS_Reporter_HMS_Vexa.json` (was `HMS_Reporter_HMS_Ryan.json`).
+- **HMS Reporter 1.8.0:** one full preset to pick and choose from, and three small ones (HMS only, HMS + Radiant, HMS + Ryan). All choices sit on
+  the first block: **Mode**, **Writing style** (HMS, Radiant, Ryan), **Your character** (follow the bot, Strict Agency, Co-Pilot), **Planning**,
+  **Character depth**, **Prose length**. New blocks, off at first: Bolder people, Stricter knowledge and Big fights from Ryan's Vexa 1.5, and Living
+  places from Radiant's R. Prompt. Max runs Radiant's 3.2.9. "Custom" is gone from Mode: every choice can be changed in any Mode.
+- **The map** is drawn anew: one card in place of Map, Atlas and Floor plan, from the whole world down to your room. The panel draws land, sea, mountains,
+  roads, cities and houses itself from the bot's location book; no tokens, no internet. Re:Zero, Mushoku Tensei, Overlord (with Nazarick floor by
+  floor), Tensura (its town in four stages, the Dungeon) and Classroom of the Elite (the campus, the school building, the ship, the trips) have maps of
+  their own; any other world is laid out from what its book says lies next to what. It remembers where you have been and by which road, and hides what
+  comes later in the story. **Move places** drags a place to its spot, for every chat of that world. **My picture** uses your own map picture: put three
+  places on it, and the others find their spot. The saved settings stay as they were.
+  **Standard maps:** those five worlds have one fixed map, the same for every player and there from the first status line, also without a location book:
+  about 3,700 places, with villages, estates, camps, houses, tombs and caves drawn by what they are. A location book adds its texts and its own places;
+  nothing else moves for them, and what you moved by hand stays. The model is not told of any of it.
+  Fixed: the floors a location book names now reach the request for a new room.
+  Fixed: on a phone the panel jumped to its top when you pressed a button in a card further down.
+- **Rivals** (People page): people who work against you on their own time, with a scheme you only see when you find out, when it happens or when you
+  press Reveal. You name one, take an offer when somebody has turned against you, or let the story pick someone in secret. Contest, Opponent or
+  Enemy. They stand in the family tree, and an heir can take up the feud. On from the start; it costs nothing before the first rival.
+- **Relationships** (People page): how the others stand with each other, as a map: who is with whom, who are friends, who has fallen out, and how it
+  came to that. It reads Minds, the family tree and the [RELATIONSHIPS] part of V7.0 and V8.0 character cards, and adds nothing to a reply. You can
+  change a tie by hand. With a switch, off at first, a second view shows only what your character knows.
+- **Family tree:** everybody has a portrait: their picture, or a drawn face that fits their age. Every family has a colour of its own, and a phone shows the
+  tree too. The lines of brothers and sisters without a known parent no longer cross another line.
+- **Character Forge:** nine kinds of card in place of one, most of them as Lite, Mid or Full: 23 cards from 300 to 40,000 tokens. For somebody from a
+  known story, for somebody made up, for two people in one body, up to a lead with everything on the card. What it costs stands above the button. Big
+  cards are written in parts: a part that fails costs nothing of the others, and you can stop and go on later. Small, Medium and Big cards from before
+  stay as they are and can grow into any longer one.
+- **Body & health:** the body is drawn anew: a glass body with lit edges, a real skeleton, organs, armour piece by piece and hair, for a person, a naga,
+  a centaur, a spirit, a beast, a dragon, a serpent, an insect and a slime, in your card and in the others'. A hurt part takes the colour of its wound.
+  Somebody under 18 has one plain figure. The symbols for wounds, illnesses, bleeding, treatment and conditions are drawn anew too, and bigger; the
+  Selected area shows the part itself, and Protection the armour you wear. Fixed: on a phone the badges of many wounds climbed over the layer buttons.
+  Fixed: "This card could not be shown" for a naga, a serpent, a spirit or a slime that had lost a limb it has no part for.
+  Fixed: an "amputated" limb is now a lost limb, for you and for the others, as a severed one was; one that only "may need amputation" stays on.
+  Fixed: a limb the HUD's Condition line names as lost ("Amputated (left forearm, bandaged)", "Missing lower leg") is gone on the body too, and "lost left leg"
+  or "left arm gone" is read as a lost limb on any line.
+  Fixed: a lost eye, ear or tooth no longer takes the head off the drawn body, and a lost finger or toe no longer counts as the whole hand or foot: the part stays, a little
+  weaker, with a sign for the loss. A missing patch of skin or chunk of flesh is a wound, not a limb torn off.
+- **Tensura** is a world of its own: a world card (EP and the way to the next rank, magicules, class, naming, followers, nation, Free Guild,
+  spirits, the bot's own Perch line), its schools of magic by rank, wounds read from the HUD, a theme, a slime clock, a preset and a demo.
+- **Power Forge** (Magic & Skills page): makes a skill, a spell, a gift or a power in stages from your idea, in the world's own ranks. You read it
+  first, then save it to the lorebook, copy it for a new game or work toward it. The story still has to grant it. One model call per press.
+- **Edit the HUD** by hand on the World State card: change, remove or add a line of the newest reply. **Hair** is drawn on the body chart.
+  When the browser blocks the own window, the message has a button that opens it.
+- **Names from lorebooks:** where a lorebook says `{{user}}` or `{{char}}`, the cards and the extension's own model calls (fights, separate
+  updates, the guide's answers) now carry the names. Before, they showed and sent the text as written.
+- **Long chats answer faster:** what the panel reads off an old reply's HUD is kept, not worked out again for every card. In a chat of 600
+  replies a new one takes about half the time it took.
+- **Fixed in the last check:** a fight that cannot start now says why in its window; before, "Setting up the fight…" could stay for good and cover the page.
+  In the D&D card, Bonus and DC no longer lie on top of each other, and the six ability boxes fit on a phone. A number you are correcting in a fight
+  keeps what you typed when the panel draws itself again. One very long word no longer makes the panel wider than the phone.
+- **OOC answers keep the HUD** (PRM-19), as the newer bots want it. The panel knows such an answer by a HUD in which nothing moved, or by no HUD.
 - **New name: Primordia — The Living World Cradle.** The panel's header, the drawer tab, the pop-out window, the round
   button, the host's toasts, spindle.json, the README and the guide carry it. Nothing you saved changes: the extension's
   id, settings, chats, `{{rpgc_*}}` macros and everything the model is told stay as they were.

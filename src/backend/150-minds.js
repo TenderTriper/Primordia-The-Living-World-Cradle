@@ -368,6 +368,7 @@ function simLearnedNormalize(list) {
 
 function simChekhovNormalize(o) {
     if (!isPlainObject(o)) return null;
+    const hiding = hiddenOn();          // the two fields of a hidden event (127) are read only while the switch is on
     const load = (Array.isArray(o.load) ? o.load : []).map(x => {
         if (typeof x === 'string') x = { what: x };
         if (!isPlainObject(x)) return null;
@@ -375,7 +376,13 @@ function simChekhovNormalize(o) {
         if (!what) return null;
         const w = Math.max(1, Math.min(3, Math.round(Number(x.w ?? x.weight)) || 1));
         const lock = partyText(x.lock, 80);
-        return { what, w, lock: lock && !/^(null|none|no|-)$/i.test(lock) ? lock : null };
+        const r = { what, w, lock: lock && !/^(null|none|no|-)$/i.test(lock) ? lock : null };
+        if (hiding) {
+            if (x.hidden === true || /^\s*(true|yes)\s*$/i.test(String(x.hidden))) r.hidden = true;
+            const due = partyText(x.due, 40);
+            if (due) r.due = due;
+        }
+        return r;
     }).filter(Boolean).slice(0, 4);
     const ids = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? v.split(/[,;]/) : []).map(x => partyText(isPlainObject(x) ? (x.id ?? x.what) : x, 160)).filter(Boolean).slice(0, 6);
     const r = { load, fired: ids(o.fired ?? o.fire), drop: ids(o.drop ?? o.pruned) };
@@ -400,14 +407,15 @@ function simHudOf(m) {
 const simHasData = (d) => !!(d && (Array.isArray(d.minds) || Array.isArray(d.agendas) || Array.isArray(d.learned) || isPlainObject(d.chekhov) || Array.isArray(d.gates) || isPlainObject(d.plan) || Array.isArray(d.statuses)));
 
 /** a HUD's rewind counters, for worlds that rewind without a clock (Undertale: RESET, LOAD, a death back to the SAVE). */
-function hudCounters(hud) {
-    if (!hud) return null;
+const hudCounts = new WeakMap();
+const hudCounters = (hud) => (hud ? perHud(hudCounts, hud, () => hudCountersRead(hud)) : null);
+function hudCountersRead(hud) {
     let lines = [];
     try { lines = worldLines(hud); } catch { return null; }
     const num = (re) => { for (const l of lines) { const m = l.match(re); if (m) return Number(String(m[1]).replace(/[,.\s]/g, '')); } return null; };
     const save = (() => { for (const l of lines) { const m = l.match(/(?:^|\|\s*)\[?SAVE\]?:\s*([^|\]]+)/i); if (m) return lockKey(m[1]); } return null; })();
     let ut = false;
-    try { ut = worldOf(lines) === 'undertale'; } catch { ut = false; }
+    try { ut = hudWorld(hud) === 'undertale'; } catch { ut = false; }
     return { resets: num(/(?:^|\|\s*)Resets?:\s*(\d[\d,]*)/i), loads: num(/(?:^|\|\s*)Loads?:\s*(\d[\d,]*)/i), deaths: num(/(?:^|\|\s*)Deaths?:\s*(\d[\d,]*)/i), save, ut };
 }
 /**

@@ -1,0 +1,9 @@
+{{if::{{matches::{{var::people}}{{var::mode}}::^followpotato}}}}{{else}}{{if::{{matches::{{var::people}}{{var::mode}}::^(light|followlight)}}}}{{else}}<comings_and_goings>
+The people of this world when they are not talking to the player. The core's clock, schedules and arcs decide what must happen and when; this is how everything else behaves.
+- Everyone is somewhere, doing something of their own, for their own reason, until a real time. Between replies that simply goes on at the speed of the clock: the work gets a little further, the walk a little longer. A turn of the world does not need a new task.
+- Arriving needs a reason. Before anyone walks into the player's scene, know why they need to be here, now, from their own plan and from what they actually know. Liking the player, being nearby, having just been mentioned, or the scene feeling empty are not reasons. No handy errands, no coincidences.
+- Staying needs one too. When their business is done or something else is due, they go, without waiting to be let go and without tidying up the talk first. Nobody is sent away just to clear the room, and nobody new arrives to fill the gap someone just left.
+- Getting anywhere takes time. People cross rooms, corridors and streets at walking speed and can be met on the way; someone two rooms off is not at the door in the next line. What they did out of sight stays out of sight until it could really be seen, heard or told.
+- Most turns the wider world adds nothing new: the same life goes on. When something does break in, it has a cause that already exists and a way to reach this place, and it is no bigger than what the story has set up. Never a stranger, a threat or a windfall invented to stir things.
+- Bonds between other people keep moving too, for their own reasons, whether or not the player is watching.
+</comings_and_goings>{{/if}}{{/if}}

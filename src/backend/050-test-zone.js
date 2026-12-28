@@ -5,11 +5,22 @@
 // Demo mode plays scripted turns (no tokens); Live mode asks the model, with a small
 // world narrator standing in for a bot card.
 
-const RPGC_VERSION = '2.9.0-beta';
+const RPGC_VERSION = '3.0.0';
 const diagLog = [];
-function diagPush(kind, m) { diagLog.push({ at: new Date().toISOString(), kind, text: String(m).slice(0, 400) }); if (diagLog.length > 60) diagLog.shift(); }
-function logW(m) { diagPush('warn', m); return spindle.log.warn(m); }
-function logE(m) { diagPush('error', m); return spindle.log.error(m); }
+// T99-1: a problem's line holds no text of the story, neither in the report nor in the host's log. What it is about (a model's answer, a
+// name) is its quote: kept beside the line as `said`, never logged, and shown only in a bug report with the tick (220 hmsDiagnostics).
+/** A JSON error quotes what it could not read, which can be the story or a hidden event: that piece goes, the rest of the message stays. */
+function jsonErrSafe(m) {
+    return String(m)
+        .replace(/(^|: |\(|, )(?:\.\.\.)?"[\s\S]*"(?:\.\.\.)?(?= is not valid JSON)/g, '$1"\u2026"')       // V8 (Node)
+        .replace(/(JSON Parse error: [^"]*)"[\s\S]*"/g, '$1"\u2026"');                                      // JavaScriptCore (Bun)
+}
+function diagPush(kind, m, said) {
+    diagLog.push({ at: new Date().toISOString(), kind, text: m.slice(0, 400), ...(said ? { said: diagQuote(String(said), 300) } : {}) });
+    if (diagLog.length > 60) diagLog.shift();
+}
+function logW(m, said) { const line = jsonErrSafe(m); diagPush('warn', line, said); return spindle.log.warn(line); }
+function logE(m, said) { const line = jsonErrSafe(m); diagPush('error', line, said); return spindle.log.error(line); }
 
 const SANDBOX_ID = '__rpgc_test_zone__';
 const SANDBOX_FILE = 'test-zone.json';
@@ -18,8 +29,14 @@ let rpgcInterceptor = null;  // the registered interceptor, callable by the test
 let rpgcGenEnded = null;     // the registered reply handler, likewise
 let lastRealChatId = null;   // the last real chat the panel showed; the test zone borrows its persona
 
+const msgChat = new WeakMap();   // message -> the chat it was read from (chatIdOf, 080)
+
 const chatApi = {
-    async getMessages(id) { return id === SANDBOX_ID ? (sandbox ? sandbox.messages : []) : spindle.chat.getMessages(id); },
+    async getMessages(id) {
+        const list = id === SANDBOX_ID ? (sandbox ? sandbox.messages : []) : await spindle.chat.getMessages(id);
+        for (const m of list || []) if (m) msgChat.set(m, id);
+        return list;
+    },
     async updateMessage(id, mid, patch) {
         genChatDrop();
         if (id !== SANDBOX_ID) return spindle.chat.updateMessage(id, mid, patch);
@@ -35,6 +52,13 @@ const chatApi = {
         genChatDrop();
         if (id !== SANDBOX_ID) return spindle.chat.appendMessage(id, msg, opts);
         if (!sandbox) return null;
+        // TZ-1 (H2J-5): a Demo with no scripted turn left plays none, so nothing that asks for a turn (a typed turn, Next turn, a story nudge,
+        // a text from the phone) is added to its chat; like Lumiverse, which fails before writing when a generation cannot start. null: not added
+        if (opts && opts.triggerGeneration && sandboxEnded(await getChatState(SANDBOX_ID))) {
+            setStatus(SANDBOX_ID, 'info', SANDBOX_ENDED_NOTICE);
+            await pushState(SANDBOX_ID);
+            return null;
+        }
         const m = { id: sandboxMsgId(), role: msg.role, content: msg.content, swipe_id: 0, metadata: isPlainObject(msg.metadata) ? msg.metadata : {} };
         sandbox.messages.push(m);
         await saveSandbox();
@@ -85,7 +109,8 @@ async function loadSandbox() {
 
 // ── worlds: an opening, a demo script, a party, and a narrator for Live mode ──
 
-const tzBlock = (o) => `\n\n<rpg_companion>\n${JSON.stringify(o)}\n</rpg_companion>`;
+// a scripted turn's block also carries the demo keys of the living world (not a fight exchange's, which is no turn of the script)
+const tzBlock = (o) => `\n\n<rpg_companion>\n${JSON.stringify(o.fight ? o : livingDemo(sandbox.world, sandbox.turn - 1, o))}\n</rpg_companion>`;
 const tzRZ = (day, time, place, extra) => `### WORLD STATE ###\nDay: ${day} | Time: ${time}\n◆ World of Re:Zero → Lugunica → Roswaal Manor → ${place}\n${extra.arc === false ? '' : 'Arc 2: A Week at the Mansion\n'}Weather: ${extra.wx || 'Clear, 17°C'}\nDeaths: ${extra.deaths || 0}\nRace: Human | Origin: Outworlder\nWitch's Scent: Lv ${extra.scent || 1}\nDefault Save Point: Roswaal Manor \u2014 the guest room, Day 1 08:00\n[AUTHORITY: Return by Death] (Awakened)\nMagic: Yin | Gate: D-Rank | Pool: C-Rank\n${extra.more || ''}Equipment: Tracksuit | Borrowed butler gloves\n***\n`;
 const tzOV = (day, time, place, extra) => `### WORLD STATE ###\nDay: ${day} | Time: ${time}\n◆ The New World → Great Tomb of Nazarick → ${place}\nCurrent Arc: Arc 1: The Undead King\nWeather: ${extra.wx || 'Artificial sky, clear, 20°C'}\nRace: Elder Lich (Heteromorph) | Racial Lvl: Skeleton Mage (15) / Elder Lich (10) | Origin: YGGDRASIL\nClasses: Necromancer (15) / Wizard (15) / High Wizard (10) / Master of Death (10) / Chronomancer (10) / Sage (10) / Arcane Devotee (5) | Job Lvl: 75 | Overall Lvl: 100\nSystem: Arcane (Necromancy) LV 11\nHP: ${extra.hp || '2,050/2,050'} | MP: ${extra.mp || '1,200/1,200'}\nKarma: -500 (Extreme Evil)\nAbilities: Undead Immunities, Emotion Suppression | Skills: Grasp Heart, Dark Wisdom\nSuper-Tier Slots: ${extra.st || '1/1'} | Cooldown: Clear\n${extra.more || ''}✦ Blessings: Sasuga\n***\n`;
 const tzCO = (d, time, place, extra) => `### WORLD STATE ###\nYear 1/3 · Month 2/12 · May ${d} | ${time}\n◆ The ANHS Program → The ANHS Campus → ${place}\nCohort: 1-DELTA | Standing: Class 1-D | Seat 21\nStandings 5/1 \u2014 ALPHA 1004 (A) \u00B7 BRAVO 663 (B) \u00B7 CHARLIE 492 (C) \u00B7 DELTA 87 (D)\nArc 2: The Midterm Pressure\nWeather: ${extra.wx || 'Sunny, 24°C'}\nPrivate Points: ${extra.pp || '48,200'}\nSurveillance: ${extra.surv || 'Watched (hallway camera)'}\nEquipment: School smartphone | Uniform\n${extra.more || ''}***\n`;
@@ -95,6 +120,9 @@ const tzSK = (place, extra) => `### WORLD STATE ###\n4th of Last Seed, 4E 201 | 
 const tzHP = (d, time, place, extra) => `### WORLD STATE ###\nYear 1/7 \u00B7 Autumn Term \u00B7 ${d} September 1991 | ${time}\n\u25C6 The Wizarding World \u2192 Great Britain \u2192 Hogwarts \u2192 ${place}\nHouse: Gryffindor | Blood Status: Muggle-born | Age: 11\nArc 1-A: The First Term\nWeather: ${extra.wx || 'Drizzle, 11°C'}\nHouse Points: G ${extra.g || 40} \u00B7 H 35 \u00B7 R 50 \u00B7 S ${extra.s || 55}\nWand: Willow, unicorn hair, 10 inches\nStudies: Charms LV ${extra.ch || 1} \u00B7 Transfiguration LV 1 \u00B7 Defence LV 1 \u00B7 Potions LV 1\nExtra Spells: ${extra.sp || 'Lumos'}\n${extra.more || ''}***\n`;
 const tzSC = (date, time, night, phase, extra) => `### WORLD STATE ###\n\u25C6 Norway \u2192 Finnmark \u2192 The Halvorsen Farm \u2192 ${extra.place || 'The Kitchen'}\n${date} | ${time}\nWeissnacht: Night ${night}/12 \u2014 ${phase} #4666017\nWeather: ${extra.wx || 'Snowstorm, -21°C'}\nMode: The Household\nHousehold: Ingrid, Lars, Mari\nCondition: ${extra.cond || 'Cold hands'}\nItems: Hunting rifle, Lantern\n${extra.more || ''}***\n`;
 const tzMT = (day, time, extra) => `### WORLD STATE ###\nYear: K.414 | Day: ${day} | Time: ${time}\nLocation: \u25C6 Six-Faced World \u2192 Central Continent \u2192 Asura Kingdom (Fittoa Region) \u2192 Buena Village \u2192 ${extra.place || 'The Greyrat House'}\nBirth: K.407 | Race: Human | Age: 7 | Origin: Native (Reincarnated)\nCurrent Arc: Arc 2-B: Hearth & Home\nWeather: ${extra.wx || 'Clear, 15°C'}\nMana Capacity: Laplace Factor (Growing)\nCasting Method: Voiceless (Silent)\nTouki: None (Unavailable)\nMartial Style: Sword God Style: ${extra.sword || 'Beginner'}\nMagic School: Water: Saint, Fire: Advanced, Earth: Advanced, Wind: Advanced, Healing: ${extra.heal || 'Elementary'}\nLanguages: Human God (Native), Demon God (Fluent)${extra.lang || ''}\nEquipment: Roxy's wand \u2014 keepsake / magic focus, Migurd amulet \u2014 Roxy's parting gift\n${extra.more || ''}Memory: Memory 1\n***\n`;
+
+// Tensura: the lines the bot's HUD prints, the header five first, the modules last
+const tzTS = (day, time, place, x) => `### WORLD STATE ###\nDay ${day} | ${time}\n\u25C6 The Central World \u2192 Great Forest of Jura \u2192 ${place}\nRace: Goblin \u25B2 Hobgoblin (Onikin \u00B7 Monster) | Origin: Reincarnated\nArc 1-A\nEP: ${x.ep || '2,400 (D Rank)'}\nUnique Skills: Mapmaker (draws an exact map of any place seen)\nSkills: ${x.skills || 'Magic Sense \u00B7 Thought Communication'}\nResistances: Pain Resistance \u00B7 Thermal Fluctuation Resistance\nMagic: ${x.magic || 'Aspectual (Fire): Elementary'}\nEquipment: Short spear \u2014 Kaijin's first gift, Healing potion \u2014 full strength\n${x.cond ? `Condition: ${x.cond}\n` : ''}Slots: The Direwolf Pack (Arc 1) #80100001 \u2014 ${x.slot || 'open'}\n${x.div ? `Divergence: ${x.div}\n` : ''}Named: Sora \u2014 by Rimuru\n${x.more || ''}***\n`;
 
 // the manor as floor plans for the test zone (a layout made up for the demo: x east, y south, in metres)
 const RZP_UP = { id: 'upper_corridor', name: 'Upper Corridor', floor: 1, box: [6, 24, 66, 28], h: 4, doors: ['N:forbidden_library@18,24', 'N:roswaal_study@38,24', 'S:grand_stair@30,28', 'E:east_wing_rooms@66,26'], has: 'Portraits of Mathers ancestors, a long runner carpet' };
@@ -282,6 +310,24 @@ const SANDBOX_WORLDS = {
                     gates: [{ who: 'Draconia Malfoy', to: '1', with: 'you', why: 'You returned her letter unread, in private, and asked for nothing.' }] })
         ]
     },
+    tensura: {
+        name: 'Tensura', party: ['Rigurd'],
+        narrator: 'You narrate a story in the world of That Time I Got Reincarnated as a Slime. The protagonist is USER, an adult reborn as a goblin and named by Rimuru. Begin every reply with this HUD, leave out a line that holds nothing, then *** and the prose:\n### WORLD STATE ###\nDay N | HH:MM (Period)\n\u25C6 The Central World \u2192 [region] \u2192 [site] \u2192 [spot]\nRace: Goblin \u25B2 Hobgoblin (Onikin \u00B7 Monster) | Origin: Reincarnated\nArc 1-A\nEP: N (X Rank)\nUnique Skills: [name (its rule)]\nSkills: [names joined by \u00B7]\nResistances: [names joined by \u00B7]\nMagic: [school]: [rank] | [school]: [rank]\nEquipment: [item \u2014 what it is]\nCondition: [wound \u2014 Raw, Treated, Regenerating or Permanent]\nNamed: Sora \u2014 by Rimuru\n***\nThere are no phones; Thought Communication carries a voice to anyone near enough.',
+        script: [
+            (d) => tzTS(d, '08:20 (Morning)', 'The Goblin Village \u2192 The Elder\u2019s Hut', {}) + 'Smoke from the cooking fires hangs low over the new palisade. Rigurd has laid your map of the forest on the table and holds its corners down with four river stones, as if it might fly away.\n\n"Every tree," he says. "Every single tree, Sora. How?"' +
+                tzBlock({ characters: [{ name: 'Rigurd', details: { Outfit: 'Fur vest, a red headband', Position: 'At the map table', Agenda: 'Keep the village fed until the wall stands', Secret: 'He is afraid of how fast his people are changing' } }],
+                    relations: [{ name: 'Rigurd', standing: 'Friendly', bond: 'village chief', minor: false, mood: 'amazed', affection: 25, trust: 35, respect: 40, desire: 0, tension: 5, jealousy: 0, fear: 0 }],
+                    party: [{ name: 'Rigurd', mood: 'amazed', register: 'Hearty', concern: 'Will the wall stand before the wolves come?' }], contacts: [] }),
+            (d) => tzTS(d, '22:45 (Night)', 'The Goblin Village \u2192 The Palisade', { ep: '3,150 (C Rank) \u2014 Magicules Low', magic: 'Aspectual (Fire): Intermediate', cond: 'Broken left forearm \u2014 Raw, Bite on the right shoulder \u2014 Treated', slot: 'spent', more: 'Followers: 1 named (a direwolf)\n[SPIRIT: Fire Spirit | RANK: Lesser]\n' }) + 'The last direwolf lowers its head in the torchlight, and the pack behind it does the same.\n\n<<Confirmed. The school of fire has reached the rank Intermediate.>>\n\nYour left arm hangs wrong. A spark no bigger than a firefly settles on your good hand and stays there.' +
+                tzBlock({ characters: [{ name: 'Rigurd', thoughts: { content: 'One spear and a handful of fire. We owe this one a house with a door.' } }],
+                    relations: [{ name: 'Rigurd', standing: 'Trusted', bond: 'village chief', minor: false, mood: 'grateful, shaken', affection: 45, trust: 60, respect: 65, desire: 0, tension: 10, jealousy: 0, fear: 5, reasons: { trust: 'You held the gap in the wall alone' } }],
+                    party: [{ name: 'Rigurd', mood: 'grateful', register: 'Quiet', concern: 'That arm needs the potion.' }] }),
+            (d) => tzTS(d + 9, '16:10 (Afternoon)', 'Mire \u2192 The Market Square', { ep: '9,400 (A- Rank)', magic: 'Aspectual (Fire): Intermediate | Elemental (Flame): Elementary', cond: 'Broken left forearm \u2014 Regenerating', slot: 'spent', skills: 'Magic Sense \u00B7 Thought Communication \u00B7 Tutorial', div: 'the direwolves joined Mire, not Tempest', more: 'Followers: 14 named (a goblin village, a direwolf pack)\nNation: Kingdom of Mire \u2014 Ruler \u00B7 Village \u00B7 Allies: Armed Nation of Dwargon\nFree Guild: E Rank \u2014 Subjugation\n[SPIRIT: Fire Spirit | RANK: Lesser]\nPerch: Level 9 (Rookie) \u00B7 XP 2/4 \u00B7 Body 4 \u00B7 Magic 3 \u00B7 Stamina 1 \u00B7 1 to spend \u00B7 Title: Wolf Friend | Quest: Open the road to Dwargon\n' }) + 'Somebody has painted a sign. It says MIRE, and the paint is still wet.\n\nA dwarf with a cart of iron walks round the well twice, looking for whoever is in charge, and stops in front of you.\n\n[LETTER: from King Gazel\u2019s steward | to the ruler of Mire]\nThe Armed Nation of Dwargon has heard of your village.\nWe will buy your hides, and we will sell you iron.\nSend someone who can count.\n[/LETTER]' +
+                tzBlock({ characters: [{ name: 'Rigurd', details: { Outfit: 'A clean tunic, ink on his fingers', Position: 'By the well', Agenda: 'Find someone who can count' } }],
+                    relations: [{ name: 'Rigurd', standing: 'Trusted', bond: 'steward of Mire', minor: false, mood: 'proud', affection: 55, trust: 70, respect: 75, desire: 0, tension: 5, jealousy: 0, fear: 0, reasons: { respect: 'You gave the village a name' } }],
+                    party: [{ name: 'Rigurd', mood: 'proud', register: 'Hearty', concern: 'Who here can count past twenty?' }], contacts: [] })
+        ]
+    },
     scp: {
         name: 'SCP-4666 (Weissnacht)', party: ['Ingrid'],
         narrator: 'You narrate a horror story set in northern Norway during the twelve nights of Yule (SCP-4666, the Yule Man). The protagonist is USER, staying at a remote farm with the Halvorsen family. Begin every reply with this HUD, keep every line that still applies, then a line of *** and the prose:\n### WORLD STATE ###\n\u25C6 Norway \u2192 Finnmark \u2192 The Halvorsen Farm \u2192 [room]\nDecember D | HH:MM\nWeissnacht: Night N/12 \u2014 [phase]\nWeather: [weather, \u00B0C]\nMode: The Household\nHousehold: [who still stands]\nCondition: [conditions]\nItems: [items]\n***\nThere is a landline, and it does not always work. Keep the horror slow and quiet.',
@@ -319,13 +365,20 @@ function sandboxMsgId() { return 'tz' + (++sandbox.seq); }
 /** The world the test zone is playing (Re:Zero if its saved name is unknown). */
 function sandboxWorld() { return SANDBOX_WORLDS[sandbox.world] || SANDBOX_WORLDS.rezero; }
 
+/** The next scripted turn. H2J-5: the script does not loop; sandboxEnded() stops the test zone at its last turn, so there is always one left here. */
 function sandboxNext() {
     const w = sandboxWorld();
-    const n = w.script.length;
     const i = sandbox.turn++;
-    // After the script, it loops with the calendar moving on, so the clock never runs backward.
-    const day = (sandbox.world === 'cote' ? 14 : 1) + Math.floor(i / n) * 3 + (i % n >= 2 ? 1 : 0);
-    return w.script[i % n](day);
+    const day = (sandbox.world === 'cote' ? 14 : 1) + (i >= 2 ? 1 : 0);
+    return w.script[i](day);
+}
+
+/** Shown when a Demo has played its last scripted turn (H2J-5). */
+const SANDBOX_ENDED_NOTICE = 'The demo has ended. Press Start over to play it again.';
+/** True when a Demo has played its whole script: Next turn is off, and a turn you type is not played, until Start plays it again.
+ *  A fight in progress is answered by the fight's own script, which does not use up the demo's turns. `cst` is the test zone's chat state. */
+function sandboxEnded(cst) {
+    return !!sandbox && sandbox.mode !== 'live' && sandbox.turn >= sandboxWorld().script.length && !immActive(cst);
 }
 
 /** The generation mode for one chat: the test zone is always together mode, whatever the player chose for real chats (STA-3). */
@@ -353,6 +406,9 @@ async function sandboxGenerate() {
             content = String(res?.content || '').trim() || '(The model returned nothing.)';
         } else {
             const cst = await getChatState(SANDBOX_ID);
+            // H2J-5: a Demo with no scripted turn left plays none. A turn asked for after the end is not even added (TZ-1, appendMessage);
+            // this catches one asked for before the end and played after it
+            if (sandboxEnded(cst)) { setStatus(SANDBOX_ID, 'info', SANDBOX_ENDED_NOTICE); return; }
             content = immActive(cst) ? sandboxImmReply(cst.immersive, await getUserName(SANDBOX_ID)) : sandboxNext();
         }
         if (sandbox !== sb) return;                  // started over while this turn was being written
@@ -400,6 +456,15 @@ const SANDBOX_LORE = {
     ],
     // Classroom of the Elite — Honami's card (the gate) and a slice of the location book (the atlas), trimmed from the owner's books
     cote: [SANDBOX_HONAMI, ...SANDBOX_COTE_LOCS],
+    // Tensura: a rank list per school and rank, one dictionary entry, two skills
+    tensura: [
+        ['## Aspectual (Fire) \u2014 Elementary\n\n* Fireball \u2014 A ball of fire the size of a fist.\n* Kindle \u2014 Lights anything dry within reach.', 'Aspectual (Fire): Elementary'],
+        ['## Aspectual (Fire) \u2014 Intermediate\n\n* Flame Wall \u2014 A wall of fire as wide as a gate; it burns for a minute.', 'Aspectual (Fire): Intermediate'],
+        ['## Aspectual (Fire) \u2014 Advanced\n\n* Flare Circle \u2014 A ring of white fire that closes on its centre.', 'Aspectual (Fire): Advanced'],
+        ['## Elemental (Flame) \u2014 Elementary\n\n* Fire Arrow \u2014 The spirit throws a dart of flame; no chant.', 'Elemental (Flame): Elementary'],
+        ['## Flame Wall\n**Tier:** Intermediate\n**Tradition:** Aspectual (Fire)\n**Status:** demo\n\nRaises a wall of fire as wide as a gate. It stands for a minute and spares nobody who steps through.', 'Flame Wall'],
+        ['## Magic Sense \u2014 EXTRA SKILL\n\nWHAT IT DOES: The holder feels magicules around them and sees without eyes.\nLIMIT: Noise, crowds and a barrier blur it.', 'Magic Sense']
+    ],
     // Harry Potter — Draconia Malfoy at eleven: basic info, the train branch and the Thaw's first four phases only
     potter: [SANDBOX_DRACONIA],
     mushoku: [
@@ -435,6 +500,7 @@ async function sandboxStart(p) {
     userNameCache.delete(SANDBOX_ID);
     const st = emptyChatState();
     st.party = { members: SANDBOX_WORLDS[world].party.map(n => ({ name: n, key: lockKey(n), aliases: [] })) };
+    if (sandbox.mode === 'demo') livingBegin(world, st);
     await saveChatState(SANDBOX_ID, st);
     sandbox.messages.push({ id: sandboxMsgId(), role: 'user', content: 'Begin.', swipe_id: 0, metadata: {} });
     await saveSandbox();

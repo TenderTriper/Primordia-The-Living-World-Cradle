@@ -109,7 +109,9 @@ const HMS_SYS_DEFAULTS = {
             'hidden: locked, dormant, pending, unknown, rumoured, rumored'
         ].join('\n'),
         journal: true,
-        details: true      // objective, progress, giver, place, deadline, reward — read through the side-panel block
+        details: true,     // objective, progress, giver, place, deadline, reward — read through the side-panel block
+        maxThreads: 6,     // plot threads the request asks for (Limits; the reader keeps at least 8)
+        maxObjectives: 5   // objectives the request asks for (Limits; the reader keeps at least 6)
     },
     carriers: 'Arc, Quests, Memory, Blessings, Game Mode, [AUTHORITY], [DIVINE PROTECTION], [SPIRIT CONTRACT], Gamemode, Now Playing, [MENTAL COUNCIL]',
     // Lines that legitimately vanish when their state ends: listed softly as cleared, not as drops.
@@ -140,7 +142,10 @@ const HMS_SYS_DEFAULTS = {
         agendas: true,        // what everyone is doing, here and elsewhere
         knowledge: true,      // who knows what, and how it reached them
         chekhov: true,        // planted details waiting to pay off
-        buildings: true       // rooms joined into whole buildings on the map
+        buildings: true,      // rooms joined into whole buildings on the map
+        tellFull: 4,          // people whose minds are handed back in full (Limits)
+        hidden: false,        // 4D: events on their way that you do not know about (needs chekhov)
+        maxHidden: 3          // how many of those are open at once (Limits)
     },
     // 2.8 Floor plans (the room atlas of Ryah | Wireless): off | room (the room you are in) | plan (every room on a floor,
     // and the ways between them) | 3d (the floors as a cutaway). The model reports a room only when it is new or changed.
@@ -158,7 +163,9 @@ const HMS_SYS_DEFAULTS = {
     // a person without a card gets a short profile, written once by the model and kept here.
     characters: {
         profiles: true,       // ask for a profile (look, voice, manner) for people who have no character card
-        tell: true            // hand those profiles back before each reply
+        tell: true,           // hand those profiles back before each reply
+        tellMax: 6,           // profiles handed back with each reply (Limits)
+        askMax: 3             // new profiles asked for per reply (Limits; the reader keeps at least 4)
     },
     comms: {
         enabled: true,
@@ -177,6 +184,16 @@ const HMS_SYS_DEFAULTS = {
         alertLevel: 3,       // alert when a strain reaches this level (0 none … 4 extreme)
         risingTurns: 3       // alert when a strain climbs this many replies in a row
     },
+    // 4D the living world. The trackers are off until you switch them on or a level does: each adds text to every reply.
+    renown: { enabled: false },       // reputation: what people have seen you do and what they say
+    family: { enabled: false },       // the family tree
+    // rivals work against you off screen: nothing is asked or sent before a chat has one. pace: calm | normal | busy; showPlans: their schemes are no secret; max: at a time (Limits)
+    rivals: { enabled: true, pace: 'normal', showPlans: false, max: 3 },
+    // how the others stand with each other, from Minds' feelings between everyone; known: also ask what the player's character learns of it
+    ties: { enabled: true, known: false },
+    // the Character Forge writes a lorebook card on your click. kind and size are what it starts with (216 FORGE_KINDS; lite | mid | full); storyChars: the story it is sent (Limits)
+    forge: { enabled: true, kind: 'original', size: 'mid', storyChars: 16000 },
+    powerForge: { enabled: true },    // the Power Forge writes a skill, a spell or a power on your click
     survival: {
         enabled: false,
         tellModel: true,
@@ -193,7 +210,7 @@ const HMS_SYS_DEFAULTS = {
 };
 
 const DEFAULT_SETTINGS = {
-    settingsVersion: 11,
+    settingsVersion: 12,
     enabled: true,
     generationMode: 'together', // 'together' | 'separate'
     autoUpdate: true,           // separate mode: update trackers after each reply
@@ -214,6 +231,7 @@ const DEFAULT_SETTINGS = {
         inTracker: true,        // the companion block and the separate tracker call
         inPortraits: false,     // a portrait prompt rarely needs world rules
         matchSceneTerms: true,  // also match lore against the fight itself, not just chat history
+        scanDepth: 6,           // messages of the chat scanned for lore keywords when the host cannot say what fired (Limits)
         maxEntries: 20,
         maxChars: 6000,
         showInPanel: true,      // report what was sent, so a miss is visible
@@ -337,9 +355,11 @@ const DEFAULT_SETTINGS = {
     hmsGuard: true,             // flag HUD lines that vanish between replies
     hmsPinReminder: true,       // remind the model of pinned HUD lines
     hmsSystems: clone(HMS_SYS_DEFAULTS), // vitals, body, mind, abilities, quests, survival clock
+    askPerch: true,                   // 4D: the question box in the guide, one model call per question
     uiTheme: 'host',                  // host | parchment | midnight | terminal | sakura
     uiDensity: 'comfortable',         // comfortable | compact
     uiTextSize: 'normal',             // small | normal | large
+    uiPanelScale: 1,                  // the panel's own size, 0.8 to 1.3 (UIS-1): drawer, wide window, floating panel and pop-out; the rest of Lumiverse is not touched
     uiEasyRead: false,                // wider spacing, bigger text, no slanted type
     uiDial: true,                     // the day dial (panel and in-chat card)
     uiMascot: true,                   // Perch
@@ -359,7 +379,7 @@ const DEFAULT_SETTINGS = {
     customWorldMovesPrompt: '',
     showThoughtsInChat: true,
     // Drawn in the chat when a message is shown; the saved text never changes.
-    positions: { mode: 'off', bank: true },   // where everyone stands: off | fights | always; bank: a room drawn once serves every chat of that world
+    positions: { mode: 'off', bank: true, maxFeatures: 12 },   // where everyone stands: off | fights | always; bank: a room drawn once serves every chat of that world; maxFeatures: features asked per room (Limits)
     chatDisplay: { hudCard: true, hudTheme: 'world', hudRawOpen: false, colours: false, emoji: false, names: false, palette: '', statesTab: 'people', statesOpen: true, hudStyle: 'card', papers: true, emojiFree: false },
     enableDynamicWeather: false,
     weatherForeground: false,
@@ -391,10 +411,10 @@ const DEFAULT_SETTINGS = {
     catchUp: true,              // a reply that forgets the side-panel block gets a quick second call for it
     worldCard: true,            // a card of its own for Re:Zero, Overlord, CotE and Mushoku Tensei, found from the HUD
     // Chapters: memory at the scale the story is cut at. Manual is always there; the HUD-drawn kinds are opt-in.
-    chapters: { enabled: true, loops: false, arcs: false, days: false, months: false, autoSummarize: false, inPrompt: true, inFights: true, budget: 4000, length: 'medium' },
+    chapters: { enabled: true, loops: false, arcs: false, days: false, months: false, autoSummarize: false, inPrompt: true, inFights: true, budget: 4000, fightBudget: 3000, length: 'medium' },
     // The Chronicle: key moments, milestones, relationship history and plot points, written back into the Memory Cortex.
     // cortex: off | key (the biggest only) | most (moments, bonds, plot, milestones) | all (places too)
-    chronicle: { enabled: true, moments: true, milestones: true, cortex: 'most' },
+    chronicle: { enabled: true, moments: true, milestones: true, cortex: 'most', macroMax: 12 },
     presetManager: { presets: {}, characterAssociations: {}, activePresetId: null, defaultPresetId: null },
     level: 1,
     classicStats: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -402,4 +422,34 @@ const DEFAULT_SETTINGS = {
 };
 
 let settings = clone(DEFAULT_SETTINGS);
+
+// Settings → Limits (Prompt 1, P6): the limits that used to be fixed numbers, and those added since. One table for every reader. The panel keeps its own copy
+// (frontend 160 LIMITS); tests/regress/pw-limits-panel.test.mjs holds the two to the same keys, defaults and ranges.
+const LIMITS = [
+    { key: 'lore.scanDepth', def: 6, min: 1, max: 20 },
+    { key: 'chapters.fightBudget', def: 3000, min: 500, max: 20000 },
+    { key: 'chronicle.macroMax', def: 12, min: 1, max: 60 },
+    { key: 'hmsSystems.characters.tellMax', def: 6, min: 1, max: 20 },
+    { key: 'hmsSystems.characters.askMax', def: 3, min: 1, max: 6 },
+    { key: 'hmsSystems.forge.storyChars', def: 16000, min: 4000, max: 60000 },
+    { key: 'hmsSystems.minds.tellFull', def: 4, min: 1, max: 12 },
+    { key: 'hmsSystems.minds.maxHidden', def: 3, min: 1, max: 6 },
+    { key: 'hmsSystems.rivals.max', def: 3, min: 1, max: 5 },
+    { key: 'hmsSystems.quests.maxThreads', def: 6, min: 2, max: 8 },
+    { key: 'hmsSystems.quests.maxObjectives', def: 5, min: 1, max: 6 },
+    { key: 'positions.maxFeatures', def: 12, min: 4, max: 16 }
+];
+/** A limit as set: a missing or bad value reads as the default, a value outside the range as its nearest end. */
+function limitOf(key) {
+    const L = LIMITS.find(x => x.key === key);
+    if (!L) throw new Error(`unknown limit ${key}`);
+    let v = settings;
+    for (const k of key.split('.')) v = isPlainObject(v) ? v[k] : undefined;
+    const n = typeof v === 'number' || (typeof v === 'string' && v.trim() !== '') ? Math.round(Number(v)) : NaN;
+    return Number.isFinite(n) ? Math.max(L.min, Math.min(L.max, n)) : L.def;
+}
+/** A limit written into the model's text as the text always read: a word up to ten ("up to six"), digits above ("at most 12"). */
+function limitWord(n) {
+    return ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n);
+}
 

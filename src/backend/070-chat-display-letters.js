@@ -41,6 +41,7 @@ const HUD_CARD_THEMES = {
     mushoku: { bg: '#fdf7ea', fg: '#3b2a1e', mute: '#6d5642', band: '#c0392b', bandFg: '#fff', acc: '#a2551f', line: '#e2cfae', soft: '#f6ead2', font: 'inherit' },
     scp: { bg: '#f3f2ee', fg: '#151515', mute: '#55524c', band: '#141414', bandFg: '#f3f2ee', acc: '#9c1c1c', line: '#151515', soft: '#e4e2da', font: "'Courier New', ui-monospace, monospace" },
     potter: { bg: '#17120f', fg: '#efe3c8', mute: '#bfae8c', band: 'linear-gradient(90deg, #6d1d1d, #43120f)', bandFg: '#f6e7b8', acc: '#d4a437', line: '#4a3a26', soft: 'rgba(212,164,55,.10)', font: "Georgia, 'Iowan Old Style', 'Times New Roman', serif" },
+    tensura: { bg: '#0d1f26', fg: '#e6f6fa', mute: '#a3c6d1', band: 'linear-gradient(90deg, #1a6f95, #17604a)', bandFg: '#fff', acc: '#5cd0f5', line: '#28505e', soft: 'rgba(92, 208, 245, .13)', font: 'inherit' },
     // looks of the extension's own, for any world
     lantern: { bg: '#1c1510', fg: '#f2e6d2', mute: '#c2ab8a', band: 'linear-gradient(90deg, #6e4524, #3c2716)', bandFg: '#ffdca6', acc: '#f0a14c', line: '#57402e', soft: 'rgba(240, 161, 76, .13)', font: "Georgia, 'Times New Roman', serif" },
     tidepool: { bg: '#0f2427', fg: '#e4f2ef', mute: '#a0c1bc', band: 'linear-gradient(90deg, #1f5c5e, #17424b)', bandFg: '#ebfffb', acc: '#70d7c5', line: '#2c4c4f', soft: 'rgba(112, 215, 197, .13)', font: 'inherit' },
@@ -49,7 +50,7 @@ const HUD_CARD_THEMES = {
 };
 const HUD_CARD_LOOKS = ['lantern', 'tidepool', 'dusk', 'paper'];
 // Each look's shape: [corner radius, chip and bar radius]. A typed report is square; a tide pool is round.
-const HUD_CARD_SHAPES = { potter: ['6px', '6px'], scp: ['0px', '2px'], paper: ['4px', '5px'], overlord: ['4px', '4px'], mushoku: ['8px', '999px'], cote: ['12px', '999px'],
+const HUD_CARD_SHAPES = { tensura: ['18px', '999px'], potter: ['6px', '6px'], scp: ['0px', '2px'], paper: ['4px', '5px'], overlord: ['4px', '4px'], mushoku: ['8px', '999px'], cote: ['12px', '999px'],
     lantern: ['12px', '999px'], tidepool: ['16px', '999px'], dusk: ['14px', '999px'] };
 
 // Lumiverse runs markdown over text inside a card's block elements, which turns each into a paragraph.
@@ -80,6 +81,9 @@ const HUD_CARD_CSS = `
 .rh-dial.rn.nt{background:radial-gradient(circle,#0b1424 0 30%,#2f6b58 31% 40%,#2b2e33 41% 52%,#7d838b 54%,#4c5158 100%)}
 .rh-dial.bf{border:0;background:radial-gradient(circle at 50% 62%,#ffe7a8 0 10%,#ff9a3c 11% 22%,#140e0a 24% 56%,transparent 58%),conic-gradient(#ff9a3c 0 var(--rhp),#5a3a26 var(--rhp) 100%);box-shadow:0 0 .3em #ff8a2a}
 .rh-dial.bf.nt{background:radial-gradient(circle at 50% 66%,#ff9a3c 0 8%,#e2531a 9% 14%,#140e0a 16% 56%,transparent 58%),conic-gradient(#ff9a3c 0 var(--rhp),#5a3a26 var(--rhp) 100%);box-shadow:0 0 .18em #ff8a2a}
+.rh-dial.sl{width:1.7em;height:1.35em;border:0;border-radius:50% 50% 38% 38%/68% 68% 32% 32%;background:linear-gradient(0deg,#5cd0f5 0 var(--rhp),#1d4a5c var(--rhp) 100%);box-shadow:inset 0 0 0 1.5px #bdeeff}
+.rh-dial.sl b{left:30%;top:52%;width:.18em;height:.3em;margin:0;border-radius:1px;background:#0b1a20;box-shadow:.52em 0 0 #0b1a20}
+.rh-dial.sl.nt b{height:.09em;top:62%}
 .rh-dial.px{width:2.4em;height:1em;border-radius:0;border:2px solid #fff;background:#000;color:#fff}
 .rh-dial.px b{left:var(--rhp);width:.5em;height:.45em;margin:-.22em 0 0 -.25em;border-radius:0;background:#ff1a1a;clip-path:polygon(50% 100%,0 45%,0 15%,15% 0,38% 0,50% 15%,62% 0,85% 0,100% 15%,100% 45%)}
 .rh-band .d{opacity:.5}
@@ -204,10 +208,10 @@ function hudFieldsFixed(fields) {
 }
 
 /** Which clock face a world wears (the panel picks the same way): digital for the school and the Foundation, an astrolabe for fantasy. */
-const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };   // no two worlds share a clock
+const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel', tensura: 'slime' };   // no two worlds share a clock
 function dialFaceFor(world) {
     const f = settings.uiDialFace;
-    if (['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel'].includes(f)) return f;
+    if (['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel', 'slime'].includes(f)) return f;
     return DIAL_FACE_OF_WORLD[world || ''] || 'analog';
 }
 // the time crystal's light through the day (the panel uses the same colours)
@@ -245,6 +249,7 @@ function hudDialHtml(hud, world) {
         if (face === 'rune') return `<span class="rh-dial rn${daylight ? '' : ' nt'}" ${lbl}><i style="transform:rotate(${Math.round(mo / 4)}deg)"></i><b></b></span>`;
         if (face === 'bonfire') return `<span class="rh-dial bf${daylight ? '' : ' nt'}" ${lbl} style="--rhp:${Math.round(mo / 14.4)}%"></span>`;
         if (face === 'pixel') return `<span class="rh-dial px" ${lbl} style="--rhp:${Math.max(8, Math.min(92, Math.round(mo / 14.4)))}%"><b></b></span>`;
+        if (face === 'slime') return `<span class="rh-dial sl${daylight ? '' : ' nt'}" ${lbl} style="--rhp:${Math.round(mo / 14.4)}%"><b></b></span>`;
         if (face === 'sundial') return daylight ? `<span class="rh-dial sd" ${lbl}><i style="transform:rotate(${Math.round(270 + (mo - 360) / 4)}deg)"></i></span>` : `<span class="rh-dial sd nt" ${lbl}></span>`;
         return `<span class="rh-dial${face === 'astrolabe' ? ' as' : ''}" ${lbl}><i style="transform:rotate(${Math.round(mo / 4)}deg)"></i><b></b></span>`;
     } catch { return ''; }
@@ -254,7 +259,7 @@ function hudDialHtml(hud, world) {
 function hudCardHtml(hud, rawHud, cfg = chatDisplayCfg()) {
     if (!hud || !Array.isArray(hud.lines) || !hud.lines.length) return null;
     const hc = hmsCfg();
-    const world = worldOf(worldLines(hud));
+    const world = hudWorld(hud);
     const lines = hud.lines.filter(l => l.block !== 'fence');
     const free = lines.filter(l => !l.block);
     const locIdx = free.findIndex(l => l.kind === 'location');
@@ -915,16 +920,17 @@ function statesFill(chatId, chat) {
     for (const msg of chat) {
         if (msg.role !== 'assistant') continue;
         const d = getSwipeData(msg);
-        if (!d) continue;
+        if (!d || oocNoteOnly(d)) continue;          // an OOC answer (225) has no state of the story
         order.push(msg.id); data.set(msg.id, d);
     }
-    statesCache.set(chatId, { order, data });
+    statesCache.set(chatId, { order, data, chat });
 }
 function statesNote(chatId, msgId, d) {
     const c = statesCache.get(chatId);
-    if (!c) return;
+    if (!c || oocNoteOnly(d)) return;
     if (!c.data.has(msgId)) c.order.push(msgId);
     c.data.set(msgId, d);
+    c.chat = null;      // the messages are read again: who is guarded is asked of all of them
 }
 function statesDrop(chatId) { if (chatId) statesCache.delete(chatId); else statesCache.clear(); }
 
@@ -941,15 +947,20 @@ async function getStatesFor(chatId, msgId) {
     const c = statesCache.get(chatId);
     const d = c && c.data.get(msgId);
     if (!d) return null;
+    // who is guarded (relKnow), asked of the whole chat: an old reply shows what is known now
+    if (!c.chat) c.chat = await chatApi.getMessages(chatId);
+    const st = await getChatState(chatId);
+    const sig = relSideSig(chatId, st);       // the messages are `c.chat`, the rest of what relKnow reads is this
+    if (!c.know || c.know.chat !== c.chat || c.know.sig !== sig) c.know = { chat: c.chat, sig, K: relKnow(c.chat, st) };
     // each person's reading before this reply, for what moved
     const prevRel = new Map();
     const idx = c.order.indexOf(msgId);
     const want = new Set((Array.isArray(d.relations) ? d.relations : []).map(r => r && r.key).filter(Boolean));
     for (let i = idx - 1; i >= 0 && want.size; i--) {
         const pd = c.data.get(c.order[i]);
-        for (const r of (pd && Array.isArray(pd.relations) ? pd.relations : [])) if (r && want.has(r.key)) { prevRel.set(r.key, r); want.delete(r.key); }
+        for (const r of (pd && Array.isArray(pd.relations) ? pd.relations : [])) if (r && want.has(r.key)) { prevRel.set(r.key, { ...r, msgId: c.order[i] }); want.delete(r.key); }
     }
-    return { d, prevRel };
+    return { d, prevRel, K: c.know.K, pins: relPins(st), gates: gateCards(chatId) };
 }
 
 const STATES_CSS = `
@@ -1046,7 +1057,7 @@ function statesPanelHtml(state, hud, msgId, cfg = chatDisplayCfg(), colours = nu
     const tabs = [];
     const lockedColour = (name) => { const hex = colours && colours[lockKey(String(name || '').replace(/\s+/g, ' '))]; return hex ? ` style="${dialogueColourCss(hex, 'var(--rh-fg)')}"` : ''; };
     let simH = { minds: '', scene: '', plot: '' };
-    try { simH = simStatesHtml(d, lockedColour); } catch { /* an older reply's block */ }
+    try { simH = simStatesHtml(d, lockedColour, escapeHtml, state.K, msgId); } catch { /* an older reply's block */ }
     // Scene
     {
         const rows = [];
@@ -1098,9 +1109,11 @@ function statesPanelHtml(state, hud, msgId, cfg = chatDisplayCfg(), colours = nu
     if (simH.minds) tabs.push({ id: 'minds', label: `🧠 Minds ${(d.minds || []).length}`, html: simH.minds });
     // Bonds
     {
-        const rel = (Array.isArray(d.relations) ? d.relations : []).filter(r => r && r.name);
+        // Bonds goes through the guard as the People card does
+        const shown = (r, at) => (r && state.K ? relShown(state.K, r, (state.pins || {})[r.key], rc, at) : r);
+        const rel = (Array.isArray(d.relations) ? d.relations : []).filter(r => r && r.name).map(r => shown(r, msgId));
         const items = rel.map(r => {
-            const p = state.prevRel && state.prevRel.get(r.key);
+            const was = state.prevRel && state.prevRel.get(r.key), p = shown(was, was && was.msgId);
             const moved = p && p.standing && r.standing && !relSameWords(p.standing, r.standing) ? `<span class="rs-chip">${escapeHtml(p.standing)} → ${escapeHtml(r.standing)}</span>` : (r.standing ? `<span class="rs-chip on">${escapeHtml(r.standing)}</span>` : '');
             // only the bars that say something: a value away from zero, or a change since their last reading
             const bars = rc.bars.filter(b => r[b.id] !== null && r[b.id] !== undefined && (r[b.id] !== 0 || (p && p[b.id] !== null && p[b.id] !== undefined && p[b.id] !== r[b.id])))
@@ -1113,7 +1126,7 @@ function statesPanelHtml(state, hud, msgId, cfg = chatDisplayCfg(), colours = nu
     // Plot
     {
         const parts = [];
-        const mom = Array.isArray(d.moments) ? d.moments.filter(x => x && x.text) : [];
+        const mom = Array.isArray(d.moments) ? d.moments.filter(x => x && x.text && (!state.K || state.K.open(x.text, x.who || [], msgId))) : [];
         if (mom.length) parts.push(`<span class="rs-list">${mom.map(x => `<span class="rs-row"><span class="rs-chip on">\u2605 moment</span><span>${escapeHtml(x.text)}</span></span>`).join('')}</span>`);
         if (d.plot && d.plot.now) parts.push(`<span class="rs-now">${escapeHtml(d.plot.now)}</span>`);
         const st = (s) => (s === 'resolved' || s === 'done' ? 'done' : s === 'failed' ? 'bad' : 'on');
@@ -1125,7 +1138,7 @@ function statesPanelHtml(state, hud, msgId, cfg = chatDisplayCfg(), colours = nu
         if (qs.length) parts.push(`<span class="rs-row"><span class="rs-k">Quests</span></span><span class="rs-list">${qs.map(q => `<span class="rs-row"><b>${escapeHtml(q.name)}</b>${q.objective ? `<span class="rs-sub" style="display:inline">${escapeHtml(q.objective)}</span>` : ''}${Number.isFinite(q.progress) && q.progress !== null ? `<span class="rs-prog" aria-label="${q.progress}%"><span class="f" style="width:${q.progress}%"></span></span>` : ''}${q.deadline ? `<span class="rs-chip">⏳ ${escapeHtml(q.deadline)}</span>` : ''}</span>`).join('')}</span>`);
         if (simH.plot) parts.push(`<span class="rs-row"><span class="rs-k">Chekhov’s gun</span></span>${simH.plot}`);
         let gateH = '';
-        try { gateH = gateStatesHtml(d); } catch { /* an older reply's block */ }
+        try { gateH = gateStatesHtml(d, escapeHtml, state.K, msgId, state.gates); } catch { /* an older reply's block */ }
         if (gateH) parts.push(`<span class="rs-row"><span class="rs-k">Gates</span></span>${gateH}`);
         if (isPlainObject(d.study) && d.study.spell) parts.push(`<span class="rs-row"><span class="rs-k">Study</span></span><span class="rs-list"><span class="rs-row"><span class="rs-chip ${d.study.progress === 'learned' ? 'done' : 'on'}">${escapeHtml(d.study.progress === 'learned' ? 'learned' : d.study.progress === 'none' ? 'no practice' : d.study.progress)}</span><span><b>${escapeHtml(d.study.spell)}</b>${d.study.note ? ` <i>${escapeHtml(d.study.note)}</i>` : ''}</span></span></span>`);
         if (parts.length) tabs.push({ id: 'plot', label: '🧭 Plot', html: parts.join('') });
@@ -1143,7 +1156,7 @@ function statesPanelHtml(state, hud, msgId, cfg = chatDisplayCfg(), colours = nu
     const fightMap = tabs.some(t => t.id === 'map') && posCfg().mode === 'fights';
     const first = Math.max(0, tabs.findIndex(t => t.id === (fightMap ? 'map' : cfg.statesTab)));
     const sel = tabs.map((t, i) => `#${uid}-${t.id}:checked~.rs-tabs label[for="${uid}-${t.id}"]{background:var(--rh-band);border-color:var(--rh-acc);color:var(--rh-band-fg);box-shadow:inset 0 -2px 0 var(--rh-acc)}#${uid}-${t.id}:checked~.rs-p-${t.id}{display:block}`).join('');
-    const world = hud ? worldOf(worldLines(hud)) : null;
+    const world = hud ? hudWorld(hud) : null;
     const counts = [tabs.find(t => t.id === 'people') ? `${(d.characters || []).length} here` : null, tabs.find(t => t.id === 'bonds') ? `${(d.relations || []).length} bonds` : null].filter(Boolean).join(' · ');
     let html = `<style>${STATES_CSS}${tabs.some(t => t.id === 'map') ? MAP_CSS + STATES_MAP_CSS : ''}${sel}</style><div class="rs not-island-prose${settings.uiEasyRead === true ? ' rs-easy' : ''}" style="${hudCardVars(world, cfg)}" role="group" aria-label="Internal states"><details${cfg.statesOpen ? ' open' : ''}><summary><span>Internal states</span>${counts ? `<span class="ct">${escapeHtml(counts)}</span>` : ''}</summary>`;
     html += tabs.map((t, i) => `<input type="radio" name="${uid}" id="${uid}-${t.id}"${i === first ? ' checked' : ''}>`).join('');

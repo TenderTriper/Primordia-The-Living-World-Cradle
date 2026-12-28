@@ -8,7 +8,7 @@ const CSS = `${TOKENS_CSS}
 /* ── Glass HUD shared components (design contract §b; the tokens above, 005-tokens.js). The panels' own rules follow. ── */
 /* the ground: every panel root (drawer, wide window, floating panel, modal roots) */
 .rpgc { --rpgc-gap: 10px; display: flex; flex-direction: column; gap: var(--hud-s3); padding: var(--hud-s2) var(--hud-s2) var(--hud-s5);
-  color: var(--hud-text); font-family: var(--hud-font); font-size: var(--hud-fs-m); line-height: var(--hud-lh); letter-spacing: 0; border: 0; border-radius: var(--hud-r-card);
+  color: var(--hud-text); font-family: var(--hud-font); font-size: var(--hud-fs-m); line-height: var(--hud-lh); letter-spacing: 0; overflow-wrap: break-word; border: 0; border-radius: var(--hud-r-card);
   background: radial-gradient(120% 40% at 50% 0%, color-mix(in srgb, var(--hud-accent) 9%, transparent), transparent 70%), var(--hud-bg); }
 .rpgc * { box-sizing: border-box; }
 .rpgc ::selection { background: color-mix(in srgb, var(--hud-accent) 40%, transparent); }
@@ -113,7 +113,7 @@ const CSS = `${TOKENS_CSS}
   border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--bar-c, var(--hud-accent)), 0 0 10px var(--bar-c, var(--hud-glow)); }
 .rpgc-stat-val { font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-s); color: var(--hud-text); min-width: 42px; text-align: right; }
 .rpgc-kv { display: grid; grid-template-columns: fit-content(32%) minmax(0, 1fr); gap: var(--hud-s1) var(--hud-s2); }
-.rpgc-kv > .k { color: var(--hud-text-2); font-size: var(--hud-fs-s); padding-top: 1px; overflow-wrap: break-word; }
+.rpgc-kv > .k { color: var(--hud-text-2); font-size: var(--hud-fs-s); padding-top: 1px; overflow-wrap: break-word; max-width: max(10em, 32cqi); }
 /* the small text button, also on a surface outside the panel root (the floating panel's bar); the token scope of 005 */
 :is(.rpgc, .rpgc-wide-box, .rpgc-wide-back, .rpgc-float, .rpgc-launch, .rpgc-longhint) .rpgc-mini { appearance: none; border: 0; background: none; cursor: pointer; font: inherit; line-height: 1; color: var(--hud-text-2); font-size: var(--hud-fs-m); padding: 0 var(--hud-s1); border-radius: 4px; }
 :is(.rpgc, .rpgc-wide-box, .rpgc-wide-back, .rpgc-float, .rpgc-launch, .rpgc-longhint) .rpgc-mini:hover { color: var(--hud-text); }
@@ -152,9 +152,11 @@ const CSS = `${TOKENS_CSS}
    until its placeholder is cut ("Add a party memb"). The floors are in em, so they follow the text size (14px, and 16px on touch screens). */
 .rpgc-char { border-top: var(--hud-bw) solid var(--hud-line); padding-top: 8px; display: flex; flex-direction: column; gap: 5px; }
 .rpgc-char:first-child { border-top: 0; padding-top: 0; }
-.rpgc-char-head { display: flex; align-items: center; gap: var(--hud-s2); }
+.rpgc-char-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); }   /* too narrow for one line (a phone), the controls go under the name */
 .rpgc-char-head .emo { font-size: 22px; }
 .rpgc-char-head .name { font-weight: var(--hud-w-bold); font-size: var(--hud-fs-l); }
+/* the name and the relationship break between words only, so a squeezed head no longer read "Relatio|nship" (task 75); a word too long for the card still breaks */
+.rpgc-char-head > .rpgc-edit, .rpgc-char-head .rpgc-rel > .rpgc-edit { word-break: normal; overflow-wrap: break-word; min-width: 0; }
 .rpgc-rel { margin-left: auto; font-size: var(--hud-fs-s); color: var(--hud-text-2); display: flex; align-items: center; gap: 3px; }
 .rpgc-thought { font-style: italic; border-left: 2px solid var(--hud-accent); padding: 2px 0 2px var(--hud-s2); color: var(--hud-text); }
 .rpgc-tabs { display: flex; gap: var(--hud-s2); flex-wrap: wrap; }
@@ -196,7 +198,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 /* R2-light-1/2: the button beside a field is the solid primary fill on paper */
 .rpgc:is(.theme-paper, .theme-parchment) :is(.rpgc-add, .rpgc-row) > :is(input[type=text], input[type=search]) ~ :is(.rpgc-btn:not(.primary), .rpgc-mini) { background: var(--hud-strong); color: var(--hud-on-strong); border-color: var(--hud-strong); }
 /* the narrowest cards (Galaxy S8, iPhone SE at 125%): inset panels and fields give 2-4px of side padding back to the text */
-@container (max-width: 320px) {
+@container (max-width: 21.33em) {
   .rpgc .rpgc-body > .rpgc-set:has(> h4:first-child, > h5:first-child), .rpgc .rpgc-body > .rpgc-subdet { padding-left: var(--hud-s2); padding-right: var(--hud-s2); }
   .rpgc .rpgc-body > .rpgc-set:has(> h4:first-child, > h5:first-child) > :is(h4, h5):first-child { margin-left: calc(var(--hud-s2) * -1); margin-right: calc(var(--hud-s2) * -1); padding-left: var(--hud-s2); padding-right: var(--hud-s2); }
   .rpgc :is(input[type=text], input[type=search]) { padding: 0 var(--hud-s2); }
@@ -278,7 +280,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-char.sub { border: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
 .rpgc-chapter { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); padding: var(--hud-s2) var(--hud-s3); }
-.rpgc-chapter > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: baseline; }
+.rpgc-chapter > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--hud-s2); align-items: baseline; overflow-wrap: anywhere; }
 .rpgc-chapter.loop { border-left: 3px solid var(--hud-accent-2); }
 .rpgc-chapter.arc { border-left: 3px solid var(--hud-accent); }
 .rpgc-chapter.day { border-left: 3px solid var(--hud-warn); }
@@ -291,7 +293,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 .rpgc-wstat b { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--hud-text); }
 .rpgc-wstat span { font-size: var(--hud-fs-s); color: var(--hud-text-2); text-transform: none; overflow-wrap: break-word; }
-.rpgc .rpgc-wrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); }
+.rpgc .rpgc-wrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); font-size: var(--hud-fs-m); overflow-wrap: anywhere; }
 .rpgc .rpgc-wrow .lbl { min-width: 88px; color: var(--hud-text-2); }
 .rpgc .rpgc-wrow .val { color: var(--hud-text); font-size: var(--hud-fs-s); font-variant-numeric: tabular-nums; }
 .rpgc-wrow > .rpgc-bar { flex: 1; min-width: 80px; }
@@ -310,7 +312,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-decree { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3);
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); display: flex; flex-direction: column; gap: var(--hud-s1); }
 .rpgc-decree.urgent { border-color: var(--hud-danger); box-shadow: 0 0 12px -6px var(--hud-danger); }
-.rpgc-checklist { list-style: none; margin: 0; padding: 0; font-size: var(--hud-fs-s); display: flex; flex-direction: column; gap: 2px; }
+.rpgc-checklist { list-style: none; margin: 0; padding: 0; font-size: var(--hud-fs-s); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .rpgc-checklist li.met { color: var(--hud-text-2); } .rpgc-checklist li.active { font-weight: var(--hud-w-bold); }
 .rpgc-hud-block.pointer { color: var(--hud-text-2); font-style: italic; }
 .rpgc-soul { font-size: 16px; line-height: 1; }
@@ -359,7 +361,27 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-fighter-head .you { margin-left: auto; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); color: var(--hud-accent-text); text-transform: uppercase; letter-spacing: var(--hud-caps-track); }
 .rpgc-fighter .hp { font-size: var(--hud-fs-s); color: var(--hud-text-2); font-variant-numeric: tabular-nums; }
 .rpgc-fighter .desc { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
-.rpgc-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+.rpgc-chips { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+/* ── Body & Health 2 (design contract "Design 2", Wave 4B base commit): the tones and the HUD icons that 012-icons.js draws.
+   The rest of the Design 2 rules come with tasks 81 (the figure) and 82 (the card). ── */
+/* tones (B10): one class per tone sets --tn (graphics, 3:1), --tn-text (text, 4.5:1) and --tn-soft (a wash) */
+.rpgc .t-accent { --tn: var(--hud-accent); --tn-text: var(--hud-accent-text); --tn-soft: color-mix(in srgb, var(--hud-accent) 14%, transparent); }
+.rpgc .t-ok { --tn: var(--hud-ok); --tn-text: var(--hud-ok-text); --tn-soft: var(--hud-ok-soft); }
+.rpgc .t-lime { --tn: var(--hud-lime); --tn-text: var(--hud-lime-text); --tn-soft: var(--hud-lime-soft); }
+.rpgc .t-warn { --tn: var(--hud-warn); --tn-text: var(--hud-warn-text); --tn-soft: var(--hud-warn-soft); }
+.rpgc .t-orange { --tn: var(--hud-orange); --tn-text: var(--hud-orange-text); --tn-soft: var(--hud-orange-soft); }
+.rpgc .t-danger { --tn: var(--hud-danger); --tn-text: var(--hud-danger-text); --tn-soft: var(--hud-danger-soft); }
+.rpgc .t-violet { --tn: var(--hud-violet); --tn-text: var(--hud-violet-text); --tn-soft: var(--hud-violet-soft); }
+.rpgc .t-ice { --tn: var(--hud-ice); --tn-text: var(--hud-ice-text); --tn-soft: var(--hud-ice-soft); }
+.rpgc .t-missing { --tn: var(--hud-missing); --tn-text: var(--hud-text-2); --tn-soft: color-mix(in srgb, var(--hud-missing) 12%, transparent); }
+/* the icons (B10): currentColor in the icon's tone, a 3 px glow; none on the light themes */
+.rpgc .hico { display: inline-block; flex: none; vertical-align: -.25em; overflow: visible; color: var(--tn, currentColor);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, currentColor 55%, transparent)); }
+.rpgc:is(.theme-paper, .theme-parchment) .hico { filter: none; }
+/* a drawn symbol (Wave 4K, 013-icon-art.js): a wash in its closed shapes, a light core line with its edge in the tone; plain ink on the light themes */
+.rpgc .hico .iw { fill: currentColor; opacity: .15; }
+.rpgc .hico .il { fill: color-mix(in srgb, currentColor 58%, #fff); fill-rule: evenodd; stroke: currentColor; stroke-linejoin: round; paint-order: stroke; }
+.rpgc:is(.theme-paper, .theme-parchment) .hico .il { fill: currentColor; }
 /* ── Maps in the panel (D17): the drawing is the chat map's, which carries the world's chat palette in --rh-* variables on the box.
    In the panel they take the theme's tokens instead, so a map is never light pink on the dark panel. The box is an inset panel. ── */
 .rpgc-map { --rh-bg: var(--hud-field) !important; --rh-fg: var(--hud-text) !important; --rh-mute: var(--hud-text-2) !important; --rh-acc: var(--hud-accent) !important;
@@ -448,12 +470,244 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-plan-det .k, .rpgc-plan-doors .k { font-size: var(--hud-fs-xs); color: var(--hud-text-2); margin-right: 4px; }
 .rpgc-plan-doors { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; }
 .rpgc-plan-door { cursor: pointer; }
+/* ───────── Floor plan 2 (Design 3, C4; tasks/design/trust4c/contract-draft.md): the tools and zoom, the plan's box, the people's discs and the
+   pin, the legend, the people list, the room card and Edit layout. The inset panel, its small header, the tones and --t4-gold are the shared
+   Design 3 rules further down. ───────── */
+.rpgc .rpgc-plan2-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--hud-s2); }
+.rpgc .rpgc-plan2-zoom { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass); }
+.rpgc .rpgc-plan2-zoom .rpgc-btn { border-color: transparent; background: transparent; box-shadow: none; min-width: var(--hud-tap); min-height: var(--hud-tap); }
+.rpgc .rpgc-plan2-zoom .rpgc-btn[disabled] { color: var(--hud-text-3); cursor: default; }
+.rpgc .rpgc-plan2-zoom output { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--hud-w-bold); color: var(--hud-text); }
+.rpgc .rpgc-plan2-tools > .rpgc-btn { min-height: var(--hud-tap); }
+/* two columns (the plan | the room and the people) once the card is 42.6em wide, as Body 2's; one column under it */
+.rpgc .rpgc-plan2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s3); }
+.rpgc .rpgc-plan2 > .main, .rpgc .rpgc-plan2 > .side { min-width: 0; display: flex; flex-direction: column; gap: var(--hud-s2); }
+@container (min-width: 42.6em) { .rpgc .rpgc-plan2 { grid-template-columns: minmax(0, 1fr) minmax(16em, 21em); align-items: start; } }
+/* the plan's box: today's .rpgc-plan; zoomed in, it scrolls both ways in its own overflow container (the iOS scroll guard) */
+.rpgc .rpgc-plan2-canvas { margin: 0; overflow: auto; overscroll-behavior: contain; max-height: 70vh; max-height: calc(var(--app-scaled-viewport-height, 100vh) * .7); }
+.rpgc .rpgc-plan2-canvas > .pz { min-width: 100%; }
+.rpgc .rpgc-plan2-canvas.zoomed > .pz { min-width: 0; }
+.rpgc .rpgc-plan2-canvas svg { max-height: none; }
+.rpgc .rpgc-plan2-canvas:not(.zoomed) svg { max-height: 460px; }
+.rpgc .rpgc-plan2-canvas:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+/* the room you are in: today's .here, and a gold pin in its top left corner (Q84-4a) */
+.rpgc .rpgc-plan .phere circle { fill: color-mix(in srgb, var(--hud-bg) 80%, var(--t4-gold)); stroke: var(--t4-gold); stroke-width: 1.2; }
+.rpgc .rpgc-plan .phere path { fill: var(--t4-gold); stroke: none; }
+.rpgc .rpgc-plan .phere { pointer-events: none; }
+/* a person: a dark disc, an outline in their tone, the letter in its text colour (the people list draws the same); you have a gold ring */
+.rpgc .rpgc-plan .pw2 .disc { fill: color-mix(in srgb, var(--hud-bg) 80%, var(--tn)); stroke: var(--tn); stroke-width: 1.6; }
+.rpgc .rpgc-plan .pw2 .ring { fill: none; stroke: var(--t4-gold); stroke-width: 1.8; }
+.rpgc .rpgc-plan .pw2 text { fill: var(--tn-text); text-anchor: middle; font-family: var(--hud-font); font-weight: var(--hud-w-heavy); pointer-events: none; }
+.rpgc .rpgc-plan .pw2 .find { fill: none; stroke: var(--tn); stroke-width: 2; stroke-dasharray: 3 2; animation: rpgc-t4find 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes rpgc-t4find { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .rpgc .rpgc-plan .pw2 .find { animation: none; } }
+.rpgc:not(:is(.theme-paper, .theme-parchment)) .rpgc-plan .pw2 .disc { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--tn) 60%, transparent)); }
+/* the legend: today's .rpgc-plan-key swatches and the door, window and marker ones */
+.rpgc .rpgc-plan2-key { gap: 4px 12px; margin: 0; }
+.rpgc .rpgc-plan2-key .it { display: inline-flex; align-items: center; gap: 6px; }
+.rpgc .rpgc-plan2-key .k.in { border-color: var(--hud-accent-line); background: color-mix(in srgb, var(--hud-accent) 8%, transparent); }
+.rpgc .rpgc-plan2-key .k.door { width: 10px; height: 0; border: none; border-top: 3px solid var(--hud-accent); border-radius: 2px; }
+.rpgc .rpgc-plan2-key .k.win { width: 12px; height: 0; border: none; border-top: 3px solid #8fd3ff; border-radius: 0; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-plan2-key .k.win { border-top-color: #2f7fb8; }
+.rpgc :is(.rpgc-plan2-key, .rpgc-plan2-at) .k.me { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--hud-accent); box-shadow: 0 0 0 2px var(--hud-field), 0 0 0 3.5px var(--t4-gold); }
+.rpgc .rpgc-plan2-hint, .rpgc .rpgc-plan2-foot { margin: 0; }
+.rpgc .rpgc-plan2-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); }
+/* the people list */
+.rpgc .rpgc-plan2-ppl > p { margin: 0; }
+.rpgc .rpgc-plan2-ppl ul { display: flex; flex-direction: column; gap: 4px; }
+.rpgc .rpgc-plan2-who { appearance: none; font: inherit; color: var(--hud-text); width: 100%; min-height: var(--hud-tap); display: flex; align-items: center; gap: var(--hud-s3); padding: 4px var(--hud-s2);
+  border: var(--hud-bw) solid transparent; border-radius: var(--hud-r-ctl); background: transparent; cursor: pointer; text-align: left; }
+.rpgc .rpgc-plan2-who:hover, .rpgc .rpgc-plan2-who:focus-visible, .rpgc .rpgc-plan2-who.on { border-color: color-mix(in srgb, var(--tn) 70%, var(--hud-line)); background: color-mix(in srgb, var(--tn) 10%, var(--hud-glass)); }
+.rpgc .rpgc-plan2-who .dot { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.6px solid var(--tn);
+  background: color-mix(in srgb, var(--hud-bg) 80%, var(--tn)); color: var(--tn-text); font-weight: var(--hud-w-heavy); font-size: var(--hud-fs-s); }
+.rpgc .rpgc-plan2-who.tn-me .dot { box-shadow: 0 0 0 2px var(--hud-field), 0 0 0 3.6px var(--t4-gold); }
+.rpgc .rpgc-plan2-who .nm { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.rpgc .rpgc-plan2-who .nm > span { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-plan2-at { margin: 0; padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); display: flex; align-items: center; gap: var(--hud-s2); color: var(--hud-text-2); }
+.rpgc .rpgc-plan2-at b { color: var(--hud-text); }
+/* the room card */
+.rpgc .rpgc-plan2-room.here { border-left: 3px solid var(--hud-accent); padding-left: calc(var(--hud-s3) - 2px);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(90deg, var(--hud-accent-soft), transparent 50%), var(--hud-glass-2); }
+.rpgc .rpgc-plan2-room > p { margin: 0; }
+.rpgc .rpgc-plan2-room .tag-here { display: inline-flex; align-items: center; gap: 4px; border-color: color-mix(in srgb, var(--t4-gold) 70%, var(--hud-line)); }
+.rpgc .rpgc-plan2-room .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5em, 1fr)); gap: var(--hud-s2); }
+.rpgc .rpgc-plan2-room .st { display: flex; flex-direction: column; padding: var(--hud-s1) var(--hud-s2); border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-ctl);
+  background: color-mix(in srgb, var(--hud-bg) 50%, var(--hud-glass-2)); }
+.rpgc .rpgc-plan2-room .st.size { grid-column: 1 / -1; }
+.rpgc .rpgc-plan2-room .st b { font-size: var(--hud-fs-l); font-variant-numeric: tabular-nums; }
+.rpgc .rpgc-plan2-room .st span { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-plan2-room .rpgc-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.rpgc .rpgc-plan2-room .rpgc-chips:empty { display: none; }
+.rpgc .rpgc-plan2-room .k { color: var(--hud-text-2); font-size: var(--hud-fs-s); margin-right: 2px; }
+.rpgc .rpgc-plan2-room .rpgc-plan-doors { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; }
+@media (pointer: coarse) { .rpgc .rpgc-plan2-room .rpgc-plan-door { min-height: var(--hud-tap); } }
+/* Edit layout, by fields (section: after the shared inset panel rule, which comes later in this file) */
+.rpgc section.rpgc-plan2-edit { border-left: 3px solid var(--hud-accent); padding-left: calc(var(--hud-s3) - 2px); }
+.rpgc .rpgc-plan2-edit > p { margin: 0; }
+.rpgc .rpgc-plan2-edit .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5em), 1fr)); gap: var(--hud-s2); }
+.rpgc .rpgc-plan2-edit .fld { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; gap: 2px 4px; min-width: 0; }
+.rpgc .rpgc-plan2-edit .fld > span { grid-column: 1 / -1; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-plan2-edit .fld:has(select), .rpgc .rpgc-plan2-edit .fld.wide { grid-column: 1 / -1; }
+.rpgc .rpgc-plan2-edit .fld > small { color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+.rpgc .rpgc-plan2-edit :is(input, select) { min-width: 0; width: 100%; box-sizing: border-box; min-height: var(--hud-tap); font-size: max(16px, var(--hud-fs-m)); }
+.rpgc .rpgc-plan2-edit .fld > select, .rpgc .rpgc-plan2-edit .fld.wide > input { grid-column: 1 / -1; }
+.rpgc .rpgc-plan2-ops { margin: 0; padding: var(--hud-s2) 0 0; border: 0; border-top: var(--hud-bw) solid var(--hud-line-soft); display: flex; flex-direction: column; gap: var(--hud-s2); min-width: 0; }
+.rpgc .rpgc-plan2-ops > legend { padding: 0; font-size: var(--hud-fs-s); font-weight: var(--hud-w-bold); color: var(--hud-text-2); float: left; width: 100%; }
+.rpgc .rpgc-plan2-ops li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: var(--hud-s2); align-items: center; }
+.rpgc .rpgc-plan2-ops li:not(:has(select + select)) { grid-template-columns: minmax(0, 1fr) auto; }
+.rpgc .rpgc-plan2-ops li > .rpgc-btn.icon { min-width: var(--hud-tap); min-height: var(--hud-tap); }
+.rpgc .rpgc-plan2-ops > .rpgc-btn { align-self: flex-start; min-height: var(--hud-tap); }
+@container (max-width: 21.3em) { .rpgc .rpgc-plan2-ops li { grid-template-columns: minmax(0, 1fr) auto; } .rpgc .rpgc-plan2-ops li > select + select { grid-column: 1; grid-row: 2; } .rpgc .rpgc-plan2-ops li > .rpgc-btn.icon { grid-column: 2; grid-row: 1 / span 2; } }
+/* ───────── The Map card (Wave 4L): the trail with its buttons, the picture with its names, the card of a place ───────── */
+.rpgc .rpgc-dmap > .rpgc-body { display: flex; flex-direction: column; gap: var(--hud-s3); }
+.rpgc .rpgc-dmap > .rpgc-body > * { margin-top: 0; margin-bottom: 0; }
+.rpgc-dmap-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); }
+.rpgc-dmap-head > .acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); margin-left: auto; }
+.rpgc .rpgc-dmap-head .rpgc-filters { margin: 0; }
+.rpgc .rpgc-dmap-head .acts > .rpgc-btn { min-height: var(--hud-ctl-h); }
+.rpgc-dmap .rpgc-atlas-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 0; text-indent: 0; margin: 0; min-width: 0; line-height: var(--hud-lh-tight); }
+.rpgc-dmap .rpgc-atlas-trail button { min-height: 24px; padding: 0 10px; margin: 0; border: var(--hud-bw) solid transparent; border-radius: 999px; overflow-wrap: anywhere; text-align: left; }
+.rpgc-dmap .rpgc-atlas-trail button.on { color: var(--hud-text); font-weight: var(--hud-w-bold); background: var(--hud-accent-soft); border-color: var(--hud-accent-line); }
+.rpgc-dmap .rpgc-atlas-trail button:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 1px; }
+.rpgc-dmap-pin { flex: none; }
+.rpgc-dmap-pin path { fill: #ffd36b; stroke: #3a2606; stroke-width: 1.4; } .rpgc-dmap-pin circle { fill: #3a2606; }
+/* on touch the area to tap is taller than the button (the ::after band further down) */
+@media (pointer: coarse) { .rpgc-dmap .rpgc-atlas-trail { row-gap: 4px; } .rpgc-dmap .rpgc-atlas-trail button { min-height: 36px; } }
+.rpgc-dmap-map > .view { position: relative; }
+.rpgc .rpgc-dmap .rpgc-atlas-trail .more { display: none; }
+@container (max-width: 34em) { .rpgc .rpgc-dmap .rpgc-atlas-trail .more { display: inline-flex; align-items: center; justify-content: center; } .rpgc .rpgc-dmap .rpgc-atlas-trail button.more { min-width: 40px; } .rpgc .rpgc-dmap .rpgc-atlas-trail .mid { display: none; } }
+/* the picture's box: the frame scrolls when zoomed in (the iOS scroll guard), the buttons stay in their corners */
+.rpgc-dmap-map { position: relative; min-width: 0; border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-panel); overflow: hidden; background: #071321; box-shadow: 0 0 22px -10px var(--hud-glow);
+    --dm-text: #f1f8fd; --dm-halo: #06121d; --dm-area: #e9f6ff; --dm-quiet: #b7c9d6; --dm-wild: #a9dccb; --dm-sea: #8fd0ea; --dm-road: #f5d58c; --dm-bed: rgba(6, 18, 29, .62); --dm-came: #ffc94d; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-dmap-map { background: #d9c391; --dm-text: #2c1a08; --dm-halo: #fbefd9; --dm-area: #7a3f12; --dm-quiet: #6d5232; --dm-wild: #5d5a2c; --dm-sea: #1f4a5e; --dm-road: #7a4a1c; --dm-bed: rgba(251, 239, 217, .6); --dm-came: #b3261e; }
+.rpgc-dmap-frame { position: relative; overflow: hidden; min-height: 200px; overscroll-behavior: contain; }
+.rpgc-dmap-map.zoomed .rpgc-dmap-frame { overflow: auto; cursor: grab; }
+.rpgc-dmap-frame > .pz { position: relative; }
+.rpgc-dmap-pic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.rpgc-dmap-pic[hidden] { display: none; }
+.rpgc-dmap-over { position: absolute; inset: 0; }
+.rpgc-dmap-over svg { display: block; }
+.rpgc-dmap-over [data-place] { cursor: pointer; outline: none; }
+.rpgc-dmap-over [data-place]:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; border-radius: 4px; }
+.rpgc-dmap-over text { font-family: var(--hud-font); paint-order: stroke; stroke: var(--dm-halo); stroke-linejoin: round; user-select: none; -webkit-user-select: none; }
+.rpgc-dmap-name text { fill: var(--dm-text); font-weight: 600; stroke-width: 3.6px; }
+.rpgc-dmap-name.quiet text { fill: var(--dm-quiet); font-weight: 500; }
+.rpgc-dmap-area text, .rpgc-dmap-part text { fill: var(--dm-area); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; stroke-width: 4px; stroke-opacity: .8; }
+.rpgc-dmap-part text { letter-spacing: .12em; }
+.rpgc-dmap-area.sea text { fill: var(--dm-sea); font-style: italic; }
+.rpgc-dmap-area.free text { fill: var(--dm-wild); font-style: italic; letter-spacing: .09em; text-transform: none; }
+.rpgc-dmap-wild text { fill: var(--dm-wild); font-style: italic; font-weight: 600; letter-spacing: .07em; stroke-width: 3.2px; stroke-opacity: .75; }
+.rpgc-dmap-over .sel > text { text-decoration: underline; text-decoration-color: var(--hud-accent); text-underline-offset: 3px; }
+.rpgc-dmap-roadbed { fill: none; stroke: var(--dm-bed); stroke-width: 4.4; stroke-linecap: round; }
+.rpgc-dmap-road { fill: none; stroke: var(--dm-road); stroke-width: 2; stroke-linecap: round; stroke-dasharray: .1 6; }
+.rpgc-dmap-road.came { stroke: var(--dm-came); stroke-width: 2.8; stroke-dasharray: 9 6; }
+.rpgc-dmap-dot { fill: var(--dm-road); stroke: var(--dm-halo); stroke-width: 1.4; } .rpgc-dmap-dot.quiet { fill: var(--dm-quiet); }
+.rpgc-dmap-wallbed, .rpgc-dmap-wall, .rpgc-dmap-wallgap { fill: none; stroke-linejoin: round; }
+.rpgc-dmap-wallbed, .rpgc-dmap-wallgap { stroke: var(--dm-bed); }
+.rpgc-dmap-wall { stroke: var(--dm-area); }
+.rpgc-dmap-lane { fill: none; stroke: var(--dm-sea); stroke-width: 2; stroke-dasharray: 6 5; opacity: .8; }
+.rpgc-dmap-sym.away { opacity: .55; }
+.rpgc-dmap-ring { fill: color-mix(in srgb, var(--hud-accent) 24%, transparent); stroke: var(--hud-accent); stroke-width: 2.4; }
+.rpgc-dmap-room { fill: transparent; stroke: transparent; stroke-width: 2.4; }
+.rpgc-dmap-room:hover { fill: color-mix(in srgb, var(--hud-accent) 10%, transparent); }
+.rpgc-dmap-floor { fill: transparent; stroke: transparent; stroke-width: 2.6; stroke-linejoin: round; }
+.rpgc-dmap-floor:hover { stroke: color-mix(in srgb, var(--hud-accent) 55%, transparent); }
+.rpgc-dmap-floor.sel { stroke: var(--hud-accent); filter: drop-shadow(0 0 7px var(--hud-accent)); }
+.rpgc-dmap-room.sel { fill: color-mix(in srgb, var(--hud-accent) 16%, transparent); stroke: var(--hud-accent); }
+/* places that can be moved: each has an area big enough for a finger; the others stand still */
+.rpgc-dmap-frame.hands .rpgc-dmap-over [data-place] { cursor: move; touch-action: none; } .rpgc-dmap-frame.hands .rpgc-dmap-over .still { cursor: default; pointer-events: none; opacity: .6; } .rpgc-dmap-frame.hands .rpgc-dmap-over .still:has(.rpgc-dmap-disc) { opacity: 1; }
+.rpgc-dmap-frame.hands { user-select: none; -webkit-user-select: none; }
+.rpgc-dmap-disc { fill: #0d1a26; stroke: #fff; stroke-width: 2; } .rpgc-dmap-disc.set { stroke: #ffd36b; stroke-width: 3.4; }
+.rpgc-dmap-grip { fill: transparent; cursor: move; touch-action: none; }
+.rpgc-dmap-from { fill: none; stroke: var(--dm-text); stroke-width: 2; stroke-dasharray: 5 5; opacity: .8; }
+.rpgc .rpgc-dmap-hand > .rpgc-row, .rpgc .rpgc-dmap-hand > .rpgc-chips { margin: var(--hud-s2) 0; }
+.rpgc .rpgc-dmap-say { margin: 0; color: var(--hud-text); font-weight: var(--hud-w-bold); } .rpgc .rpgc-dmap-say:empty:not(.fixed) { display: none; }
+.rpgc .rpgc-dmap-say.fixed { min-height: 1lh; } @container (max-width: 32em) { .rpgc .rpgc-dmap-say.fixed { min-height: 2lh; } }
+.rpgc .rpgc-dmap-pins { list-style: none; margin: var(--hud-s2) 0; padding: 0; display: grid; gap: var(--hud-s2); }
+.rpgc .rpgc-dmap-pins li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: var(--hud-s3); align-items: center; margin: 0; }
+.rpgc-dmap-pins .n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--hud-line-field); color: var(--hud-text); font-weight: var(--hud-w-bold); }
+.rpgc-dmap-pins .n.ok { background: #ffd36b; border-color: #ffd36b; color: #3a2606; } .rpgc-dmap-pins li.on .n:not(.ok) { border-color: var(--hud-accent); background: var(--hud-accent-soft); }
+.rpgc-dmap-pins .nm { display: grid; gap: 2px; min-width: 0; } .rpgc .rpgc-dmap-pins select { width: 100%; max-width: 320px; } .rpgc-dmap-pins small { color: var(--hud-text-2); }
+.rpgc .rpgc-dmap-strength { display: grid; gap: 4px; max-width: 360px; margin: var(--hud-s2) 0; } .rpgc .rpgc-dmap-strength input { width: 100%; min-height: 28px; margin: 0; accent-color: var(--hud-accent); }
+/* the buttons on the picture */
+.rpgc .rpgc-dmap-up, .rpgc .rpgc-dmap-tools .rpgc-btn { background: color-mix(in srgb, var(--hud-bg) 82%, transparent); border-color: var(--hud-line-field); color: var(--hud-text); box-shadow: none; }
+.rpgc .rpgc-dmap-map .rpgc-dmap-up { position: absolute; left: 10px; top: 10px; max-width: calc(100% - 90px); min-height: 40px; }
+.rpgc .rpgc-dmap-up { display: inline-flex; align-items: center; gap: 7px; }
+.rpgc .rpgc-dmap-up > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpgc-dmap-tools { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: row; align-items: center; gap: 6px; }
+.rpgc .rpgc-dmap-tools .rpgc-btn { width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.rpgc .rpgc-dmap-tools .rpgc-btn[disabled] { color: var(--hud-text-3); cursor: default; }
+@media (pointer: coarse) { .rpgc .rpgc-dmap-tools .rpgc-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; } .rpgc .rpgc-dmap-map .rpgc-dmap-up { min-height: 44px; } }
+/* on a narrow card the buttons of a plan stand under it: its rooms cannot make way for them as the names of a map do */
+.rpgc-dmap-map > .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; border-top: var(--hud-bw) solid var(--hud-line-soft); background: var(--hud-glass-2); }
+.rpgc .rpgc-dmap-map > .bar > .rpgc-dmap-up { position: static; max-width: 100%; }
+.rpgc-dmap-map > .bar > .rpgc-dmap-tools { position: static; margin-left: auto; }
+@container (min-width: 42.6em) {
+    .rpgc-dmap-map.floor > .bar { display: contents; }
+    .rpgc .rpgc-dmap-map.floor > .bar > .rpgc-dmap-up { position: absolute; max-width: calc(100% - 20px); }
+    .rpgc-dmap-map.floor > .bar > .rpgc-dmap-tools { position: absolute; }
+}
+.rpgc .rpgc-dmap-tools .rpgc-plan2-zoom { display: flex; gap: 6px; padding: 0; border: 0; background: none; }
+.rpgc .rpgc-dmap-tools .rpgc-plan2-zoom output { position: absolute; width: 1px; height: 1px; min-width: 0; overflow: hidden; clip-path: inset(50%); }
+.rpgc .rpgc-dmap-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; padding: var(--hud-s2) var(--hud-s3); border-top: var(--hud-bw) solid var(--hud-line-soft); background: var(--hud-glass-2); }
+.rpgc-dmap-tag > span { display: inline-flex; align-items: center; gap: 7px; }
+.rpgc .rpgc-dmap-tag[hidden], .rpgc-dmap-tag > span[hidden] { display: none; }
+.rpgc-dmap-tag i { width: 24px; height: 0; border-top: 2px dotted var(--dm-road); } .rpgc-dmap-tag i.came { border-top: 3px dashed var(--dm-came); }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-dmap-tag i { border-top-color: var(--dm-road); }
+@container (min-width: 42.6em) {
+    .rpgc-dmap-map:not(.plan) .rpgc-dmap-tools { flex-direction: column; }
+    .rpgc-dmap-high .rpgc-dmap-tools { top: 10px; bottom: auto; }
+    .rpgc .rpgc-dmap-map:not(.plan) .rpgc-dmap-tag { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 90px); padding: 6px 10px; border: var(--hud-bw) solid var(--hud-line-soft); border-radius: 8px; background: color-mix(in srgb, var(--hud-bg) 86%, transparent); }
+}
+/* the story's plan over its drawn ground: the SVG keeps its rooms, names, doors and people; its own floors and furniture make way for the drawing */
+.rpgc .rpgc-dmap-map.plan > .rpgc-plan { margin: 0; border: 0; border-radius: 0; background: none; padding: 0; }
+.rpgc .rpgc-dmap-map.plan > .rpgc-plan:not(.rpgc-plan2-canvas) svg, .rpgc .rpgc-dmap-map.plan .rpgc-plan2-canvas:not(.zoomed) svg { max-height: 560px; }
+.rpgc-dmap-map.plan:not(:has(svg.drawn)) { background: var(--hud-glass-2); }
+.rpgc .rpgc-plan svg.drawn .pgrid, .rpgc .rpgc-plan svg.drawn .pg { display: none; }
+.rpgc .rpgc-plan svg.drawn .pfl { fill: transparent; }
+.rpgc .rpgc-plan svg.drawn .pwall { stroke: transparent; }
+.rpgc .rpgc-plan svg.drawn .pt:not(.k-window) { opacity: 0; }
+.rpgc .rpgc-plan svg.drawn .pt.k-window path { stroke-width: 2.2; }
+.rpgc .rpgc-plan svg.drawn .proom rect { fill: transparent; stroke: transparent; }
+.rpgc .rpgc-plan svg.drawn .proom.seen rect { fill: rgba(5, 14, 24, .5); stroke: var(--hud-line-field); }
+.rpgc .rpgc-plan svg.drawn .proom.here rect { fill: color-mix(in srgb, var(--hud-accent) 14%, transparent); stroke: var(--hud-accent); }
+.rpgc .rpgc-plan svg.drawn .proom.sel rect { stroke: var(--hud-accent-text); }
+.rpgc .rpgc-plan svg.drawn .proom:focus-visible rect { stroke: var(--hud-accent-text); }
+.rpgc .rpgc-plan svg.drawn :is(.proom text, .pdt) { fill: var(--dm-text); paint-order: stroke; stroke: var(--dm-halo); stroke-width: 2.4px; stroke-linejoin: round; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-plan svg.drawn .proom.seen rect { fill: rgba(251, 239, 217, .55); }
+.rpgc .rpgc-plan svg.drawn .pway { stroke-opacity: .4; }
+/* the card of a place: what the book says, and beside it (wide) what lies next to it and what one can do */
+.rpgc .rpgc-dmap-card { margin: 0; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(180deg, color-mix(in srgb, var(--hud-accent) 8%, transparent), transparent 70px), var(--hud-glass-2); }
+.rpgc-dmap-card > .say, .rpgc-dmap-card > .more { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--hud-s2); }
+.rpgc .rpgc-dmap-card :is(.say, .more) > * { margin: 0; max-width: 100%; }
+.rpgc .rpgc-dmap-card :is(.say, .more) > :is(.rpgc-atlas-full, .rpgc-dmap-near, .rpgc-dmap-go, .rpgc-map) { align-self: stretch; }
+.rpgc-dmap-card > .more { margin-top: var(--hud-s3); }
+.rpgc-dmap-card .rpgc-atlas-head { flex-wrap: nowrap; gap: var(--hud-s3); }
+.rpgc-dmap-ico { flex: none; display: grid; place-items: center; }
+.rpgc-dmap-card .rpgc-atlas-head .rpgc-dmap-ico { width: 52px; height: 52px; border: var(--hud-bw) solid var(--hud-line); border-radius: 10px; background: radial-gradient(circle at 50% 40%, var(--hud-accent-soft), transparent 75%), var(--hud-field); }
+.rpgc .rpgc-dmap-card .rpgc-chips .rpgc-chip.here { background: #ffd36b; border-color: #ffd36b; color: #241600; font-weight: var(--hud-w-bold); }
+.rpgc .rpgc-dmap-go { min-height: var(--hud-tap); display: inline-flex; align-items: center; justify-content: center; gap: var(--hud-s2); }
+.rpgc-dmap-near { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5em), 1fr)); gap: var(--hud-s2); }
+.rpgc .rpgc-dmap-near .rpgc-btn { min-height: 50px; padding: 4px 10px 4px 8px; display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; font-weight: var(--hud-w-normal, 400); }
+.rpgc-dmap-near .nm { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; line-height: var(--hud-lh-tight); } .rpgc-dmap-near small { color: var(--hud-text-2); font-size: var(--hud-fs-s); }
+@container (min-width: 42.6em) {
+    .rpgc-dmap-card.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--hud-s4, 16px) 22px; align-items: start; }
+    .rpgc-dmap-card.two:not(:has(> .more)) { grid-template-columns: minmax(0, 1fr); }
+    .rpgc-dmap-card.two > .more { margin-top: 0; }
+}
+/* the plan and its cards side by side only where the plan stays large enough to read */
+@container (min-width: 42.6em) { .rpgc .rpgc-dmap .rpgc-plan2 { grid-template-columns: minmax(0, 1fr); } }
+@container (min-width: 50em) { .rpgc .rpgc-dmap .rpgc-plan2 { grid-template-columns: minmax(0, 1fr) minmax(16em, 20em); } }
+.rpgc .rpgc-dmap-list { margin: 0; }
+/* the wide window: the Map card spans the page, as the Body card does (Q80-1, Q84-4b) */
+.rpgc-wcols > details.rpgc-sec[data-open-key="map"] { column-span: all; }
 .rpgc-credit { color: var(--hud-text-3); }
 .rpgc-npcbody { margin-top: 4px; } .rpgc-npcbody summary { cursor: pointer; font-size: var(--hud-fs-m); }
-/* a person's body chart beside its list; the list under the chart in a narrow card (UI-4 group C) */
+/* a person's body chart beside its list; the list under the chart in a narrow card (UI-4 group C).
+   21.43em: 300px at the 14px text it was tuned at (UIS-3, Q85-3) */
 .rpgc-npcbodyrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: start; margin-top: 4px; } .rpgc-npcbodyrow > * { min-width: 0; overflow-wrap: break-word; }
 .rpgc-npcbodyrow ul { margin: 2px 0 4px 16px; padding: 0; font-size: 12px; }
-@container (max-width: 300px) { .rpgc-npcbodyrow { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 21.43em) { .rpgc-npcbodyrow { grid-template-columns: minmax(0, 1fr); } }
 .rpgc-npcmap svg { width: 110px; height: auto; display: block; } .rpgc-npcbody .cause { font-weight: 600; margin: 0 0 4px; } .rpgc .rpgc-hlgone.mini { font-size: var(--hud-fs-s); padding: var(--hud-s1) var(--hud-s2); margin-bottom: var(--hud-s1); }
 .rpgc-picrow { gap: var(--hud-s2); flex-wrap: wrap; align-items: flex-end; } .rpgc-picsel { display: flex; flex-direction: column; gap: 2px; } .rpgc-picsel small { color: var(--hud-text-2); }
 .rpgc-pictext { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--hud-fs-m); margin: var(--hud-s2) 0; }
@@ -461,7 +715,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-imm-cmp { margin: var(--hud-s2) 0; } .rpgc-imm-cmp table { width: 100%; border-collapse: collapse; font-size: var(--hud-fs-xs); }
 .rpgc-imm-cmp th, .rpgc-imm-cmp td { padding: 2px 6px; text-align: center; border-bottom: var(--hud-bw) solid var(--hud-line-soft); overflow-wrap: break-word; } .rpgc-imm-cmp tbody th { text-align: left; font-weight: var(--hud-w-medium); color: var(--hud-text-2); }
 .rpgc-imm-cmp th.me { color: var(--hud-accent-text); } .rpgc-imm-cmp td.lead { font-weight: var(--hud-w-bold); color: var(--hud-text); } .rpgc-imm-cmp td.unk { color: var(--hud-text-3); }
-.rpgc-dnd-num { width: 48px; font: inherit; text-align: center; }
+input.rpgc-dnd-num { width: 48px; font: inherit; text-align: center; }
 .rpgc-npcst { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; } .rpgc-npcst small { opacity: .75; } .rpgc-npcst select { font: inherit; font-size: 12px; }
 .rpgc-npcst .st-body { border-color: var(--hud-warn); } .rpgc-npcst .st-free { border-color: var(--hud-accent); } .rpgc-npcst .st-mind { border-color: #b07ae0; }
 .rpgc-person.dead { opacity: .88; } .rpgc-person.dead > .head { filter: grayscale(.85); opacity: .7; }
@@ -482,7 +736,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-hlfix:empty { display: none; } .rpgc-hlfix select { font: inherit; font-size: var(--hud-fs-s); }
 /* the arteries on the zone figure (kept, decision 2026-11-23): thin red lines while the setting is on; an opened artery pulses. A press on
    a line goes through to the zone under it. */
-.rpgc-hlmap .arteries path.art { fill: none; stroke: var(--hud-danger); stroke-width: 1.2; stroke-linecap: round; opacity: .55; vector-effect: non-scaling-stroke; pointer-events: none; }
+.rpgc-hlmap .arteries path.art { fill: none; stroke: var(--hud-danger); stroke-width: 1.2; stroke-linecap: round; opacity: .38; vector-effect: non-scaling-stroke; pointer-events: none; }
 .rpgc-hlmap .arteries path.art.hot { stroke-width: 2.6; opacity: 1; animation: rpgc-pulse 0.9s ease-in-out infinite; }
 @keyframes rpgc-pulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .rpgc-hlmap .arteries path.art.hot { animation: none; } }
@@ -498,7 +752,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-atlas-det { margin-top: var(--hud-s3); border-top: var(--hud-bw) solid var(--hud-line-soft); padding-top: var(--hud-s3); font-size: var(--hud-fs-m); }
 .rpgc-atlas-det p { margin: 3px 0; white-space: pre-line; }
 /* the book's place text is always whole (C1): it wraps, and a text taller than about 60% of the screen scrolls inside its own box */
-.rpgc-atlas-det .rpgc-atlas-full { max-height: calc(var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1))) * .6); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; white-space: pre-line; overflow-wrap: anywhere; text-align: left; margin: var(--hud-s1) 0; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-field); }
+.rpgc-atlas-det .rpgc-atlas-full { max-height: calc(var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1))) * .6 / var(--rpgc-scale, 1)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; white-space: pre-line; overflow-wrap: anywhere; text-align: left; margin: var(--hud-s1) 0; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-radius: var(--hud-r-ctl); background: var(--hud-field); }
 .rpgc-atlas-det .k { display: block; margin-top: var(--hud-s2); font-size: var(--hud-fs-xs); font-weight: var(--hud-w-heavy); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
 /* ── New game: the bot's catalog ── */
 .rpgc-ng-pages { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin: var(--hud-s2) 0; }
@@ -535,7 +789,7 @@ label.rpgc-row > span { flex: 1 1 8em; min-width: 0; }
 .rpgc-chron-item .ic { text-align: center; font-size: var(--hud-fs-m); line-height: 1.35; }
 .rpgc-chron-item .tx { min-width: 0; overflow-wrap: break-word; }
 /* a narrow card gives the text the whole width and puts ⏳ ☆ ✕ on a row under it, ruled off (UI4-5; R2 chronicle-1) */
-@container (max-width: 440px) { .rpgc-chron-item { grid-template-columns: 24px minmax(0, 1fr); }
+@container (max-width: 29.33em) { .rpgc-chron-item { grid-template-columns: 24px minmax(0, 1fr); }
   .rpgc-chron-item .act { grid-column: 1 / -1; margin: var(--hud-s1) calc(var(--hud-s3) * -1) 0; padding: var(--hud-s1) var(--hud-s3) 0 calc(var(--hud-s3) + 30px); border-top: var(--hud-bw) solid var(--hud-line-soft); gap: var(--hud-s4); justify-self: stretch; } }
 .rpgc-chron-item .tm { color: var(--hud-text-2); font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; font-size: var(--hud-fs-s); margin-right: var(--hud-s1); }
 .rpgc-chron-item .who { display: flex; flex-wrap: wrap; gap: var(--hud-s1); margin-top: var(--hud-s1); font-weight: var(--hud-w-regular); }
@@ -586,6 +840,10 @@ button.rpgc-chip { appearance: none; font-family: inherit; cursor: pointer; }
 .rpgc-hud-path .sep { color: var(--hud-text-3); font-size: var(--hud-fs-xs); }
 .rpgc-hud-mod { display: inline-block; font-size: var(--hud-fs-s); padding: 2px var(--hud-s2); border-radius: var(--hud-r-ctl); border: var(--hud-bw) solid var(--hud-line-field); word-break: break-word; }
 .rpgc-hud-arc { font-weight: 600; }
+.rpgc-hudedit { display: flex; flex-direction: column; gap: var(--hud-s2); padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc-hudedit .line { display: flex; align-items: center; gap: var(--hud-s2); } .rpgc-hudedit .line.gone textarea { text-decoration: line-through; opacity: .6; }
+.rpgc .rpgc-hudedit textarea { flex: 1 1 0; width: auto; min-width: 0; min-height: 0; resize: vertical; padding: var(--hud-s1) var(--hud-s2); field-sizing: content; }
+.rpgc-hudedit .line .rpgc-mini { flex: none; min-width: 4.8em; }
 .rpgc-pin { appearance: none; border: 0; background: none; padding: 1px 2px; cursor: pointer; color: var(--hud-text-3); line-height: 1; flex: none; }
 .rpgc-pin:hover { color: var(--hud-text); }
 .rpgc-pin.on { color: var(--hud-accent-text); }
@@ -633,7 +891,7 @@ button.rpgc-chip { appearance: none; font-family: inherit; cursor: pointer; }
 .rpgc .rpgc-vital .rpgc-row > .rpgc-note:first-child { font-variant: small-caps; font-size: var(--hud-fs-m); letter-spacing: .1em; font-weight: var(--hud-w-heavy); color: var(--hud-text); }
 .rpgc .rpgc-vital .rpgc-row > .rpgc-mini { min-height: var(--hud-ctl-h); min-width: 0; border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); color: var(--hud-text); font-family: var(--hud-mono);
   background: linear-gradient(180deg, color-mix(in srgb, var(--hud-accent) 12%, transparent), transparent), var(--hud-glass-2); }
-@container (max-width: 320px) { .rpgc .rpgc-vital .rpgc-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rpgc .rpgc-vital .rpgc-row > .rpgc-note:first-child { grid-column: 1 / -1; } }
+@container (max-width: 21.33em) { .rpgc .rpgc-vital .rpgc-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .rpgc .rpgc-vital .rpgc-row > .rpgc-note:first-child { grid-column: 1 / -1; } }
 .rpgc .rpgc-lvbar > i.ok { background: var(--hud-accent); }
 .rpgc .rpgc-lvbar > i.low { background: var(--hud-warn); --bar-c: var(--hud-warn); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-warn) 55%, transparent); }
 .rpgc .rpgc-lvbar > i.critical { background: var(--hud-danger); --bar-c: var(--hud-danger); box-shadow: 0 0 8px color-mix(in srgb, var(--hud-danger) 55%, transparent); animation: rpgc-pulse 1.6s ease-in-out infinite; }
@@ -702,7 +960,7 @@ button.rpgc-chip { appearance: none; font-family: inherit; cursor: pointer; }
 .rpgc-pcard.warn { border-left-color: var(--hud-warn); }
 .rpgc-pcard.high { border-left-color: var(--hud-danger); box-shadow: inset 2px 0 10px -6px var(--hud-danger); }
 .rpgc-pcard.away { opacity: .82; }
-.rpgc-pcard .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rpgc-pcard .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .rpgc-pcard .head .name { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
 .rpgc-pcard .head .mood { font-style: italic; color: var(--hud-text-2); font-size: 12px; }
 .rpgc-pcard .head .rpgc-chip.here, .rpgc-pcard .head .rpgc-chip.away { margin-left: auto; }
@@ -764,7 +1022,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-person { border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-left: 3px solid var(--hud-line-field); border-radius: var(--hud-r-panel); padding: var(--hud-s3); display: flex; flex-direction: column; gap: var(--hud-s2); min-width: 0;
     background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 .rpgc-person.neg { border-left-color: var(--hud-danger); box-shadow: inset 2px 0 10px -6px var(--hud-danger); } .rpgc-person.pos { border-left-color: var(--hud-ok); } .rpgc-person.top { border-left-color: #e889b4; }
-.rpgc-person .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .rpgc-person .name { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
+.rpgc-person .head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; overflow-wrap: anywhere; } .rpgc-person .name { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
 /* UI4-10: name, chips and meta wrap left-aligned inside one box; the star (when there is one) keeps the head's right end */
 .rpgc-person .rpgc-headline { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .rpgc-person .head > .rpgc-mini.star { flex: none; margin-left: auto; align-self: flex-start; }
@@ -801,7 +1059,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 /* ── Phone ── */
 .rpgc-phone-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--hud-fs-m); padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
     background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
-.rpgc-phone-head .bal { font-weight: 600; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
+.rpgc-phone-head > span:first-child { min-width: 0; overflow-wrap: anywhere; } .rpgc-phone-head .bal { font-weight: 600; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
 .rpgc-thread { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; padding: 4px 0; }
 .rpgc-thread .msg { max-width: 82%; padding: var(--hud-s1) var(--hud-s3); border-radius: 12px; font-size: var(--hud-fs-m); line-height: 1.35; }
 .rpgc-thread .msg.in { align-self: flex-start; background: var(--hud-glass-2); border: var(--hud-bw) solid var(--hud-line); }
@@ -842,6 +1100,14 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 /* ── Density and text size ── */
 .rpgc.density-compact { gap: var(--hud-s2); padding: var(--hud-s1) var(--hud-s1) var(--hud-s4); }
 .rpgc.density-compact .rpgc-body { gap: var(--hud-s1); padding: var(--hud-s2) var(--hud-s2) var(--hud-s3); } .rpgc.density-compact .rpgc-person, .rpgc.density-compact .rpgc-pcard { padding: 4px 6px; }
+/* UIS-1 "Panel size": the panel's own size (Settings, Look). themeClass() puts one pscale-N class on every surface (and on every .rpgc inside
+   another, which each read the theme); each sets --rpgc-scale. The zoom itself, native CSS zoom like the host's own UI scale (so the two multiply),
+   is set once per surface, on the .rpgc that is not inside another .rpgc (the drawer root, a modal root, the content of the wide window, the
+   float and the pop-out). The shells (.rpgc-wide-box, .rpgc-float) are not zoomed: their position, drag, clamp and saved size are real pixels, and
+   they take their fixed sizes times --rpgc-scale. Lengths in viewport units are real pixels, so inside the zoomed content they divide by
+   --rpgc-scale; a vw/vh unit is zoomed by Chromium but not by WebKit, so such lengths are written from the host's px variables (--app-scaled-viewport-*). 100% sets nothing. */
+.pscale-80 { --rpgc-scale: .8; } .pscale-85 { --rpgc-scale: .85; } .pscale-90 { --rpgc-scale: .9; } .pscale-110 { --rpgc-scale: 1.1; } .pscale-120 { --rpgc-scale: 1.2; } .pscale-130 { --rpgc-scale: 1.3; }
+.rpgc:is(.pscale-80, .pscale-85, .pscale-90, .pscale-110, .pscale-120, .pscale-130):not(.rpgc .rpgc) { zoom: var(--rpgc-scale); }
 .rpgc.text-small { --hud-fs-m: 13px; --hud-fs-l: 15px; } .rpgc.text-large { --hud-fs-m: 16px; --hud-fs-l: 18px; }
 @media (pointer: coarse), (max-width: 600px) { .rpgc.text-small { --hud-fs-m: 14px; --hud-fs-l: 16px; } .rpgc.text-large { --hud-fs-m: 17px; --hud-fs-l: 19px; } }
 /* ── 1.9 panels ── */
@@ -855,9 +1121,9 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-qcard { flex-direction: column; align-items: stretch; gap: 3px; } .rpgc-qcard .qhead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--hud-s2); }
 .rpgc-qcard .obj { font-size: var(--hud-fs-s); } .rpgc-qcard.focus { box-shadow: 0 0 0 1px var(--hud-warn) inset; } .rpgc .rpgc-mini.star { color: #f2cb55; }
 .rpgc-float { --rpgc-vw: var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1))); --rpgc-vh: var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1)));
-    position: fixed; z-index: 9990; width: 380px; height: 70vh; min-width: 260px; min-height: 160px; max-width: calc(var(--rpgc-vw) - 16px); max-height: calc(var(--rpgc-vh) - 16px); display: flex; flex-direction: column; resize: both; overflow: hidden;
+    position: fixed; z-index: 9990; width: calc(380px * var(--rpgc-scale, 1)); height: 70vh; min-width: min(calc(260px * var(--rpgc-scale, 1)), calc(var(--rpgc-vw) - 16px)); min-height: min(calc(160px * var(--rpgc-scale, 1)), calc(var(--rpgc-vh) - 16px)); max-width: calc(var(--rpgc-vw) - 16px); max-height: calc(var(--rpgc-vh) - 16px); display: flex; flex-direction: column; resize: both; overflow: hidden;
     color: var(--hud-text); font-family: var(--hud-font); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); border-radius: var(--hud-r-card); background: var(--hud-bg-2); box-shadow: var(--hud-shadow-float), 0 -1px 14px -6px var(--hud-glow); }
-.rpgc-float.big { width: 640px; height: 88vh; } .rpgc-float.min { height: auto !important; resize: none; } .rpgc-float.min > .rpgc { display: none; }
+.rpgc-float.big { width: calc(640px * var(--rpgc-scale, 1)); height: 88vh; } .rpgc-float.min { height: auto !important; resize: none; } .rpgc-float.min > .rpgc { display: none; }
 .rpgc-float-bar { display: flex; align-items: center; gap: var(--hud-s1); min-height: 40px; padding: var(--hud-s1) var(--hud-s2) var(--hud-s1) var(--hud-s3); cursor: move; user-select: none; touch-action: none; border-bottom: var(--hud-bw) solid var(--hud-line);
   background: var(--hud-top-glow) top / 100% 1px no-repeat, color-mix(in srgb, var(--hud-accent) 8%, var(--hud-glass)); color: var(--hud-text); }
 .rpgc-float-bar button { min-width: 32px; min-height: 32px; border-radius: var(--hud-r-ctl); } .rpgc-float-bar button:hover { background: color-mix(in srgb, var(--hud-accent) 14%, transparent); color: var(--hud-text); }
@@ -1047,7 +1313,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 /* the names take what they need up to 40% of the card; in a narrow card each value goes under its name (UI4-21) */
 .rpgc-pfields { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 3px 10px; margin: 4px 0; font-size: var(--hud-fs-m); }
 .rpgc-pfields dt { color: var(--hud-text-2); } .rpgc-pfields dd { margin: 0; }
-@container (max-width: 320px) { .rpgc-pfields { grid-template-columns: minmax(0, 1fr); row-gap: 0; } .rpgc-pfields dd { margin-bottom: 4px; } }
+@container (max-width: 21.33em) { .rpgc-pfields { grid-template-columns: minmax(0, 1fr); row-gap: 0; } .rpgc-pfields dd { margin-bottom: 4px; } }
 .rpgc-racehead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); } .rpgc-racehead .nm { font-size: var(--hud-fs-l); font-weight: var(--hud-w-bold); }
 .rpgc-racetower { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); margin: var(--hud-s2) 0 2px; font-size: var(--hud-fs-s); }
 .rpgc-racetower .fl { padding: 2px 10px; border-radius: var(--hud-r-pill); border: var(--hud-bw) solid var(--hud-line-field); overflow-wrap: break-word; }
@@ -1071,21 +1337,183 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-racepic .tex { fill: none; stroke: var(--hud-glass); stroke-width: 1.4; }
 .rpgc-racepic .cap { font-size: 11px; text-anchor: middle; fill: var(--hud-text-3); }
 /* ───────── 2.6: Body & health ───────── */
-/* the chart beside its readings while the card has room for both; one column in a narrow card (UI4-18: the card's
-   width, not the screen's, so the 420px desktop drawer stacks too) */
-/* layout A (decision 2026-11-23, D10): the figure beside the capacity rows at every width; the figure narrows, it never moves above.
-   .rpgc-hlside dissolves, so its rows join this grid: the capacity panel is column 2 (the figure panel is column 1, row 1 by auto-placement),
-   everything else under them across both columns. */
-.rpgc .rpgc-hlbody { display: grid; grid-template-columns: minmax(96px, min(40%, 220px)) minmax(0, 1fr); gap: var(--hud-s2); align-items: stretch; margin: 0; }
-@container (max-width: 320px) { .rpgc .rpgc-hlbody { grid-template-columns: minmax(72px, 33%) minmax(0, 1fr); } .rpgc .rpgc-hlcaps { padding: var(--hud-s1) var(--hud-s2); } }
+/* Body & Health 2 (Wave 4B, Design 2, B1): the card's body is a column of inset panels. Resources on top; the figure card (task 81) beside
+   Selected area and Protection once the card is 42.6em wide (640 px at its 15 px text; em, so WebKit's Panel size zoom moves with it, Q80-4),
+   one column below; then the wound list, today's vitality and gone lines, the vitality strip, the rest of today's card and the key. */
+/* the four panels of the card's top take today's inset-panel look (contract §b1), which only reaches a body's direct children */
+.rpgc :is(.rpgc-hlres, .rpgc-hlfig, .rpgc-hlsel, .rpgc-hlprot) { min-width: 0; margin: 0; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line);
+  border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2);
+  display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc :is(.rpgc-hlres, .rpgc-hlprot) > h5:first-child { display: flex; align-items: center; gap: var(--hud-s2); min-height: 28px;
+  margin: calc(var(--hud-s1) * -1) calc(var(--hud-s3) * -1) var(--hud-s1); padding: 0 var(--hud-s3) var(--hud-s2); border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+@container (max-width: 21.3em) { .rpgc :is(.rpgc-hlres, .rpgc-hlfig, .rpgc-hlsel, .rpgc-hlprot) { padding: var(--hud-s2); }
+  .rpgc :is(.rpgc-hlres, .rpgc-hlprot) > h5:first-child { margin: calc(var(--hud-s1) * -1) calc(var(--hud-s2) * -1) var(--hud-s1); padding: 0 var(--hud-s2) var(--hud-s2); } }
+/* a header's action (Customize, Edit): a 44 px target that does not make the header strip taller */
+.rpgc .rpgc-hlact { appearance: none; margin: -8px 0 -8px auto; min-height: var(--hud-tap); min-width: var(--hud-tap); padding: 0 var(--hud-s3); display: inline-flex; align-items: center;
+  justify-content: center; gap: var(--hud-s1); border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass); color: var(--hud-text);
+  font: inherit; font-size: var(--hud-fs-s); font-weight: var(--hud-w-medium); cursor: pointer; white-space: nowrap; }
+.rpgc .rpgc-hlact[aria-expanded="true"] { border-color: var(--hud-accent-line); background: color-mix(in srgb, var(--hud-accent) 12%, var(--hud-glass)); }
+.rpgc .rpgc-hlact:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+
+/* B5 Resources: up to three cards; a segmented meter each */
+.rpgc .rpgc-hlrcs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s2); }
+/* the row layout (desk-2): icon, name, value at the right ("of 5,000 mL" under it), the meter across; a narrow card lists the three as rows like
+   this, a wide one (42.6em and up) sets them side by side */
+.rpgc .rpgc-hlrc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico name val" "ico name sub" "bar bar bar";
+  gap: 0 var(--hud-s2); align-items: center; min-width: 0; padding: var(--hud-s2) var(--hud-s2) var(--hud-s1); border: var(--hud-bw) solid var(--hud-line-soft);
+  border-radius: var(--hud-r-ctl); background: linear-gradient(180deg, color-mix(in srgb, var(--tn) 7%, transparent), transparent 70%); }
+.rpgc .rpgc-hlrc > .hico { grid-area: ico; align-self: center; }
+.rpgc .rpgc-hlrc .name { grid-area: name; min-width: 0; font-weight: var(--hud-w-bold); color: var(--hud-text); overflow-wrap: break-word; }
+.rpgc .rpgc-hlrc .val { grid-area: val; justify-self: end; font-family: var(--hud-mono); font-size: var(--hud-fs-m); color: var(--hud-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rpgc .rpgc-hlrc .sub { grid-area: sub; justify-self: end; font-size: var(--hud-fs-xs); color: var(--hud-text-2); white-space: nowrap; }
+.rpgc .rpgc-hlrc:not(:has(.sub)) { grid-template-areas: "ico name val" "ico name val" "bar bar bar"; }
+.rpgc .rpgc-hlrc .rpgc-seg { grid-area: bar; margin-top: var(--hud-s1); }
+/* three small cards in a row (phone-2), between 21em and 42.59em of card body: the icon and the name on the first line, the value under them, "of 5,000 mL"
+   under that, and the meter at the foot of the card, so the three meters line up whatever the card above them holds. The thresholds are in em, not px: WebKit
+   compares a px container query with the zoomed width under the Panel size zoom, while an em one moves with the zoom in both engines (Q80-4). The name is kept
+   whole beside the icon; a strip whose names have a word over 8 letters (.long, set by the renderer) keeps the row layout. */
+@container (min-width: 21em) and (max-width: 42.59em) {
+  .rpgc .rpgc-hlrcs:not(.long) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--hud-s1); }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "ico name" "val val" "sub sub" "bar bar";
+    gap: 2px var(--hud-s1); align-items: center; padding: var(--hud-s2) 6px var(--hud-s1); }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc > .hico { width: 26px; height: 26px; }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc .name { font-size: var(--hud-fs-s); white-space: nowrap; }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc :is(.val, .sub) { justify-self: start; }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc .val { font-size: var(--hud-fs-s); }
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc .rpgc-seg { align-self: end; margin-top: var(--hud-s1); }
+}
+/* the compact value (phone-2's "Mana 65", "Stamina 42"): under 27em of card body (405 px at the card's 15 px text, 378 px at the desktop's 14 px: every phone in
+   portrait and the desktop drawer) the value is the current amount alone, "65" and "4,200 mL"; " / 100" and "of 5,000 mL" are left out of the picture, and the
+   meter's aria-valuetext keeps the full value ("65 of 100", "4,200 mL of 5,000 mL") */
+@container (min-width: 21em) and (max-width: 26.99em) {
+  .rpgc .rpgc-hlrcs:not(.long) > .rpgc-hlrc :is(.max, .sub) { display: none; }
+}
+/* a very narrow card (under 16em: the iPhone SE at UI 125% in the wide window): the value goes under the name, so neither is squeezed */
+@container (max-width: 15.99em) {
+  .rpgc .rpgc-hlrc, .rpgc .rpgc-hlrc:not(:has(.sub)) { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ico name" "val val" "sub sub" "bar bar"; }
+  .rpgc .rpgc-hlrc :is(.val, .sub) { justify-self: start; }
+}
+@container (min-width: 42.6em) { .rpgc .rpgc-hlrcs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Customize (Q3): which meters the strip shows, as check chips; the panel opens under the header */
+.rpgc .rpgc-hlcust { display: flex; flex-direction: column; gap: var(--hud-s2); padding-bottom: var(--hud-s2); border-bottom: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc .rpgc-hlcust > p { margin: 0; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+
+/* the segmented meter (B5, B7): a 2 px track, six diamond ticks, the fill in the tone and a bright dot at the value */
+.rpgc .rpgc-seg { position: relative; display: block; height: 12px; margin: 0 5px; background: linear-gradient(var(--hud-track), var(--hud-track)) center / 100% 2px no-repeat; }
+.rpgc .rpgc-seg > b { position: absolute; top: 3px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); box-sizing: border-box;
+  border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-bg-2); }
+.rpgc .rpgc-seg > b.on { border-color: var(--tn); background: color-mix(in srgb, var(--tn) 45%, var(--hud-bg-2)); }
+.rpgc .rpgc-seg > i { position: absolute; left: 0; top: 5px; height: 2px; width: var(--v); background: var(--tn); box-shadow: 0 0 6px color-mix(in srgb, var(--tn) 60%, transparent); }
+.rpgc .rpgc-seg > i::after { content: ''; position: absolute; right: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--tn) 35%, #fff); box-shadow: 0 0 8px var(--tn); }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-seg > i { box-shadow: none; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-seg > i::after { background: var(--tn); box-shadow: 0 0 0 2px var(--hud-bg-2); }
+
+/* B1 the two columns: the figure card left, the Selected area above Protection right */
+.rpgc .rpgc-hl2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s3); align-items: start; }
+@container (min-width: 42.6em) {
+  .rpgc .rpgc-hl2 { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rpgc .rpgc-hl2 > :first-child { grid-column: 1; grid-row: 1 / span 2; }
+  .rpgc .rpgc-hl2 > :is(.rpgc-hlsel, .rpgc-hlprot) { grid-column: 2; }
+}
+/* Q80-1: in the wide window the Body card spans the page (its cards are CSS columns 412 px wide), so it reaches the two-column layout; the cards before it
+   flow above in columns, the ones after it below */
+.rpgc-wcols > details.rpgc-sec[data-open-key="health"] { column-span: all; }
+
+/* B6 Selected area: a 4 px edge in the step colour, the zone glyph, the name, Edit; pills; the wound's line */
+.rpgc .rpgc-hlsel { border-left: 4px solid var(--tn); padding-left: calc(var(--hud-s3) - 2px);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(90deg, var(--tn-soft), transparent 45%), var(--hud-glass-2); }
+/* the header: glyph, title, Edit in one wrapping row. The title is never narrower than its longest word ("forearm"), so in a narrow card Edit goes to its own
+   line before a word could break */
+.rpgc .rpgc-hlsel > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); }
+.rpgc .rpgc-hlsel > header > .ttl { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; }
+.rpgc .rpgc-hlsel .lbl { font-size: var(--hud-fs-xs); color: var(--hud-text-2); }
+.rpgc .rpgc-hlsel > header h5 { margin: 0; font-size: var(--hud-fs-xl); line-height: var(--hud-lh-tight); overflow-wrap: break-word; }
+.rpgc .rpgc-hlsel > header > .rpgc-hlact { margin: 0 0 0 auto; }
+/* the picture of the part, in a box: dark, a thin outline in the step's tone, as the pills. The part and its bones in its step's colour (--sc), the rest faint */
+.rpgc .rpgc-hlzg { flex: none; display: grid; place-items: center; width: 60px; height: 60px; overflow: hidden; box-sizing: border-box;
+  border: var(--hud-bw) solid color-mix(in srgb, var(--tn) 75%, var(--hud-line)); border-radius: var(--hud-r-ctl);
+  background: color-mix(in srgb, var(--hud-bg) 65%, var(--hud-glass-2)); box-shadow: inset 0 0 6px color-mix(in srgb, var(--tn) 16%, transparent); }
+.rpgc .rpgc-hlzg .beside { opacity: .3; } .rpgc .rpgc-hlzg .beside :is(.pb, .pw > *, .pk > *) { fill: var(--hud-text-2); stroke: var(--hud-text-2); }
+.rpgc .rpgc-hlzg .bz { --bone: color-mix(in srgb, var(--sc) 42%, #fff); }
+.rpgc .rpgc-hlzg .out > * { stroke: var(--hud-missing); stroke-width: 1.2; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; } .rpgc .rpgc-hlzg .hatch { stroke: var(--hud-missing); stroke-width: 1.1; }
+.rpgc .rpgc-hlpills { display: flex; flex-wrap: wrap; gap: 6px; }
+/* a pill (desk-2): a dark frosted fill (the theme's background over the inset panel, opaque, as every surface is: no backdrop blur), a thin outline in its tone with
+   a tight glow, the text bright (--hud-text) and the icon in its tone. The same on the Selected area and in the key. On Paper and Parchment the fill is their own
+   light background, with no wash and no glow, and the outline is the tone 80% with the text colour (3:1 for every tone there). */
+.rpgc .rpgc-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 6px; border: var(--hud-bw) solid var(--tn);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tn) 10%, transparent), transparent 75%), color-mix(in srgb, var(--hud-bg) 65%, var(--hud-glass-2));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--tn) 40%, transparent), inset 0 0 6px color-mix(in srgb, var(--tn) 16%, transparent);
+  color: var(--hud-text); font-weight: var(--hud-w-medium); }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-pill { border-color: color-mix(in srgb, var(--tn) 80%, var(--hud-text)); background: color-mix(in srgb, var(--hud-bg) 65%, var(--hud-glass-2)); box-shadow: none; }
+/* the phone: the pills in two columns when they do not fit one row (phone-2); a long one takes the row */
+@container (max-width: 42.59em) { .rpgc .rpgc-hlsel .rpgc-hlpills > .rpgc-pill { flex: 1 1 calc(50% - 3px); min-width: min(100%, 8.5em); } }
+.rpgc .rpgc-hlline { margin: 0; color: var(--hud-text); overflow-wrap: break-word; }
+/* Edit: the zone's own controls, moved in from the card (the Treat tray) */
+.rpgc .rpgc-hledit { display: flex; flex-direction: column; gap: var(--hud-s2); padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc .rpgc-hledit > .rpgc-set { padding: 0; border: 0; background: none; }
+
+/* B7 Protection: groups, rows (the armour's picture, "Name · Zone", meter and %), empty lines, the footer */
+.rpgc .rpgc-hlprot { container: hlprot / inline-size; }
+.rpgc .rpgc-hlprot > h6 { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-bold); color: var(--hud-text-2); letter-spacing: var(--hud-caps-track); text-transform: uppercase; }
+.rpgc .rpgc-hlprow { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "ico name pct" "ico bar bar"; gap: 2px var(--hud-s2); align-items: center; }
+.rpgc .rpgc-hlprow:not(:has(.rpgc-seg)) { grid-template-areas: "ico name pct"; }
+.rpgc .rpgc-hlprow > .hico { grid-area: ico; width: 34px; height: 38px; }
+.rpgc .armpic .pa { fill: color-mix(in srgb, var(--tn) 82%, #fff); } .rpgc .armpic .ph { fill: color-mix(in srgb, var(--tn) 18%, #fff); }
+.rpgc:is(.theme-paper, .theme-parchment) .armpic .pa { fill: var(--tn); } .rpgc:is(.theme-paper, .theme-parchment) .armpic .ph { fill: color-mix(in srgb, var(--tn) 60%, #000); }
+.rpgc .rpgc-hlprow .nm { grid-area: name; min-width: 0; color: var(--hud-text); overflow-wrap: break-word; }
+.rpgc .rpgc-hlprow .nm .zn { color: var(--hud-text-2); }
+.rpgc .rpgc-hlprow .rpgc-seg { grid-area: bar; }
+.rpgc .rpgc-hlprow .pct { grid-area: pct; justify-self: end; font-family: var(--hud-mono); font-size: var(--hud-fs-s); color: var(--hud-text); white-space: nowrap; }
+.rpgc .rpgc-hlprow .word { grid-area: pct; justify-self: end; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+@container hlprot (min-width: 28em) {
+  .rpgc .rpgc-hlprow { grid-template-columns: 44px minmax(0, 1fr) minmax(72px, 30%) 3.5em; grid-template-areas: "ico name bar pct"; }
+  .rpgc .rpgc-hlprow > .hico { width: 44px; height: 44px; }
+  .rpgc .rpgc-hlprow:not(:has(.rpgc-seg)) { grid-template-areas: "ico name name pct"; }
+}
+.rpgc .rpgc-hlprot .none { margin: 0; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-hlprot .foot { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-s); font-style: italic; color: var(--hud-text-2); }
+
+/* the wound list (B1 item 3): today's rows, the dot replaced by the wound's icon */
+.rpgc .rpgc-hlwounds > li > .hico { align-self: center; }
+
+/* B8 Injury severity: a closed fold; the six swatches over one bar, their words; the alert pills; the care pills */
+.rpgc .rpgc-hlkey .rpgc-hlsteps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 6px; align-items: start; }
+.rpgc .rpgc-hlsteps .sw { height: 22px; margin: 0 3px; border-radius: 6px; transform: skewX(-14deg); box-sizing: border-box; border: 1.5px solid var(--sc);
+  background: color-mix(in srgb, var(--sc) 14%, transparent); box-shadow: 0 0 6px -1px color-mix(in srgb, var(--sc) 60%, transparent); }
+.rpgc .rpgc-hlsteps .sw.s-missing { border-style: dashed; box-shadow: none;
+  background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--hud-missing) 55%, transparent) 0 1.5px, transparent 1.5px 5px); }
+.rpgc .rpgc-hlsteps .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--hud-ok) 4%, var(--hud-lime) 24%, var(--hud-warn) 42%, var(--hud-orange) 60%, var(--hud-danger) 78%, var(--hud-missing) 90%); }
+.rpgc .rpgc-hlsteps .w { text-align: center; font-size: var(--hud-fs-xs); line-height: var(--hud-lh-tight); color: var(--hud-text); }
+/* six steps in a row need about 62 px a step ("Scratched"); in a narrower card (under 28.6em) they go three to a row, each word under its swatch (children: 6
+   swatches, the bar, 6 words), and the gradient bar is left out */
+@container (max-width: 28.59em) {
+  .rpgc .rpgc-hlkey .rpgc-hlsteps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rpgc .rpgc-hlsteps > :nth-child(-n+3) { grid-row: 1; }
+  .rpgc .rpgc-hlsteps > :nth-child(n+8):nth-child(-n+10) { grid-row: 2; }
+  .rpgc .rpgc-hlsteps > :nth-child(n+4):nth-child(-n+6) { grid-row: 3; }
+  .rpgc .rpgc-hlsteps > :nth-child(n+11) { grid-row: 4; }
+  .rpgc .rpgc-hlsteps > .bar { display: none; }
+}
+.rpgc .rpgc-hlkey .rpgc-hlpills { padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
+.rpgc .rpgc-pill.pulse .hico { animation: rpgc-hlbeat 2.4s ease-in-out infinite; }
+@keyframes rpgc-hlbeat { 0%, 100% { filter: drop-shadow(0 0 2px var(--tn)); } 50% { filter: drop-shadow(0 0 6px var(--tn)); } }
+@media (prefers-reduced-motion: reduce) { .rpgc .rpgc-pill.pulse .hico { animation: none; } }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-pill.pulse .hico { animation: none; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlsteps .sw { box-shadow: none; }
+
+/* today's vitality strip (.rpgc-hlside: the capacities, the meters, the chart switch) under the wound list: a column of its own in the card's body */
+.rpgc .rpgc-body > .rpgc-hlside { display: flex; flex-direction: column; gap: var(--hud-s3); min-width: 0; }
+.rpgc .rpgc-body > .rpgc-hlside > .rpgc-mini { align-self: flex-start; }
+@container (max-width: 21.33em) { .rpgc .rpgc-hlcaps { padding: var(--hud-s1) var(--hud-s2); } }
 /* the figure's own inset panel on a faint 16px accent grid (R2-body-a-1), the figure centred in it */
 .rpgc .rpgc-hlmap { margin: 0; padding: var(--hud-s2); display: flex; align-items: center; justify-content: center;
   border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box,
     repeating-linear-gradient(0deg, color-mix(in srgb, var(--hud-accent) 7%, transparent) 0 1px, transparent 1px 16px),
     repeating-linear-gradient(90deg, color-mix(in srgb, var(--hud-accent) 7%, transparent) 0 1px, transparent 1px 16px), var(--hud-glass-2); }
-@container (max-width: 320px) { .rpgc .rpgc-hlmap { padding: var(--hud-s1); } }
-.rpgc-hlmap svg { width: 100%; height: auto; max-height: 360px; display: block; overflow: visible; }
+@container (max-width: 21.33em) { .rpgc .rpgc-hlmap { padding: var(--hud-s1); } }
+.rpgc-hlmap svg.gfig { width: 100%; height: auto; max-height: 360px; display: block; overflow: visible; }
 .rpgc-awayline { margin: 2px 0 4px; font-size: 12px; } .rpgc-awayline small { color: var(--hud-text-3); }
 .rpgc-person.away, .rpgc-pcard.away { opacity: .82; }
 .rpgc-racepic .slime > * { fill: rgba(126, 186, 240, .38); stroke: #3d7cc9; stroke-width: 2.4; }
@@ -1105,21 +1533,33 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-hlmeas b { display: block; font-size: var(--hud-fs-m); } .rpgc-hlmeas small { color: var(--hud-text-2); }
 .rpgc-hlmeas input { width: 100%; box-sizing: border-box; }
 .rpgc-sec .rpgc-row > select { max-width: 100%; min-width: 0; }
-/* the zone figure (markup change M2): every zone in its status colour (green fine, amber hurt, red badly hurt, grey dashed missing),
-   a soft glow in that colour; the marks on top; a lock beside. Colours from the tokens, never from the SVG. */
-.rpgc .rpgc-hlmap .gfig .hz { filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--hz-c, var(--hud-ok)) 70%, transparent)); cursor: pointer; outline: none; }
-.rpgc .rpgc-hlmap .gfig .hz > *, .rpgc .rpgc-hlmap .gfig .hz g > * { fill: color-mix(in srgb, var(--hud-ok) 14%, transparent); stroke: var(--hud-ok); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.rpgc .rpgc-hlmap .gfig .hz.s-warn { --hz-c: var(--hud-warn); }
-.rpgc .rpgc-hlmap .gfig .hz.s-warn > *, .rpgc .rpgc-hlmap .gfig .hz.s-warn g > * { fill: color-mix(in srgb, var(--hud-warn) 42%, transparent); stroke: var(--hud-warn); }
-.rpgc .rpgc-hlmap .gfig .hz.s-danger { --hz-c: var(--hud-danger); }
-.rpgc .rpgc-hlmap .gfig .hz.s-danger > *, .rpgc .rpgc-hlmap .gfig .hz.s-danger g > * { fill: color-mix(in srgb, var(--hud-danger) 38%, transparent); stroke: var(--hud-danger); }
-.rpgc .rpgc-hlmap .gfig .hz.s-missing { filter: none; }
-.rpgc .rpgc-hlmap .gfig .hz.s-missing > *, .rpgc .rpgc-hlmap .gfig .hz.s-missing g > * { fill: none; stroke: var(--hud-missing); stroke-dasharray: 3 3; }
-.rpgc .rpgc-hlmap .gfig .hz.far > *, .rpgc .rpgc-hlmap .gfig .hz.far g > * { opacity: .7; }
-.rpgc .rpgc-hlmap .gfig .hz:is(:hover, :focus-visible) > *, .rpgc .rpgc-hlmap .gfig .hz:is(:hover, :focus-visible) g > * { stroke-width: 2.6; }
-.rpgc .rpgc-hlmap .gfig .hz.sel > *, .rpgc .rpgc-hlmap .gfig .hz.sel g > * { stroke: #fff; stroke-width: 2.4; stroke-dasharray: 4 2; }
-.rpgc .rpgc-hlmap .gfig.spirit .hz > *, .rpgc .rpgc-hlmap .gfig.spirit .hz g > * { stroke-dasharray: 4 3; fill: color-mix(in srgb, var(--hud-ok) 6%, transparent); }
-.rpgc-hlmap .gfig .mk, .rpgc-hlmap .gfig .locks, .rpgc-hlmap .gfig .part, .rpgc-hlmap .gfig .wisp, .rpgc-hlmap .gfig .core { pointer-events: none; }
+/* the zone figure (markup change M2; the drawn body of Wave 4J). The body is a picture used as a mask (149-body-art.js): the colours
+   painted under it show through, so it is a glass body with lit edges in the theme's own colours. --sc: the colour of a zone's step, on
+   any piece of a figure and on the key's swatches. The zones over the picture are the hit areas: nothing on a fine one, a wash on a
+   hurt one, a hatch and a dashed line where a part is gone, an outline under the pointer, a wash and a glow on the selected one. */
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-ok { --sc: var(--hud-ok); }
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-lime { --sc: var(--hud-lime); }
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-warn { --sc: var(--hud-warn); }
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-orange { --sc: var(--hud-orange); }
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-danger { --sc: var(--hud-danger); }
+.rpgc :is(.gfig, .rpgc-hlsteps) .s-missing { --sc: var(--hud-missing); }
+.rpgc .rpgc-hlmap .gfig .hz { cursor: pointer; outline: none; }
+.rpgc .rpgc-hlmap .gfig .hz > * { fill: transparent; stroke: transparent; stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rpgc .rpgc-hlmap .gfig .hz:not(.s-ok) > * { fill: color-mix(in srgb, var(--sc) 15%, transparent); }
+.rpgc .rpgc-hlmap .gfig .hz.s-missing > * { fill: none; stroke: var(--sc); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.rpgc .rpgc-hlmap .gfig .hz:is(:hover, :focus-visible) > * { stroke: var(--sc); }
+.rpgc .rpgc-hlmap .gfig .hz.sel { filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--sc) 80%, transparent)); }
+.rpgc .rpgc-hlmap .gfig .hz.sel > * { fill: color-mix(in srgb, var(--sc) 20%, transparent); stroke: var(--sc); stroke-width: 1.8; stroke-dasharray: none; }
+/* the colours under the pictures: pb plain, everywhere; pw a hurt part, a little past its edge, so its outline and glow take its colour;
+   pk the parts exactly. In a mask: cut black, what is left out of a picture; on white, what stays */
+.rpgc .gfig :is(.skin, .stage, .bones, .hair) { pointer-events: none; }
+.rpgc .gfig .pb { fill: var(--sc); }
+.rpgc .gfig .pw > * { fill: var(--sc); stroke: var(--sc); stroke-width: 6; stroke-linejoin: round; }
+.rpgc .gfig .pk > * { fill: var(--sc); stroke: var(--sc); stroke-width: .6; }
+.rpgc .gfig .cut > * { fill: #000; stroke: #000; stroke-width: 1.6; }
+.rpgc .gfig .on { fill: #fff; }
+.rpgc .gfig .part { pointer-events: none; }
+.rpgc-hlmap .gfig .mk, .rpgc-hlmap .gfig .locks, .rpgc-hlmap .gfig .core { pointer-events: none; }
 .rpgc-hlmap .gfig :is(.mk-crack, .mk-cut) { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: bevel; stroke-linecap: round; }
 .rpgc-hlmap .gfig .mk-gap { stroke: var(--hud-bg); stroke-width: 3.6; }
 .rpgc-hlmap .gfig .mk-splint { fill: #f1dfb6; stroke: none; }
@@ -1134,15 +1574,120 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-hlmap .gfig .mk-scar { fill: none; stroke: color-mix(in srgb, #ffffff 75%, var(--hud-ok)); stroke-width: 1.4; stroke-linecap: round; }
 .rpgc-hlmap .gfig .mk-notch { stroke: var(--hud-warn); stroke-width: 2; stroke-linecap: round; }
 .rpgc-hlmap .gfig .mk-lock rect { fill: #f2b70f; stroke: none; } .rpgc-hlmap .gfig .mk-lock path { stroke: #f2b70f; stroke-width: 1.8; } .rpgc-hlmap .gfig .mk-lock .mk-lock-hole { fill: #3a2a00; }
-.rpgc-hlmap .gfig .part { fill: none; stroke: var(--hud-ok); stroke-width: 1.4; opacity: .85; vector-effect: non-scaling-stroke; }
 .rpgc-hlmap .gfig .core { fill: #fff8e0; filter: drop-shadow(0 0 6px var(--hud-warn)); }
-.rpgc-hlmap .gfig .wisp { fill: none; stroke: color-mix(in srgb, var(--hud-ok) 45%, transparent); stroke-width: 6; stroke-linecap: round; filter: blur(3px); }
 /* the light themes: the crack and the cut are drawn dark on the paper */
 .rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlmap .gfig :is(.mk-crack, .mk-cut) { stroke: #1b1b1b; }
+/* ── Body & Health 2, the figure card (Design 2, B2-B4; task 81): the layer chips, the hint, the figure on a faint grid. The card's
+   inset-panel look comes with the card's other panels (task 82). ── */
+.rpgc .rpgc-hlfig { container: hlfig / inline-size; background: var(--hud-top-glow) top / 100% 1px no-repeat border-box,
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--hud-accent) 6%, transparent) 0 1px, transparent 1px 16px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--hud-accent) 6%, transparent) 0 1px, transparent 1px 16px), var(--hud-glass-2); }
+/* check chips (the layer toggles; Customize reuses them): a real button with aria-pressed, a box that holds a check when on */
+.rpgc .rpgc-hlchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rpgc .rpgc-check { appearance: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--hud-tap); padding: 0 10px 0 var(--hud-s2);
+  border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass); color: var(--hud-text); font: inherit; font-size: var(--hud-fs-m); cursor: pointer; }
+.rpgc .rpgc-check .box { display: inline-grid; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid var(--hud-line-field); border-radius: 5px; }
+.rpgc .rpgc-check .box .hico { visibility: hidden; color: var(--hud-on-strong); filter: none; }
+.rpgc .rpgc-check[aria-pressed="true"] { border-color: var(--hud-accent-line); background: color-mix(in srgb, var(--hud-accent) 12%, var(--hud-glass)); }
+.rpgc .rpgc-check[aria-pressed="true"] .box { border-color: var(--hud-strong); background: var(--hud-strong); }
+.rpgc .rpgc-check[aria-pressed="true"] .box .hico { visibility: visible; }
+.rpgc .rpgc-check:disabled { opacity: .55; cursor: default; }
+.rpgc :is(.rpgc-check, .rpgc-hlbadge, .rpgc-hllost):focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+.rpgc .rpgc-hlhint { margin: 0; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+/* inside the figure card the map is only the figure's box (today's inset-panel look stays on the people's small figures) */
+.rpgc .rpgc-hlfig .rpgc-hlmap { display: block; padding: 0; border: 0; background: none; }
+.rpgc .rpgc-hlfig2 { position: relative; width: min(100%, calc(520px * var(--fig-r))); aspect-ratio: var(--fig-r); margin: 0 auto; }
+.rpgc .rpgc-hlfig2 > svg { width: 100%; height: 100%; max-height: none; display: block; overflow: visible; }
+/* R and L: the figure faces you */
+.rpgc .rpgc-hlrl { position: absolute; top: 1%; font: var(--hud-w-bold) var(--hud-fs-s) / 1 var(--hud-mono); color: var(--hud-text-2); letter-spacing: .08em; pointer-events: none; }
+.rpgc .rpgc-hlrl.r { left: 24%; } .rpgc .rpgc-hlrl.l { right: 24%; }
+/* --xray: the skeleton's cyan (a darker teal on Paper and Parchment); --xray-hi: a little brighter on the dark themes (the user's note
+   of 2026-12-12: halfway back toward the concept art) */
+.rpgc .gfig.g2 { --xray: #5cf2e8; --xray-hi: color-mix(in srgb, var(--xray) 90%, #fff); }
+.rpgc:is(.theme-paper, .theme-parchment) .gfig.g2 { --xray: #0b7883; --xray-hi: var(--xray); }
+.rpgc .rpgc-hlmap .gfig.g2 .hatch { stroke: color-mix(in srgb, var(--hud-missing) 70%, transparent); stroke-width: 1.1; }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlmap .gfig .hz.sel { filter: none; }
+/* the stage: a faint light behind the body, the ring on the floor */
+.rpgc .gfig.g2 .au0 { stop-color: var(--hud-accent); stop-opacity: .13; } .rpgc .gfig.g2 .au1 { stop-color: var(--hud-accent); stop-opacity: 0; }
+.rpgc .gfig.g2 .fl { fill: none; stroke: color-mix(in srgb, var(--hud-accent) 55%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rpgc .gfig.g2 .fl.f2 { stroke-dasharray: 2 5; } .rpgc .gfig.g2 .fl.f3 { opacity: .4; }
+/* B4, the layers. Each piece is drawn twice through its picture: pa, its body, in its colour; ph, its lit edges, nearly white.
+   Bones: the X-ray cyan, a hurt zone's in its step colour; a step back while the organs are on. */
+.rpgc .gfig.g2 .bz { --bone: var(--xray); }
+.rpgc .gfig.g2 .bz:is(.s-lime, .s-warn, .s-orange, .s-danger) { --bone: var(--sc); }
+.rpgc .gfig.g2 .bz > * { fill: var(--bone); stroke: var(--bone); stroke-width: 1.2; }
+.rpgc .gfig.g2 .bones .ph { fill: color-mix(in srgb, var(--xray) 12%, #fff); opacity: .85; }
+.rpgc .gfig.g2.lay-organs .bones { opacity: .5; }
+/* Organs: teal when fine, the rank's colour when hurt, a lost one hatched and faint. Pressing one selects its zone (data-zone). The
+   eyes, ears and race organs are small line drawings. */
+.rpgc .gfig.g2 .og { --og: color-mix(in srgb, var(--xray-hi) 80%, var(--hud-ok)); cursor: pointer; }
+.rpgc .gfig.g2 .og.o-warn { --og: var(--hud-warn); } .rpgc .gfig.g2 .og.o-orange { --og: var(--hud-orange); }
+.rpgc .gfig.g2 .og.o-danger { --og: var(--hud-danger); } .rpgc .gfig.g2 .og.o-lost { --og: var(--hud-missing); }
+.rpgc .gfig.g2 .og .pa { fill: var(--og); } .rpgc .gfig.g2 .og .ph { fill: color-mix(in srgb, var(--og) 20%, #fff); opacity: .9; }
+.rpgc .gfig.g2 .og.o-lost :is(.pa, .ph) { opacity: .45; }
+.rpgc .gfig.g2 .og path { fill: color-mix(in srgb, var(--og) 10%, transparent); stroke: var(--og); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rpgc .gfig.g2 .og .dt { fill: none; stroke: color-mix(in srgb, var(--og) 80%, transparent); stroke-width: .8; }
+.rpgc .gfig.g2 .og.o-lost path { stroke-dasharray: 2 2; }
+.rpgc .gfig.g2 .og.ln path { fill: none; }
+/* Armour (armour-1): each item in its tint, 25% or less faint; a path is a zone's own outline, where this body has no picture of the piece */
+.rpgc .gfig.g2 .arm { cursor: pointer; }
+.rpgc .gfig.g2 .arm .pa { fill: var(--tn); } .rpgc .gfig.g2 .arm .ph { fill: color-mix(in srgb, var(--tn) 18%, #fff); opacity: .85; }
+.rpgc .gfig.g2 .arm.thin { opacity: .55; }
+.rpgc .gfig.g2 .arm > path { fill: color-mix(in srgb, var(--tn) 10%, transparent); stroke: color-mix(in srgb, var(--tn) 70%, #fff); stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rpgc .gfig.g2 .arm.thin > path { stroke-dasharray: 3 2; }
+/* the hair: strands in its colour, the shine lighter */
+.rpgc .gfig.g2 .hair .pa { fill: color-mix(in srgb, var(--hair, var(--hud-text-3)) 34%, var(--hud-bg)); } .rpgc .gfig.g2 .hair .ph { fill: color-mix(in srgb, var(--hair, var(--hud-text-3)) 88%, #fff); }
+/* fracture marks with Bones on: a fine white crack across the bone, glowing in the zone's colour */
+.rpgc .rpgc-hlmap .gfig.g2 .mk.onbone .mk-gap { fill: none; stroke-width: 2.6; stroke-linejoin: round; }
+.rpgc .rpgc-hlmap .gfig.g2 .mk.onbone .mk-crack { stroke-width: .85; filter: drop-shadow(0 0 1.6px var(--sc)); }
+/* Paper and Parchment: dark lines instead of light ones, no glow */
+.rpgc:is(.theme-paper, .theme-parchment) .gfig.g2 .arm .ph { fill: color-mix(in srgb, var(--tn) 60%, #000); opacity: .55; }
+.rpgc:is(.theme-paper, .theme-parchment) .gfig.g2 .arm > path { stroke: var(--tn); }
+.rpgc:is(.theme-paper, .theme-parchment) .gfig.g2 .hair .pa { fill: color-mix(in srgb, var(--hair, var(--hud-text-3)) 72%, #000); }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlmap .gfig.g2 .mk.onbone .mk-crack { stroke: #1b1b1b; filter: none; }
+/* B2 the badges' leader lines (in the SVG) and the badges and Lost tags (HTML buttons over it, so 44 px at any figure size). Two
+   badge layouts (hlFigure2's HL_FIG_MINW): 'w' from 20em of figure width, 'n' below it; in em, so WebKit's Panel size zoom and the
+   text size settings move it together with the figure */
+.rpgc .gfig.g2 .leads { pointer-events: none; }
+.rpgc .gfig.g2 .leads.ln { display: none; }
+@container hlfig (max-width: 19.99em) {
+  .rpgc .gfig.g2 .leads.lw { display: none; }
+  .rpgc .gfig.g2 .leads.ln { display: inline; }
+  .rpgc .rpgc-hlfig2 > :is(.rpgc-hlbadge, .rpgc-hllost) { left: var(--n-left); top: var(--n-top); }
+  .rpgc .rpgc-hlfig2 > .rpgc-hllost.at-l { left: max(var(--n-left), 36px); } .rpgc .rpgc-hlfig2 > .rpgc-hllost.at-r { left: min(var(--n-left), calc(100% - 36px)); }
+}
+/* a locked zone (today's locks): a small muted lock on the corner of its Lost tag or first badge, no glow; on the figure, beside the
+   zone, only when the zone has neither */
+.rpgc :is(.rpgc-hlbadge, .rpgc-hllost) > .lk { position: absolute; top: 1px; right: -3px; width: 18px; height: 18px; display: grid; place-items: center;
+  box-sizing: border-box; border-radius: 50%; border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-bg-2); color: var(--hud-text-2); }
+.rpgc .rpgc-hllost > .lk { top: 4px; right: -6px; }
+.rpgc :is(.rpgc-hlbadge, .rpgc-hllost) > .lk .hico { width: 12px; height: 12px; filter: none; }
+.rpgc .gfig.g2 .lkm circle { fill: var(--hud-bg-2); stroke: var(--hud-line-field); stroke-width: 1.5; }
+.rpgc .gfig.g2 .lkm .hico { color: var(--hud-text); filter: none; }
+.rpgc .gfig.g2 .ld { fill: none; stroke: color-mix(in srgb, var(--tn) 70%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rpgc .gfig.g2 .ldot { fill: var(--hud-text); }
+.rpgc :is(.rpgc-hlbadge, .rpgc-hllost) { position: absolute; z-index: 1; left: var(--w-left); top: var(--w-top); transform: translate(-50%, -50%); appearance: none; margin: 0; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.rpgc .rpgc-hlbadge { width: var(--hud-tap); height: var(--hud-tap); display: grid; place-items: center; border-radius: 50%; color: var(--tn); }
+.rpgc .rpgc-hlbadge::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid var(--tn); background: color-mix(in srgb, var(--tn) 16%, var(--hud-bg));
+  box-shadow: 0 0 10px -2px var(--tn), inset 0 0 8px -3px var(--tn); }
+.rpgc .rpgc-hlbadge > * { position: relative; }
+.rpgc .rpgc-hlbadge.more { --tn: var(--hud-accent); color: var(--hud-text); font: var(--hud-w-bold) var(--hud-fs-s) / 1 var(--hud-mono); }
+/* bleeding: a slow pulse ring, still under prefers-reduced-motion */
+.rpgc .rpgc-hlbadge.pulse::after { content: ''; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid var(--tn); pointer-events: none; animation: rpgc-hlping 2.4s ease-out infinite; }
+@keyframes rpgc-hlping { 0% { transform: scale(1); opacity: .8; } 70%, 100% { transform: scale(1.45); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rpgc .rpgc-hlbadge.pulse::after { animation: none; transform: scale(1.2); opacity: .45; } }
+.rpgc:is(.theme-paper, .theme-parchment) .rpgc-hlbadge::before { box-shadow: none; background: color-mix(in srgb, var(--tn) 10%, var(--hud-bg)); }
+/* Lost: the word and an ⊗ on a dashed grey tag; its centre is kept 36 px inside the figure's edge, so the tag never leaves the card */
+.rpgc .rpgc-hllost { min-height: var(--hud-tap); display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; color: var(--hud-text-2);
+  font-size: var(--hud-fs-s); font-weight: var(--hud-w-bold); white-space: nowrap; }
+.rpgc .rpgc-hllost::before { content: ''; position: absolute; inset: 9px 0; border: var(--hud-bw) dashed var(--hud-missing); border-radius: var(--hud-r-pill);
+  background: color-mix(in srgb, var(--hud-missing) 14%, var(--hud-bg)); }
+.rpgc .rpgc-hllost > * { position: relative; }
+.rpgc .rpgc-hllost.at-l { left: max(var(--w-left), 36px); } .rpgc .rpgc-hllost.at-r { left: min(var(--w-left), calc(100% - 36px)); }
+.rpgc .rpgc-hllost .hico { color: var(--hud-missing); }
 /* the capacity panel: an inset panel (b1) of rows, name / line meter + value / reason (b5) */
-.rpgc .rpgc-hlcaps { display: grid; grid-column: 2; grid-row: 1; gap: 0; padding: var(--hud-s1) var(--hud-s3); align-content: start;
+.rpgc .rpgc-hlcaps { display: grid; gap: 0; padding: var(--hud-s1) var(--hud-s3); align-content: start;
   border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
-.rpgc .rpgc-hlside > :not(.rpgc-hlcaps) { grid-column: 1 / -1; }
 .rpgc .rpgc-hlcap { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lbl lbl" "bar val" "why why"; gap: 2px var(--hud-s2); padding: var(--hud-s2) 0;
   border-bottom: var(--hud-bw) solid var(--hud-line-soft); font-size: var(--hud-fs-m); align-items: center; }
 .rpgc .rpgc-hlcap:last-child { border-bottom: 0; }
@@ -1155,7 +1700,6 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc .rpgc-hlcap .val { grid-area: val; text-align: right; font-size: var(--hud-fs-s); color: var(--hud-text); font-variant-numeric: tabular-nums; }
 .rpgc .rpgc-hlcap .why { grid-area: why; margin: 0; color: var(--hud-text-2); font-size: var(--hud-fs-s); overflow-wrap: break-word; }
 .rpgc .rpgc-hlmeters { flex-wrap: wrap; gap: var(--hud-s2); margin-top: 0; }
-.rpgc .rpgc-hlside > .rpgc-mini { justify-self: start; color: var(--hud-text-2); }
 /* the locks box: clearly red (R2 body-wounds-2, b6) */
 .rpgc .rpgc-hllocks { margin: 0; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-danger); border-radius: var(--hud-r-panel); background: color-mix(in srgb, var(--hud-danger) 16%, var(--hud-glass));
   box-shadow: 0 0 16px -6px var(--hud-danger), inset 0 1px 0 color-mix(in srgb, var(--hud-danger) 40%, transparent); color: var(--hud-text); }
@@ -1165,18 +1709,104 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc .rpgc-hlwounds { gap: 0; }
 .rpgc .rpgc-hlwounds > li { display: flex; align-items: baseline; flex-wrap: wrap; padding: var(--hud-s2) 0; border-bottom: var(--hud-bw) solid var(--hud-line-soft); gap: var(--hud-s1) var(--hud-s2); }
 .rpgc .rpgc-hlwounds > li:last-child { border-bottom: 0; }
-.rpgc .rpgc-hlwounds .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hz); box-shadow: 0 0 6px var(--hz); flex: none; align-self: center; }
 .rpgc .rpgc-hlwounds .grow b { font-size: var(--hud-fs-l); }
 .rpgc .rpgc-hlwounds .rpgc-hlfix .rpgc-mini { color: var(--hud-text-2); padding: 0 var(--hud-s2) 0 0; }
+/* Design 3 (4C/C): a wound's text is the button that opens where it came from; its pop-over or Move picker is a row of its own under it */
+.rpgc .rpgc-hlwounds > li:has(> .rpgc-srcrow) { align-items: center; row-gap: var(--hud-s2); }
+.rpgc .rpgc-hlwounds > li.pop { display: block; padding: 0; border: 0; background: none; }
+.rpgc .rpgc-hlwounds > li.pop > * + * { margin-top: var(--hud-s2); }
 .rpgc-hltray { flex-wrap: wrap; gap: var(--hud-s2); }
 .rpgc-racetry { flex-wrap: wrap; gap: var(--hud-s2); margin: var(--hud-s2) 0; } .rpgc-racetry .lbl { font-size: var(--hud-fs-m); color: var(--hud-text-2); }
 .rpgc-racelegend { list-style: none; margin: 0; padding: 0; font-size: var(--hud-fs-m); } .rpgc-racelegend li { margin: var(--hud-s1) 0; }
 .rpgc-racelegend li.hid b { text-decoration: underline dashed; } .rpgc-racelegend .rpgc-chip { margin-left: var(--hud-s2); font-size: var(--hud-fs-s); }
-@container (max-width: 360px) { .rpgc-racebody { grid-template-columns: minmax(0, 1fr); } .rpgc-racepic { max-width: 160px; margin: 0 auto; } }
+@container (max-width: 24em) { .rpgc-racebody { grid-template-columns: minmax(0, 1fr); } .rpgc-racepic { max-width: 160px; margin: 0 auto; } }
+/* ───────── Design 3: trust and control, the shared pieces (Wave 4C base; tasks/design/trust4c/contract-draft.md C0-C3). The warning
+   row, the source pop-over, the Move picker and the Moved line that 035-trust.js writes, the inset panel and small header they share
+   with the Floor plan's side panels, the people tones and the gold of "you". Each card's own rules stay at that card's place. ───────── */
+/* C0: a small header (label over a bold name) and the inset panel of Design 2 (.rpgc-hlsel, .rpgc-hlprot): outline, top glow, glass */
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit, .rpgc-plan2-ppl) > header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit, .rpgc-plan2-ppl) > header .ttl { flex: 1 1 0; min-width: min-content; display: flex; flex-direction: column; } .rpgc header .ttl > b { max-width: calc(100cqi - 6.5em); }   /* one endless word may not push the × out of the card */
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit, .rpgc-plan2-ppl) > header .lbl { font-size: var(--hud-fs-xs); font-weight: var(--hud-w-bold); letter-spacing: var(--hud-caps-track); text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit, .rpgc-plan2-ppl) > header b { font-size: var(--hud-fs-l); line-height: var(--hud-lh-tight); overflow-wrap: break-word; }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick) > header > .rpgc-btn.icon { margin-left: auto; min-width: var(--hud-tap); min-height: var(--hud-tap); }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit, .rpgc-plan2-ppl) { min-width: 0; margin: 0; padding: var(--hud-s3); border: var(--hud-bw) solid var(--hud-line);
+  border-top-color: transparent; border-radius: var(--hud-r-panel); background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2);
+  display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit) .acts { display: flex; flex-wrap: wrap; gap: var(--hud-s2); }
+.rpgc :is(.rpgc-srcpop, .rpgc-movepick, .rpgc-plan2-room, .rpgc-plan2-edit) .acts > .rpgc-btn { flex: 1 1 auto; }
+/* the gold of "you" (the ring and the pin; 3:1 on its card) and the people tones, the same on the plan and in the people list */
+.rpgc { --t4-gold: #e8b030; }
+.rpgc:is(.theme-paper, .theme-parchment) { --t4-gold: #8a5a00; }
+.rpgc .tn-violet { --tn: var(--hud-violet); --tn-text: var(--hud-violet-text); }
+.rpgc .tn-orange { --tn: var(--hud-orange); --tn-text: var(--hud-orange-text); }
+.rpgc .tn-ice { --tn: var(--hud-ice); --tn-text: var(--hud-ice-text); }
+.rpgc .tn-lime { --tn: var(--hud-lime); --tn-text: var(--hud-lime-text); }
+.rpgc .tn-me { --tn: var(--hud-accent); --tn-text: var(--hud-accent-text); }
+.rpgc .tn-unk { --tn: var(--hud-text-2); --tn-text: var(--hud-text); }
+/* C1 the warning row: today's .rpgc-status.warning (amber outline, soft fill, warn glyph) with the line and the buttons inside */
+.rpgc .rpgc-warnrow { display: flex; flex-direction: column; gap: var(--hud-s1); }
+.rpgc .rpgc-warnrow > p { margin: 0; }
+.rpgc .rpgc-warnrow .head { font-weight: var(--hud-w-bold); color: var(--hud-text); }
+.rpgc .rpgc-warnrow .line { font-family: var(--hud-mono); font-size: var(--hud-fs-s); color: var(--hud-text); overflow-wrap: anywhere; padding: 2px var(--hud-s2);
+  border-left: 2px solid currentColor; background: color-mix(in srgb, var(--hud-bg) 45%, transparent); border-radius: 0 4px 4px 0; }
+.rpgc .rpgc-warnrow .why { color: var(--hud-text-2); }
+.rpgc .rpgc-warnrow .acts { display: flex; flex-wrap: wrap; gap: var(--hud-s2); margin-top: var(--hud-s1); }
+.rpgc .rpgc-warnrow .acts > .rpgc-btn { flex: 1 1 auto; min-width: min(100%, 7.5em); }
+/* the info note, folded: today's .rpgc-status (the info glyph) as the summary, a chevron at its end; closed by default */
+.rpgc .rpgc-warnfold { margin: 0; }
+.rpgc .rpgc-warnfold > summary { list-style: none; cursor: pointer; }
+.rpgc .rpgc-warnfold > summary::-webkit-details-marker { display: none; }
+.rpgc details.rpgc-warnfold:not(.rpgc-sec):not(.rpgc-spell) > summary::before { content: none; display: none; }
+.rpgc .rpgc-warnfold > summary .rpgc-status { min-height: var(--hud-tap); box-sizing: border-box; display: flex; align-items: center; padding-right: 36px; color: var(--hud-text); }
+.rpgc .rpgc-warnfold > summary .rpgc-status::after { content: ''; position: absolute; right: var(--hud-s3); top: 50%; width: 8px; height: 8px; margin-top: -6px;
+  border-right: 2px solid var(--hud-text-2); border-bottom: 2px solid var(--hud-text-2); transform: rotate(45deg); transition: transform var(--hud-fast); }
+.rpgc .rpgc-warnfold[open] > summary .rpgc-status::after { transform: rotate(225deg); margin-top: -2px; }
+.rpgc .rpgc-warnfold > summary:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; border-radius: var(--hud-r-ctl); }
+.rpgc .rpgc-warnfold > .in { padding: var(--hud-s2) var(--hud-s3) 0; display: flex; flex-direction: column; gap: var(--hud-s2); }
+.rpgc .rpgc-warnfold > .in > p { margin: 0; }
+.rpgc .rpgc-warnfold li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); }
+.rpgc .rpgc-warnfold li .who { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .rpgc .rpgc-warnfold > summary .rpgc-status::after { transition: none; } }
+/* C2 the source pop-over: an inset panel that opens in the list, under the item that opened it */
+.rpgc .rpgc-srcpop { border-left: 3px solid var(--hud-accent); padding-left: calc(var(--hud-s3) - 2px);
+  background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, linear-gradient(90deg, var(--hud-accent-soft), transparent 50%), var(--hud-glass-2); }
+.rpgc .rpgc-srcpop .rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--hud-s1) var(--hud-s3); margin: 0; align-items: start; }
+.rpgc .rpgc-srcpop dt { color: var(--hud-text-2); font-size: var(--hud-fs-s); padding-top: 2px; }
+.rpgc .rpgc-srcpop dd { margin: 0; display: flex; align-items: flex-start; gap: var(--hud-s2); min-width: 0; overflow-wrap: anywhere; }
+.rpgc .rpgc-srcpop dd > .hico { flex: none; margin-top: 2px; }
+.rpgc .rpgc-srcpop dd.q { grid-column: 2; }
+.rpgc .rpgc-srcpop .quote { margin: 0; font-family: var(--hud-mono); font-size: var(--hud-fs-s); padding: 2px var(--hud-s2); border-left: 2px solid var(--hud-accent-line);
+  background: color-mix(in srgb, var(--hud-bg) 45%, transparent); border-radius: 0 4px 4px 0; }
+@container (max-width: 21.3em) { .rpgc .rpgc-srcpop .rows { grid-template-columns: minmax(0, 1fr); } .rpgc .rpgc-srcpop dt { padding-top: var(--hud-s1); } .rpgc .rpgc-srcpop dd.q { grid-column: 1; } }
+/* the reply inside the pop-over (the host's message_preview surface), at most 12 em tall, scrolling inside */
+.rpgc .rpgc-srcprev { max-height: 12em; overflow-y: auto; overscroll-behavior: contain; padding: var(--hud-s2) var(--hud-s3); border: var(--hud-bw) solid var(--hud-line-soft);
+  border-radius: var(--hud-r-ctl); background: color-mix(in srgb, var(--hud-bg) 60%, var(--hud-glass-2)); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* the items that open it: a chip as a button (On you, Magic), a row's text as a button (the wound rows) */
+.rpgc button.rpgc-chip.rpgc-srcchip { min-height: 32px; max-width: 100%; display: inline-flex; align-items: center; gap: 2px; color: var(--hud-text); overflow-wrap: anywhere; }
+.rpgc button.rpgc-chip.rpgc-srcchip .mv { display: inline-flex; margin-left: 4px; }
+.rpgc button.rpgc-chip.rpgc-srcchip[aria-expanded="true"] { border-color: var(--hud-accent); background: var(--hud-accent-soft); box-shadow: 0 0 8px -2px var(--hud-glow); }
+@media (pointer: coarse) { .rpgc button.rpgc-chip.rpgc-srcchip { min-height: var(--hud-tap); } }
+.rpgc .rpgc-srcrow { appearance: none; flex: 1 1 12em; min-width: 0; min-height: var(--hud-tap); margin: -6px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; display: flex; align-items: center; border-radius: 4px; }
+.rpgc .rpgc-srcrow[aria-expanded="true"] .grow, .rpgc .rpgc-srcrow:focus-visible .grow { text-decoration: underline; text-decoration-color: var(--hud-accent-line); text-underline-offset: 3px; }
+@media (hover: hover) { .rpgc .rpgc-srcrow:hover .grow { text-decoration: underline; text-decoration-color: var(--hud-accent-line); text-underline-offset: 3px; } }
+/* C3 the Move picker (choices as pills, one tap moves) and the Moved line with Undo */
+.rpgc .rpgc-movepick { border-left: 3px solid var(--hud-accent); padding-left: calc(var(--hud-s3) - 2px); }
+.rpgc .rpgc-movepick .grp { margin: var(--hud-s1) 0 0; font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-movepick .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.rpgc .rpgc-movepick .rpgc-pill { --tn: var(--hud-accent-line); appearance: none; font: inherit; cursor: pointer; min-height: var(--hud-tap); border-radius: var(--hud-r-ctl);
+  padding: 0 var(--hud-s3); justify-content: center; flex: 1 1 calc(50% - 3px); min-width: min(100%, 8.5em); text-align: center; }
+.rpgc .rpgc-movepick .rpgc-pill small { font-size: var(--hud-fs-xs); color: var(--hud-text-2); }
+.rpgc .rpgc-movepick .rpgc-pill[aria-checked="true"] { --tn: var(--hud-accent); cursor: default; }
+.rpgc .rpgc-movepick .rpgc-pill:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+@container (min-width: 28em) { .rpgc .rpgc-movepick .rpgc-pill { flex: 0 1 auto; } }
+.rpgc .rpgc-movepick > .rpgc-note { margin: 0; }
+.rpgc .rpgc-moved { display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2) var(--hud-s3); color: var(--hud-text); }
+.rpgc .rpgc-moved > span { flex: 1 1 10em; }
 /* ───────── 2.3: the wide window ───────── */
 .rpgc-wide-back { position: fixed; inset: 0; z-index: 9000; background: rgba(2, 6, 12, .62); }
 .rpgc-wide-box { --rpgc-vw: var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1))); --rpgc-vh: var(--app-scaled-viewport-height, calc(100vh / var(--lumiverse-ui-scale, 1)));
-    position: fixed; z-index: 9001; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(1180px, calc(var(--rpgc-vw) * .94)); height: min(880px, calc(var(--rpgc-vh) * .9));
+    position: fixed; z-index: 9001; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(calc(1180px * var(--rpgc-scale, 1)), calc(var(--rpgc-vw) * .94)); height: min(calc(880px * var(--rpgc-scale, 1)), calc(var(--rpgc-vh) * .9));
     display: flex; border-radius: 16px; overflow: hidden; background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line);
     box-shadow: var(--hud-shadow-float), 0 0 0 1px rgba(0, 0, 0, .4); container: rpgc-wide / inline-size; }
 .rpgc-wide-back[hidden], .rpgc-wide-box[hidden], .rpgc-launch[hidden] { display: none !important; }
@@ -1203,11 +1833,48 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 /* a very narrow wide window (a small phone at a large UI scale) puts the pages in a row on top, as the host does with its
    own tabs on phones, so the page keeps the whole width (UI4-23) */
 @container rpgc-wide (max-width: 340px) {
-  .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   /* the pages wrap onto more rows instead of scrolling sideways with nothing to say there are more (the cue the scroller never had) */
-  .rpgc-rail, .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
-  .rpgc-rail button { width: auto; flex: none; }
-  .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+  .rpgc-wide-box:not([class*="pscale-"]) .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box:not([class*="pscale-"]) .rpgc-rail, .rpgc-wide-box:not([class*="pscale-"]) .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box:not([class*="pscale-"]) .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box:not([class*="pscale-"]) .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+/* UIS-1: the box is real pixels but its content is laid out in box / panel size, so "340px of content" is 340 x panel size of box */
+@container rpgc-wide (max-width: 272px) {
+  .rpgc-wide-box.pscale-80 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-80 .rpgc-rail, .rpgc-wide-box.pscale-80 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-80 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-80 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+@container rpgc-wide (max-width: 289px) {
+  .rpgc-wide-box.pscale-85 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-85 .rpgc-rail, .rpgc-wide-box.pscale-85 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-85 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-85 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+@container rpgc-wide (max-width: 306px) {
+  .rpgc-wide-box.pscale-90 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-90 .rpgc-rail, .rpgc-wide-box.pscale-90 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-90 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-90 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+@container rpgc-wide (max-width: 374px) {
+  .rpgc-wide-box.pscale-110 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-110 .rpgc-rail, .rpgc-wide-box.pscale-110 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-110 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-110 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+@container rpgc-wide (max-width: 408px) {
+  .rpgc-wide-box.pscale-120 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-120 .rpgc-rail, .rpgc-wide-box.pscale-120 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-120 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-120 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
+}
+@container rpgc-wide (max-width: 442px) {
+  .rpgc-wide-box.pscale-130 .rpgc.rpgc-is-wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rpgc-wide-box.pscale-130 .rpgc-rail, .rpgc-wide-box.pscale-130 .rpgc-rail.labels { flex-direction: row; flex-wrap: wrap; width: auto; min-width: 0; padding: var(--hud-s2); overflow: visible; border-right: 0; border-bottom: var(--hud-bw) solid var(--hud-line); }
+  .rpgc-wide-box.pscale-130 .rpgc-rail button { width: auto; flex: none; }
+  .rpgc-wide-box.pscale-130 .rpgc-rail .sep { width: 1px; height: auto; margin: 4px 3px; flex: none; }
 }
 .rpgc-wmain { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; container: rpgc-main / inline-size; }
 .rpgc-whead { display: flex; align-items: center; gap: 14px; padding: var(--hud-s4) var(--hud-s5) var(--hud-s3); border-bottom: var(--hud-bw) solid var(--hud-line);
@@ -1373,7 +2040,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); }
 /* the heading that opens the panel is its header strip (§b1) */
 .rpgc :is(.rpgc-contracts, .rpgc-grades) > h4:first-child { margin: calc(var(--hud-s1) * -1) calc(var(--hud-s3) * -1) var(--hud-s1); padding: 0 var(--hud-s3) var(--hud-s2); border-bottom: var(--hud-bw) solid var(--hud-line-soft); font-size: var(--hud-fs-m); font-weight: var(--hud-w-bold); color: var(--hud-text); text-transform: none; letter-spacing: 0; }
-@container (max-width: 320px) { .rpgc :is(.rpgc-papertools, .rpgc-contracts, .rpgc-grades) { padding-left: var(--hud-s2); padding-right: var(--hud-s2); }
+@container (max-width: 21.33em) { .rpgc :is(.rpgc-papertools, .rpgc-contracts, .rpgc-grades) { padding-left: var(--hud-s2); padding-right: var(--hud-s2); }
   .rpgc :is(.rpgc-contracts, .rpgc-grades) > h4:first-child { margin-left: calc(var(--hud-s2) * -1); margin-right: calc(var(--hud-s2) * -1); padding-left: var(--hud-s2); padding-right: var(--hud-s2); } }
 .rpgc .rpgc-mini.star.on { color: #f2cb55; }
 .rpgc-offrow { padding: var(--hud-s3); margin: 6px 0; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel);
@@ -1383,8 +2050,10 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc.rpgc-easy .rpgc-paper { font-family: inherit; transform: none; letter-spacing: .03em; line-height: 1.85; }
 /* ───────── 2.3: Harry Potter ───────── */
 /* four glasses in a row; two by two when the card is narrow, so a house name keeps its line (UI4-22) */
+/* names beside chips in a world card's row stand on one line */
+.rpgc-wrow .val > .rpgc-chips { align-items: center; }
 .rpgc-hp-glasses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-@container (max-width: 360px) { .rpgc-hp-glasses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 24em) { .rpgc-hp-glasses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .rpgc-hp-glass { display: flex; flex-direction: column; align-items: center; gap: 3px; border: var(--hud-bw) solid var(--hud-line); border-top-color: transparent; border-radius: var(--hud-r-panel); padding: var(--hud-s3) var(--hud-s2);
   background: var(--hud-top-glow) top / 100% 1px no-repeat border-box, var(--hud-glass-2); min-width: 0; }
 .rpgc-hp-glass.mine { border-color: #f2cf55; border-top-color: #f2cf55; box-shadow: 0 0 12px -3px #f2cf55; }
@@ -1396,10 +2065,13 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-paper p, .rpgc-paper .bub { white-space: pre-line; }
 .rpgc-perch-card img { box-shadow: 0 0 0 2px var(--hud-accent), 0 0 14px -2px var(--hud-glow); background: var(--hud-accent-soft); }
 /* ── 2.5: what the extension costs ── */
-.rpgc-costwrap { position: relative; display: inline-flex; }
+/* UIS-2: the pop-over is placed in the bar that holds its chip, not at the chip: it opens on the line under the chip (its static
+   position), from the bar's start edge and no wider than the bar, so it stays on screen wherever the chip sits in the bar */
+.rpgc-top { position: relative; }
+.rpgc-costwrap { display: inline-block; } .rpgc-costwrap > .rpgc-costchip { vertical-align: top; }
 .rpgc-costchip { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: var(--hud-fs-s); padding: 3px 9px; border-radius: 999px; cursor: pointer; border: var(--hud-bw) solid var(--hud-line-field); background: var(--hud-glass-2); color: var(--hud-text); }
 .rpgc-costchip .ico { color: var(--hud-text-2); } .rpgc-costchip .unit { color: var(--hud-text-2); font-size: var(--hud-fs-xs); } .rpgc-costchip.on, .rpgc-costchip:hover { border-color: var(--hud-accent); }
-.rpgc-costpop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: min(360px, 86vw); padding: var(--hud-s3); border-radius: var(--hud-r-panel); background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); box-shadow: var(--hud-shadow-float); color: var(--hud-text); font-size: var(--hud-fs-s); text-align: left; }
+.rpgc-costpop { --pop-max: calc(var(--app-scaled-viewport-width, calc(100vw / var(--lumiverse-ui-scale, 1))) * .86 / var(--rpgc-scale, 1)); position: absolute; top: auto; margin-top: 6px; left: 0; z-index: 30; width: min(360px, 100%, var(--pop-max)); padding: var(--hud-s3); border-radius: var(--hud-r-panel); background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line); border-top-color: var(--hud-accent-line); box-shadow: var(--hud-shadow-float); color: var(--hud-text); font-size: var(--hud-fs-s); text-align: left; }
 .rpgc-costpop .hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--hud-s2); } .rpgc-costpop .hd b { font-size: var(--hud-fs-m); }
 .rpgc-costpop .x { appearance: none; border: 0; background: none; color: var(--hud-text-2); font-size: 16px; cursor: pointer; }
 .rpgc-costpop .tot b { font-size: var(--hud-fs-m); font-family: var(--hud-mono); } .rpgc-costpop .tot span { color: var(--hud-text-2); }
@@ -1407,7 +2079,8 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-costpop .rows { display: grid; gap: var(--hud-s1); } .rpgc-costpop .row { display: grid; grid-template-columns: 10px 1fr auto auto; gap: var(--hud-s2); align-items: baseline; }
 .rpgc-costpop .row .dot { width: 9px; height: 9px; border-radius: 3px; align-self: center; } .rpgc-costpop .row .w { color: var(--hud-text-3); font-size: var(--hud-fs-xs); } .rpgc-costpop .row b { text-align: right; min-width: 52px; font-family: var(--hud-mono); font-variant-numeric: tabular-nums slashed-zero; }
 .rpgc-costpop .sum { display: flex; gap: var(--hud-s3); flex-wrap: wrap; margin: var(--hud-s2) 0 var(--hud-s1); padding-top: var(--hud-s2); border-top: var(--hud-bw) solid var(--hud-line-soft); }
-.rpgc-whead .rpgc-costpop { left: auto; right: 0; }
+/* in the wide window's header the bar is short and sits at the right, so the pop-over opens leftwards from the bar's end and may be wider than the bar */
+.rpgc-whead .rpgc-costpop { left: auto; right: 0; width: min(360px, var(--pop-max)); }
 /* ── 2.4: pictures on the settings headings ── */
 .rpgc-sico { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; color: var(--hud-accent-text); background: color-mix(in srgb, var(--hud-accent) 10%, transparent); box-shadow: inset 0 0 0 1.5px var(--hud-accent-line); }
 .rpgc-sico svg { width: 17px; height: 17px; display: block; }
@@ -1440,7 +2113,6 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 .rpgc-tzstrip > .rpgc-tzacts { flex: 0 1 auto; max-width: 100%; color: inherit; display: flex; flex-wrap: wrap; align-items: center; gap: var(--hud-s2); }
 /* ───────── phone layout (group I: MOB-1..20) ───────── */
 .rpgc-tblwrap { overflow-x: auto; max-width: 100%; margin: 0 0 12px; } .rpgc-tblwrap > table { margin: 0; }
-.rpgc .rpgc-hlside { display: contents; }
 .rpgc-wbody > *, .rpgc-wcols > *, .rpgc-wone > * { min-width: 0; }
 .rpgc-wbody .rpgc-person, .rpgc-wbody .rpgc-pcard { max-width: 100%; }
 .rpgc-chekhov { gap: var(--hud-s2); } .rpgc-chekhov li { position: relative; padding-left: 20px; row-gap: 4px; } .rpgc-chekhov li .mark { position: absolute; left: 0; top: 0; height: 1.4em; display: flex; align-items: center; justify-content: center; } .rpgc-chekhov li .grow { flex-basis: 100%; }
@@ -1459,7 +2131,7 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
    Boxed controls (a border or a background) are laid out 44px tall. Plain-text controls keep their text size and get a
    44px tall tap area from an invisible ::after centred on them (UI-4 group A), so lines of text do not move apart. */
 @media (pointer: coarse) {
-  .rpgc input[type=text], .rpgc input[type=search], .rpgc input[type=number], .rpgc select, .rpgc textarea, .rpgc-top .rpgc-panelsel, .rpgc-guide input[type=search] { font-size: 16px !important; }
+  .rpgc input[type=text], .rpgc input[type=search], .rpgc input[type=number], .rpgc select, .rpgc textarea, .rpgc-top .rpgc-panelsel, .rpgc-guide input[type=search] { font-size: max(16px, calc(16px / var(--rpgc-scale, 1))) !important; }
   .rpgc input[type=text], .rpgc input[type=search], .rpgc input[type=number], .rpgc select { min-height: 44px; }
   /* the fields are 16px here (iOS does not zoom into 16px); the hint text inside them can be a little smaller, so a long label such as "Add a moment of your own" still fits a narrow panel (UI-5) */
   .rpgc input[type=text]::placeholder, .rpgc input[type=search]::placeholder, .rpgc input[type=number]::placeholder { font-size: 14px; }
@@ -1478,6 +2150,10 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   /* an icon button keeps 44px of width (its neighbours are often buttons too); its height comes from the tap area, which
      sits above the tap area of a summary or chip next to it (z-index 1), so the small button always gets its taps (UI-1) */
   .rpgc-mini { position: relative; z-index: 1; min-width: 44px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  /* the − and + of an ability share the width of its box, so no box sticks out over the next one; each takes its half of it for a finger */
+  .rpgc-dnd-abil .score { align-self: stretch; justify-content: center; } .rpgc-dnd-abil .score .rpgc-mini { flex: 1 1 0; min-width: 0; }
+  .rpgc-dnd-abil .score .rpgc-mini:first-child::after { left: -9px; right: -5px; } .rpgc-dnd-abil .score .rpgc-mini:last-child::after { left: -5px; right: -9px; }
+  .rpgc-dnd-abils:has(.score input) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); }
   /* rows of these controls keep a little air on touch, so one control's tap area does not reach over the next one's text */
   .rpgc-atlas-trail { line-height: 2.6; }
   .rpgc-jump, .rpgc-chron-item .who, .rpgc-plan-doors { row-gap: 24px; }
@@ -1491,8 +2167,9 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
 /* The header is a grid when its own width cannot hold every tool on one line (decided by the header's width, not the screen's:
    a phone, an iPad, a narrow desktop window): the pages icon, the title and × on the first row (× at the top right, above the
    host's drawer tab, which sits about 15% down the screen's right edge), the tools under them: ⇥ under the icon, the select
-   growing beside it, so every control is whole and nothing that closes or leaves the window sits at the right edge (UI4-9) */
-@container rpgc-main (max-width: 800px) {
+   growing beside it, so every control is whole and nothing that closes or leaves the window sits at the right edge (UI4-9).
+   57.14em: 800px at the 14px text it was tuned at (UIS-3, Q85-2) */
+@container rpgc-main (max-width: 57.14em) {
   .rpgc-whead { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 12px 10px; }
   .rpgc-whead .acts { display: contents; } .rpgc-whead .acts .rpgc-mode { display: none; }
   .rpgc-whead .pico { grid-column: 1; grid-row: 1; } .rpgc-whead .ttl { grid-column: 2; grid-row: 1; }
@@ -1501,4 +2178,198 @@ button.rpgc-chip.intel:hover { border-color: var(--hud-accent, #7aa2f7); }
   .rpgc-whead .acts .rpgc-top .rpgc-panelsel { flex: 1 1 auto; min-width: 0; }
   .rpgc-whead .dockbtn { grid-column: 1; grid-row: 2; }
 }
+/* Wave 4D, the living world: the family tree, the Forge, Ask Perch, and the rows of the cards that hold them. */
+/* the family tree, wide: rows of people with a drawn gap between two generations */
+.rpgc .rpgc-fam-box { position: relative; box-sizing: border-box; max-width: 100%; padding: var(--hud-s3) 4px; border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-panel);
+  background: radial-gradient(60% 55% at 50% 52%, color-mix(in srgb, var(--hud-accent) 12%, transparent), transparent 70%); }
+.rpgc .rpgc-fam-box.wide { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.rpgc .rpgc-fam-box:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+.rpgc .rpgc-fam { position: relative; display: flex; flex-direction: column; margin: 0 auto; }
+.rpgc .rpgc-fam.named { padding-left: 30px; }
+.rpgc .rpgc-fam-row { position: relative; display: grid; align-items: stretch; }
+.rpgc .rpgc-fam-row > span { display: flex; min-width: 0; }
+.rpgc .rpgc-fam-row > .gen { position: absolute; left: -28px; top: 34px; bottom: 0; writing-mode: vertical-rl; transform: rotate(180deg); justify-content: center; white-space: nowrap; font-size: var(--hud-fs-xs); letter-spacing: .06em; color: var(--hud-text-2); }
+/* the lines of blood: yours in the accent, the others turned away from it on the colour wheel, so they differ in every theme; you in gold */
+.rpgc :is(.rpgc-kin, .rpgc-fam, .rpgc-fam-key) { --kin-1: var(--hud-accent); --kin-2: #3fc1b0; --kin-3: #d9789f; --kin-4: #6aa5f5; }
+@supports (color: oklch(from red .7 .1 calc(h + 1))) {
+  .rpgc :is(.rpgc-kin, .rpgc-fam, .rpgc-fam-key) { --kin-2: oklch(from var(--hud-accent) .72 .11 calc(h + var(--kin-turn, -115))); --kin-3: oklch(from var(--hud-accent) .72 .12 calc(h + 70)); --kin-4: oklch(from var(--hud-accent) .72 .11 calc(h - 55)); }
+}
+.rpgc .blood0 { --kin: var(--hud-missing); } .rpgc .blood1 { --kin: var(--kin-1); } .rpgc .blood2 { --kin: var(--kin-2); } .rpgc .blood3 { --kin: var(--kin-3); } .rpgc .blood4 { --kin: var(--kin-4); }
+.rpgc :is(.rpgc-kin, .rpgc-fam-key > span).you { --kin: var(--kin-you, var(--hud-warn)); }
+/* where the accent is a cyan, that turn would end on your gold: the other way round; where it is a gold itself, you are ice blue */
+.rpgc:is(.theme-cote, .theme-skyrim, .theme-tensura, .theme-space, .theme-tidepool) { --kin-turn: 115; }
+.rpgc:is(.theme-overlord, .theme-undertale, .theme-heaven, .theme-lantern, .theme-parchment) { --kin-you: var(--hud-ice); }
+.rpgc .rpgc-kin.dead { --kin: var(--hud-missing); }
+/* a couple: a line at the middle of the boxes, two rings on it, and the branch to their children */
+.rpgc .rpgc-fam-row .tie { position: relative; flex: 1; }
+.rpgc .rpgc-fam-row .tie::before { content: ''; position: absolute; left: 0; right: 0; top: calc(50% + 15.5px); height: 3px; background: var(--hud-warn); }
+.rpgc .rpgc-fam-row .tie.drop::after { content: ''; position: absolute; left: calc(50% - 1.5px); width: 3px; top: calc(50% + 17px); bottom: 0; background: var(--kin); }
+.rpgc .rpgc-fam-row .tie svg { position: absolute; z-index: 1; left: 50%; top: calc(50% + 17px); width: 26px; height: 26px; box-sizing: border-box; padding: 3px; transform: translate(-50%, -50%); border-radius: 50%; border: 1px solid var(--hud-warn); background: var(--hud-bg-2); fill: none; stroke: var(--hud-warn); stroke-width: 2.4; }
+.rpgc .rpgc-fam-gap { display: block; overflow: visible; }
+.rpgc .rpgc-fam-gap path { fill: none; stroke: var(--kin); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rpgc .rpgc-fam-gap .glow { opacity: .16; } .rpgc .rpgc-fam-gap .glow path { stroke-width: 9; }
+.rpgc .rpgc-fam-gap path.leaf { fill: var(--kin); stroke: none; }
+.rpgc .rpgc-fam-key { display: flex; flex-wrap: wrap; gap: var(--hud-s1) var(--hud-s4); font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-fam-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.rpgc .rpgc-fam-key i { width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--kin); }
+.rpgc .rpgc-fam-node { appearance: none; font: inherit; color: var(--hud-text); cursor: pointer; flex: 1; min-width: 0; min-height: var(--hud-tap); display: flex; flex-direction: column; align-items: center; gap: var(--hud-s1); padding: var(--hud-s2) var(--hud-s1);
+  border: var(--hud-bw) solid var(--hud-line-field); border-radius: var(--hud-r-ctl); background: var(--hud-glass-2); text-align: center; }
+.rpgc .rpgc-fam-node:hover { border-color: var(--hud-accent-line); }
+.rpgc .rpgc-fam-node:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+.rpgc .rpgc-fam-node:is(.on, .you) { border-color: var(--hud-accent); background: linear-gradient(var(--hud-accent-soft), var(--hud-accent-soft)), var(--hud-glass-2); }
+.rpgc .rpgc-fam-node.on { box-shadow: 0 0 10px -3px var(--hud-glow); }
+.rpgc .rpgc-fam-node.bare { border-style: dashed; }
+.rpgc .rpgc-fam-node .rpgc-avatar { width: 44px; height: 44px; border-radius: 50%; }
+.rpgc .rpgc-fam-node .glyph { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: var(--hud-w-heavy); background: color-mix(in srgb, var(--hud-accent) 22%, transparent); }
+.rpgc .rpgc-fam-node.dead :is(.rpgc-avatar, .glyph) { filter: grayscale(1); }
+.rpgc .rpgc-fam-node .who { display: flex; flex-direction: column; min-width: 0; max-width: 100%; overflow-wrap: break-word; line-height: var(--hud-lh-tight); }
+.rpgc .rpgc-fam-node small { font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+/* one person on one line: the narrow tree, the pets and the other relatives */
+.rpgc .rpgc-fam-node.line { flex-direction: row; text-align: left; gap: var(--hud-s3); padding: var(--hud-s1) var(--hud-s2); width: 100%; box-sizing: border-box; }
+/* a person in the family tree: a portrait over their box, in the colour of their line; the box is drawn behind, from half the portrait down */
+.rpgc .rpgc-kin { position: relative; isolation: isolate; border: 0; background: none; gap: 6px; padding: 0 6px var(--hud-s2); border-radius: 14px; }
+.rpgc .rpgc-kin::before { content: ''; position: absolute; z-index: -1; inset: 34px 0 0; border-radius: 14px; border: var(--hud-bw) solid color-mix(in srgb, var(--kin) 45%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--kin) 24%, transparent), color-mix(in srgb, var(--kin) 5%, transparent) 70%), var(--hud-bg-2); }
+.rpgc .rpgc-kin:is(:hover, .on, .you) { background: none; }
+.rpgc .rpgc-kin:is(:hover, .on)::before { border-color: var(--kin); }
+.rpgc .rpgc-kin.on { box-shadow: none; } .rpgc .rpgc-kin.on::before { box-shadow: 0 0 0 1px var(--kin), 0 0 18px -4px var(--kin); }
+.rpgc .rpgc-kin.you::before { background: linear-gradient(180deg, color-mix(in srgb, var(--kin) 28%, transparent), color-mix(in srgb, var(--hud-accent) 14%, transparent) 75%), var(--hud-bg-2); box-shadow: 0 0 20px -6px var(--kin); }
+.rpgc .rpgc-kin.bare { border-style: none; } .rpgc .rpgc-kin.bare::before { border-style: dashed; }
+.rpgc .rpgc-kin .face { flex: none; box-sizing: border-box; width: 68px; height: 68px; border-radius: 50%; border: 3px solid var(--kin); outline: 3px solid var(--hud-bg-2); overflow: hidden; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--kin) 55%, #1b2c45), #0d1a2b); }
+.rpgc .rpgc-kin .face :is(svg, img) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rpgc .rpgc-kin .face { --skin: color-mix(in srgb, var(--kin) 34%, #eef2ff); --hair: color-mix(in srgb, var(--kin) 62%, #0b1626); } .rpgc .rpgc-kin .face.old { --hair: color-mix(in srgb, var(--kin) 18%, #c9d2e4); }
+.rpgc .rpgc-kin .face .skin { fill: var(--skin); } .rpgc .rpgc-kin .face .hair { fill: var(--hair); } .rpgc .rpgc-kin .face .cloth { fill: color-mix(in srgb, var(--kin) 80%, #16243a); }
+.rpgc .rpgc-kin .face .neck { fill: color-mix(in srgb, var(--skin) 82%, #0b1626); } .rpgc .rpgc-kin .face .trim { fill: none; stroke: var(--skin); stroke-width: 1.6; opacity: .6; }
+.rpgc .rpgc-kin.dead .face :is(svg, img) { filter: grayscale(1); }          /* not the ring: Safari cuts it off */
+.rpgc .rpgc-kin .age { position: absolute; top: 52px; left: calc(50% + 12px); min-width: 24px; box-sizing: border-box; padding: 0 5px; border: 1px solid var(--kin); border-radius: 10px; background: var(--hud-bg-2); font-size: var(--hud-fs-xs); font-weight: var(--hud-w-bold); line-height: 18px; text-align: center; }
+.rpgc .rpgc-kin .mark { position: absolute; top: -2px; left: calc(50% + 14px); width: 24px; height: 24px; box-sizing: border-box; display: grid; place-items: center; border: 1px solid var(--kin); border-radius: 50%; background: var(--hud-bg-2); font-size: 13px; line-height: 1; }
+.rpgc .rpgc-kin.line { gap: var(--hud-s3); padding: 6px var(--hud-s3) 6px 8px; } .rpgc .rpgc-kin.line::before { inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--kin) 24%, transparent), transparent 80%), var(--hud-bg-2); }
+.rpgc .rpgc-kin.line .face { width: 48px; height: 48px; border-width: 2px; outline: 0; } .rpgc .rpgc-kin.line .who { flex: 1; }
+.rpgc .rpgc-kin.line :is(.age, .mark) { position: static; flex: none; } .rpgc .rpgc-kin.line .mark { border: 0; background: none; font-size: 15px; }
+/* the list: a stem down the left side, a leaf at every generation, a twig to every person */
+.rpgc .rpgc-fam-list { display: flex; flex-direction: column; }
+.rpgc .rpgc-fam-list .gen { position: relative; display: flex; flex-direction: column; gap: var(--hud-s2); padding: 0 0 var(--hud-s4) 24px; }
+.rpgc .rpgc-fam-list .gen::before { content: ''; position: absolute; left: 7px; top: 10px; bottom: -10px; width: 4px; border-radius: 2px; background: var(--hud-accent); }
+.rpgc .rpgc-fam-list .gen:last-child::before { bottom: 0; }
+.rpgc .rpgc-fam-list .gen::after { content: ''; position: absolute; left: 0; top: 1px; width: 18px; height: 18px; box-sizing: border-box; border: 3px solid var(--hud-bg-2); border-radius: 0 60%; background: var(--hud-ok); }
+.rpgc .rpgc-fam-list .rpgc-kin::after { content: ''; position: absolute; left: -13px; top: calc(50% - 1.5px); width: 13px; height: 3px; background: var(--kin); }
+.rpgc :is(.rpgc-fam-list, .rpgc-fam-more) h5 { margin: 0; font-size: var(--hud-fs-m); line-height: 20px; }
+.rpgc .rpgc-fam-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--hud-s3); }
+.rpgc .rpgc-fam-more { display: flex; flex-direction: column; gap: var(--hud-s2); min-width: min(100%, 15em); }
+.rpgc .rpgc-fam-more.pets { margin-left: auto; }
+.rpgc .rpgc-fam-more .in { display: flex; flex-direction: column; gap: var(--hud-s2); }
+/* the tree needs the whole width of the wide window, like the floor plan and the Body card */
+.rpgc-wcols > details.rpgc-sec[data-open-key="family"] { column-span: all; }
+/* the Relationships card: the map (people on a grid, straight lines, a word on each), its legend, the entry's steps and the list */
+.rpgc .rpgc-ties { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s3); }
+.rpgc .rpgc-ties > *, .rpgc .rpgc-ties .side > * { margin: 0; }
+.rpgc .rpgc-ties .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--hud-s2) var(--hud-s4); }
+.rpgc .rpgc-ties .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s3); align-content: start; min-width: 0; }
+.rpgc .rpgc-ties .two { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: var(--hud-s3); align-items: start; }
+.rpgc .rpgc-tiemap { position: relative; box-sizing: border-box; border: var(--hud-bw) solid var(--hud-line-soft); border-radius: var(--hud-r-panel); }
+.rpgc .rpgc-tiemap > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rpgc .rpgc-tiemap path, .rpgc .rpgc-tiekey path { fill: none; stroke: var(--hud-accent-line); stroke-width: 2; }
+.rpgc :is(.rpgc-tiemap, .rpgc-tiekey) path.bad { stroke: var(--hud-warn); stroke-dasharray: 7 5; }
+.rpgc :is(.rpgc-tiemap, .rpgc-tiekey) path.one { stroke-dasharray: 2 5; }
+.rpgc :is(.rpgc-tiemap, .rpgc-tiekey) path.book { stroke: var(--hud-text-2); stroke-width: 1; }
+.rpgc .rpgc-tiemap path.off { opacity: .3; }
+.rpgc .rpgc-tiemap > .rpgc-fam-node.off { border-color: var(--hud-line-soft); background: var(--hud-bg-2); } .rpgc .rpgc-tiemap > .rpgc-fam-node.off > * { opacity: .4; }
+.rpgc .rpgc-tiemap > .rpgc-fam-node { position: absolute; width: 98px; height: 124px; box-sizing: border-box; padding: 6px var(--hud-s1); transform: translate(-50%, -50%); justify-content: center; }
+.rpgc .rpgc-tiemap > .rpgc-fam-node :is(.rpgc-avatar, .glyph) { width: 36px; height: 36px; flex: none; }
+.rpgc .rpgc-tiemap > .rpgc-fam-node :is(b, small) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rpgc-wcols > details.rpgc-sec[data-open-key="ties"] { column-span: all; }
+.rpgc .rpgc-tie { position: absolute; width: max-content; transform: translate(-50%, -50%); box-sizing: border-box; padding: 2px 8px; border: var(--hud-bw) solid var(--hud-line); border-radius: 12px; background: var(--hud-bg-2);
+  color: var(--hud-text); font: inherit; font-size: var(--hud-fs-xs); line-height: 17px; text-align: center; cursor: pointer; }
+.rpgc .rpgc-tie::after { content: ''; position: absolute; inset: -11px -2px; }
+.rpgc .rpgc-tie.love { border-color: var(--hud-accent); }
+.rpgc .rpgc-tie.bad { border-color: var(--hud-warn); color: var(--hud-warn-text); }
+.rpgc .rpgc-tie.on { background: linear-gradient(var(--hud-accent-soft), var(--hud-accent-soft)), var(--hud-bg-2); box-shadow: 0 0 10px -3px var(--hud-glow); }
+.rpgc .rpgc-tie.off { border-color: var(--hud-line-soft); color: color-mix(in srgb, var(--hud-text) 45%, var(--hud-bg-2)); }
+.rpgc .rpgc-tie:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+.rpgc .rpgc-tiekey { display: flex; flex-wrap: wrap; gap: 4px var(--hud-s4); font-size: var(--hud-fs-s); color: var(--hud-text-2); }
+.rpgc .rpgc-tiekey span { display: inline-flex; align-items: center; gap: 6px; }
+.rpgc .rpgc-tiesteps { list-style: none; margin: 0; padding: 0; }
+.rpgc .rpgc-tiesteps > li { position: relative; padding: 0 0 var(--hud-s2) 20px; }
+.rpgc .rpgc-tiesteps > li::before { content: ''; position: absolute; left: 0; top: 6px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--hud-accent); }
+.rpgc .rpgc-tiesteps > li:not(:last-child)::after { content: ''; position: absolute; left: 4px; top: 18px; bottom: -4px; border-left: 2px solid var(--hud-accent-line); }
+.rpgc .rpgc-tiesteps > li:last-child { padding-bottom: 0; } .rpgc .rpgc-tiesteps > li:last-child::before { background: var(--hud-accent); }
+.rpgc .rpgc-tiesteps > li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--hud-s2); align-content: start; overflow-wrap: anywhere; }
+.rpgc .rpgc-tiesteps button { appearance: none; border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 0; width: 100%; min-height: 24px; cursor: pointer; }
+.rpgc .rpgc-tiesteps button:focus-visible { outline: 2px solid var(--hud-accent); outline-offset: 2px; }
+@media (pointer: coarse) { .rpgc .rpgc-tiesteps button { min-height: var(--hud-tap); } }
+.rpgc .rpgc-tiesteps small { color: var(--hud-text-2); font-size: var(--hud-fs-s); } .rpgc .rpgc-tiesteps small.why { grid-column: 1 / -1; }
+.rpgc .rpgc-tielist { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s2); }
+.rpgc .rpgc-tielist > .rpgc-fam-node { flex-flow: row wrap; justify-content: flex-start; text-align: left; gap: var(--hud-s2); padding: var(--hud-s1) var(--hud-s2); }
+.rpgc .rpgc-tielist .rpgc-fam-node .glyph + .glyph { margin-left: -18px; box-shadow: 0 0 0 2px var(--hud-glass-2); }
+.rpgc .rpgc-tielist .rpgc-fam-node .who { flex: 1 1 7.5em; }   /* the words go under the names when there is no room beside them */
+.rpgc .rpgc-tielist .rpgc-fam-node .rpgc-chips { margin: 0; padding: 0; }
+/* the small cross at the end of a row in these cards: a full touch target, at the row's right end */
+.rpgc .rpgc-sec[data-open-key="renown"] .rpgc-list li > .rpgc-mini { min-height: var(--hud-ctl-h); margin-left: auto; }
+/* a planted detail: the ▸, the first line of the text and the cross share a line, its chips under the text (the cross is one line
+   tall in the layout; on touch .rpgc-mini::after gives it its tap area) */
+.rpgc .rpgc-chekhov > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.rpgc .rpgc-chekhov > li > .rpgc-mini { height: 1.4em; min-height: 0; margin-left: auto; }
+.rpgc .rpgc-chekhov > li > .rpgc-chips { grid-column: 1 / -1; padding: 0; margin: 0; }
+.rpgc .rpgc-offrow > .rpgc-list { margin-top: var(--hud-s2); } .rpgc .rpgc-offrow b { min-width: 0; overflow-wrap: anywhere; }
+/* the Rivals card: room between the parts of one rival and of a form */
+.rpgc :is(.rpgc-rival, .rpgc-rivalform) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--hud-s3); }   /* a list of long choices may not widen the card */
+.rpgc :is(.rpgc-rival, .rpgc-rivalform) > * { margin: 0; }
+.rpgc .rpgc-rival .rpgc-list { display: grid; gap: var(--hud-s2); margin: 0; }
+/* the Forge */
+.rpgc .rpgc-movepick .rpgc-forge-size { min-height: 56px; }
+.rpgc .rpgc-movepick .rpgc-forge-size[aria-checked="true"] { background: var(--hud-accent-soft); font-weight: var(--hud-w-bold); box-shadow: inset 0 0 0 1px var(--hud-accent); }
+.rpgc :is(.rpgc-srcpop, .rpgc-rival) > .rpgc-subdet > summary { min-height: var(--hud-ctl-h); display: flex; align-items: center; margin: 0; }
+.rpgc .rpgc-forge-size > span { display: flex; flex-direction: column; align-items: center; }
+/* what kind of card, and how much (Wave 4I): each group of kinds has its colour */
+.rpgc .rpgc-fkinds { display: grid; gap: var(--hud-s3); }
+.rpgc .rpgc-fgroup { --fk: var(--hud-accent); display: grid; gap: var(--hud-s2); min-width: 0; }
+.rpgc .rpgc-fgroup.known { --fk: #e2a04a; }
+.rpgc .rpgc-fgroup.most { --fk: #3fc1b0; }
+.rpgc .rpgc-fgroup > span { font-size: var(--hud-fs-xs); letter-spacing: .08em; text-transform: uppercase; color: var(--hud-text-2); }
+.rpgc .rpgc-ftiles { display: grid; gap: var(--hud-s2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); }
+.rpgc :is(.rpgc-ftile, .rpgc-fsize) { appearance: none; margin: 0; min-width: 0; font: inherit; color: var(--hud-text); text-align: left; cursor: pointer; position: relative; display: grid; align-content: start; padding: 10px 12px; border-radius: 12px; background: var(--hud-bg-2); border: var(--hud-bw) solid var(--hud-line-field); overflow-wrap: break-word; }
+.rpgc .rpgc-ftile { grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: center; border-color: color-mix(in srgb, var(--fk) 40%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--fk) 16%, transparent), transparent 80%), var(--hud-bg-2); }
+.rpgc .rpgc-ftile > i { font-style: normal; font-size: 22px; line-height: 1; grid-row: span 2; }
+.rpgc .rpgc-ftile > b { line-height: 1.2; }
+.rpgc :is(.rpgc-ftile, .rpgc-fsize) > small { color: var(--hud-text-2); font-size: var(--hud-fs-s); line-height: 1.3; }
+.rpgc .rpgc-ftile[aria-checked="true"] { border-color: var(--fk); box-shadow: 0 0 0 1px var(--fk), 0 0 18px -6px var(--fk); background: linear-gradient(180deg, color-mix(in srgb, var(--fk) 34%, transparent), color-mix(in srgb, var(--fk) 8%, transparent)), var(--hud-bg-2); }
+.rpgc .rpgc-ftile:has(.rpgc-ftag) { padding-top: 16px; }
+.rpgc .rpgc-ftag { position: absolute; top: -6px; right: 10px; padding: 0 8px; border-radius: 9px; background: #f0c45a; color: #1a1405; font-size: var(--hud-fs-xs); font-weight: var(--hud-w-bold); line-height: 17px; }
+.rpgc .rpgc-fsizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--hud-s2); }
+.rpgc .rpgc-fsize { gap: 2px; }
+.rpgc .rpgc-fsize[aria-checked="true"] { border-color: var(--hud-accent); box-shadow: 0 0 0 1px var(--hud-accent), 0 0 18px -6px var(--hud-glow); background: linear-gradient(180deg, color-mix(in srgb, var(--hud-accent) 28%, transparent), transparent), var(--hud-bg-2); }
+.rpgc .rpgc-fsize:disabled { opacity: 1; color: var(--hud-text-2); border-style: dashed; cursor: default; }
+.rpgc .rpgc-fbar { display: flex; gap: 3px; margin: 2px 0 4px; }
+.rpgc .rpgc-fbar > u { flex: 1; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--hud-text) 14%, transparent); }
+.rpgc .rpgc-fbar > u.on { background: var(--hud-accent); }
+.rpgc .rpgc-fsize > .say { display: none; }
+@container (min-width: 29em) { .rpgc .rpgc-fsize > .say { display: block; } }
+.rpgc .rpgc-fcosts { display: grid; gap: var(--hud-s2); }
+.rpgc .rpgc-fcosts > * { margin: 0; }
+.rpgc .rpgc-fcost { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; padding: 12px 14px; border-radius: 12px; border: var(--hud-bw) solid var(--hud-line-soft); background: color-mix(in srgb, var(--hud-text) 4%, transparent); }
+.rpgc .rpgc-fcost > dt { color: var(--hud-text-2); }
+.rpgc .rpgc-fcost > dd { margin: 0; }
+/* the parts of a card, written and to come */
+.rpgc .rpgc-forge-parts { display: grid; gap: var(--hud-s3); grid-template-columns: minmax(0, 1fr); }
+.rpgc .rpgc-forge-parts > * { margin: 0; }
+.rpgc .rpgc-fparts { list-style: none; padding: 0; display: grid; gap: 6px; }
+.rpgc .rpgc-fparts > li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--hud-text) 5%, transparent); }
+.rpgc .rpgc-fparts > li > span { flex: 1; min-width: 0; }
+.rpgc .rpgc-fparts > li > small { flex: none; color: var(--hud-text-2); }
+.rpgc .rpgc-fparts > li::before { content: '✓'; content: '✓' / ''; flex: none; box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #25805a; color: #fff; font-weight: var(--hud-w-bold); font-size: 13px; }
+.rpgc .rpgc-fparts > li.now::before { content: '…'; content: '…' / ''; background: var(--hud-accent); }
+.rpgc .rpgc-fparts > li.bad::before { content: '!'; content: '!' / ''; background: var(--hud-warn); color: #1a1405; }
+.rpgc .rpgc-fparts > li.next { color: var(--hud-text-2); }
+.rpgc .rpgc-fparts > li.next::before { content: ''; background: none; border: 2px solid var(--hud-line-field); }
+.rpgc .rpgc-forge-card { display: flex; flex-direction: column; gap: 2px; font-size: var(--hud-fs-m); line-height: var(--hud-lh); overflow-wrap: break-word; }
+.rpgc .rpgc-forge-card .hd { margin-top: var(--hud-s3); color: var(--hud-accent-text); }
+.rpgc .rpgc-forge-card .hd:first-child { margin-top: 0; }
+.rpgc .rpgc-steps { margin: 0; padding-left: 20px; color: var(--hud-text); }
+.rpgc .rpgc-steps li { margin: 2px 0; }
+.rpgc .rpgc-num { width: 7em; }
+/* Ask Perch */
+.rpgc .rpgc-perch-ask { display: flex; flex-direction: column; gap: var(--hud-s2); margin-bottom: var(--hud-s3); }
+.rpgc .rpgc-perch-ask .rpgc-row > label { min-height: var(--hud-ctl-h); }
+.rpgc .rpgc-perch-ask textarea { width: 100%; box-sizing: border-box; }
+.rpgc .rpgc-perch-said { min-width: 0; flex: 1; }
+.rpgc .rpgc-perch-said p { margin: 0 0 var(--hud-s2); }
 `;

@@ -23,15 +23,17 @@
     // FE-6: what the last paint was made from, so an unchanged push can skip repainting.
     let paintSig = null;
     let shownView = null;   // the view the last paint showed (MOB-8)
+    let redrawing = false, redrawAgain = false;     // the old cards are being taken off the page: a field among them that has the focus loses it, and what it does then may ask for a draw (T146-1)
     function stateSig() {
         try {
             return JSON.stringify([state.chatId, state.view, state.sandbox, state.settings, state.data, state.userName, state.busy, state.status, state.locks, state.checkpoint,
                 state.encounterActive, state.encounter, state.encounterBusy, state.encounterNotice, state.song, state.hms, state.extras, state.sandboxInfo, state.cost, state.lore, state.dnd,
                 state.version, state.paletteDefault, state.chapters, state.chronicle, state.newGame, state.ooc, state.world, state.plotView, state.injuries, state.hudSheet,
-                state.immersive, state.immBusy, state.avatars]);
+                state.immersive, state.immBusy, state.avatars, state.perch]);
         } catch { return null; }
     }
     function render(fromBackend = false) {
+        if (redrawing) { redrawAgain = true; return; }
         root.className = 'rpgc' + themeClass() + (panelMode() === 'wide' ? ' rpgc-is-wide' : '');
         if (encModal) encModal.root.className = 'rpgc rpgc-enc' + themeClass();
         themeSurfaces();   // M1: the wide window, the floating panel, the round buttons and the modals take the theme too
@@ -55,11 +57,20 @@
         shownView = state.view;
         const scroll = tab.root.scrollTop;
         const wb = root.querySelector('.rpgc-wbody'), wscroll = wb ? wb.scrollTop : 0;
+        if (cardRO) cardRO.disconnect();       // the cards of the last draw are gone; those that need their width are watched again as they are drawn (124 drawByWidth)
         const kids = (state.view === 'settings' ? renderSettings() : state.view === 'guide' ? renderGuide() : state.view === 'sandbox' ? renderSandbox() : renderTrackers()).filter(Boolean);   // a switched-off card is simply absent
-        root.replaceChildren(...(panelMode() === 'wide' ? wideFrame(kids) : kids));
+        // Chrome holds on to an element while the page around it changes, so that it stays in view. Here that is the button just pressed, which this
+        // draw replaces: it would shift the whole page (on a phone by more than a screen). So not until the new cards are laid out.
+        root.style.overflowAnchor = 'none';
+        const now = panelMode() === 'wide' ? wideFrame(kids) : kids;
+        redrawing = true;
+        try { root.replaceChildren(...now); } finally { redrawing = false; }
         tab.root.scrollTop = scroll;
         const nb = root.querySelector('.rpgc-wbody');
         if (nb) nb.scrollTop = state.wideScroll === 0 ? 0 : wscroll;
+        void root.offsetHeight;
+        root.style.overflowAnchor = '';
+        if (!root.getAttribute('style')) root.removeAttribute('style');
         state.wideScroll = null;
         // MOB-8: a view that was not showing starts at its top, not where the last one was scrolled to (the host's scroller keeps its offset)
         if (newView && panelMode() !== 'wide' && root.scrollIntoView) { try { root.scrollIntoView({ block: 'start' }); } catch { /* optional */ } }
@@ -67,6 +78,7 @@
         if (wideLaunch) paintLaunch();
         syncPerchButton();
         updateWeather();
+        if (redrawAgain) { redrawAgain = false; render(); }
     }
 
     // Perch, the mascot of TenderTriper (Perch), and the Primordia seal of the round button: small pictures kept inside the file,
@@ -81,11 +93,11 @@
     // ───────── the clock: a face for each world, and a sky above it ─────────
     // wall: Classroom of the Elite's classroom clock (12 hours, hour and minute hands). crystal: Re:Zero's time crystal, whose
     // light changes with the hour. sundial: Mushoku Tensei, Skyrim, Dark Souls. game: Overlord's YGGDRASIL ring. astrolabe:
-    // Harry Potter. digital: SCP. analog: the round 24-hour dial for anything else. All drawn from numbers only.
-    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel'];
+    // Harry Potter. digital: SCP. slime: Tensura's slime, filling up as the day goes. analog: the round 24-hour dial for anything else. All drawn from numbers only.
+    const DIAL_FACES = ['analog', 'wall', 'digital', 'astrolabe', 'crystal', 'sundial', 'game', 'rune', 'bonfire', 'pixel', 'slime'];
     // Every world has a clock of its own; no two share one.
-    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel' };
-    const DIAL_FACE_OF_THEME = { cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
+    const DIAL_FACE_OF_WORLD = { cote: 'wall', scp: 'digital', rezero: 'crystal', mushoku: 'sundial', skyrim: 'rune', darksouls: 'bonfire', overlord: 'game', potter: 'astrolabe', undertale: 'pixel', tensura: 'slime' };
+    const DIAL_FACE_OF_THEME = { tensura: 'slime', cote: 'wall', scp: 'digital', terminal: 'digital', space: 'digital', rezero: 'crystal', mushoku: 'sundial', overlord: 'game', potter: 'astrolabe', parchment: 'sundial', dnd: 'sundial', skyrim: 'rune', darksouls: 'bonfire', undertale: 'pixel' };
     function dialFace() {
         const s = S() || {};
         if (DIAL_FACES.includes(s.uiDialFace)) return s.uiDialFace;
@@ -218,6 +230,21 @@
         return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}" shape-rendering="crispEdges"><rect x="5" y="12" width="90" height="76" fill="#000" stroke="#fff" stroke-width="3"/>`
             + `<g fill="#fff">${px}</g>${row}<g fill="#ff1a1a">${heart}</g>`
             + `<text x="14" y="80" font-size="6.5" font-family="ui-monospace, 'Courier New', monospace" fill="#fff">* ${n.day !== null && n.day !== undefined ? 'DAY ' + Number(n.day) : (n.part ? String(n.part).toUpperCase().replace(/[^A-Z ]/g, '').slice(0, 12) : 'TIME')}</text></svg>`;
+    }
+    let slimeNo = 0;          // each drawing's clip path has a name of its own
+    /** A slime in a ring of 24 lights: it fills up as the day goes on, sleeps from 22 to 6, and the light of the hour is the big one. */
+    function slimeSvg(n, label) {
+        const hour = Math.floor(n.minute / 60) % 24, asleep = hour >= 22 || hour < 6;
+        const P = (r, a) => [(50 + r * Math.cos(a)).toFixed(1), (50 + r * Math.sin(a)).toFixed(1)];
+        let ring = '';
+        for (let i = 0; i < 24; i++) { const [x, y] = P(44, (i * 15 + 90) * Math.PI / 180); ring += `<circle cx="${x}" cy="${y}" r="${i === hour ? 3.4 : i % 6 === 0 ? 1.9 : 1.2}" opacity="${i <= hour ? 1 : 0.35}"/>`; }
+        const body = 'M50 24C67 24 79 40 79 55C79 67 70 72 50 72C30 72 21 67 21 55C21 40 33 24 50 24Z';
+        const top = (72 - 48 * (n.minute / 1440)).toFixed(1), id = 'rpgc-slime-' + (slimeNo = (slimeNo + 1) % 1e6);
+        const eyes = asleep ? '<path d="M37 55q3.5 2.6 7 0M56 55q3.5 2.6 7 0" fill="none" stroke="#0b2430" stroke-width="2" stroke-linecap="round"/>'
+            : '<path d="M36.5 53.5h7.5M56 53.5h7.5" stroke="#0b2430" stroke-width="4.2" stroke-linecap="round"/><path d="M38 52.6h2M57.5 52.6h2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>';
+        return `<svg viewBox="0 0 100 100" role="img" aria-label="${label}"><clipPath id="${id}"><path d="${body}"/></clipPath><g fill="currentColor">${ring}</g>`
+            + `<path d="${body}" fill="#1d4a5c"/><g clip-path="url(#${id})"><path d="M20 ${top}q7.5 -3 15 0t15 0t15 0t15 0V74H20Z" fill="#5cd0f5"/><ellipse cx="40" cy="36" rx="8" ry="4.5" fill="#fff" opacity=".35" transform="rotate(-24 40 36)"/></g>`
+            + `<path d="${body}" fill="none" stroke="#bdeeff" stroke-width="1.8"/>${eyes}</svg>`;
     }
     /** The weather report: an icon, the word, and the temperature in Celsius. */
     const WX_ICON = { clear: '☀️', cloud: '☁️', rain: '🌧️', storm: '⛈️', snow: '❄️', blizzard: '🌨️', mist: '🌫️', wind: '💨' };
@@ -396,7 +423,7 @@
         if (kind === 'digital') face.appendChild(lcdEl(n));
         else face.innerHTML = kind === 'astrolabe' ? astroSvg(n, label) : kind === 'wall' ? wallSvg(n, label) : kind === 'crystal' ? crystalSvg(n, label)
             : kind === 'sundial' ? sundialSvg(n, label) : kind === 'game' ? gameSvg(n, label) : kind === 'rune' ? runeSvg(n, label)
-            : kind === 'bonfire' ? bonfireSvg(n, label) : kind === 'pixel' ? pixelSvg(n, label) : svg;
+            : kind === 'bonfire' ? bonfireSvg(n, label) : kind === 'pixel' ? pixelSvg(n, label) : kind === 'slime' ? slimeSvg(n, label) : svg;
         const took = n.elapsed === null ? null : n.elapsed === 0 ? 'no time' : n.elapsed < 60 ? `${n.elapsed} min` : n.elapsed < 1440 ? `${Math.floor(n.elapsed / 60)} h${n.elapsed % 60 ? ` ${n.elapsed % 60} min` : ''}` : `${Math.floor(n.elapsed / 1440)} d${Math.floor((n.elapsed % 1440) / 60) ? ` ${Math.floor((n.elapsed % 1440) / 60)} h` : ''}`;
         const cell = (k, v) => (v === null || v === undefined || v === '' ? null : h('div', { class: 'cell' }, h('span', null, k), h('b', { title: String(v) }, String(v))));
         return h('div', { class: 'rpgc-dial ' + kind }, face,
@@ -441,7 +468,7 @@
         if (!st || !st.text || !state.chatId) return bar;
         const wrap = document.createDocumentFragment();
         wrap.appendChild(bar);
-        wrap.appendChild(h('div', { class: 'rpgc-status ' + (st.kind || ''), role: 'status' }, st.text));
+        wrap.appendChild(h('div', { class: 'rpgc-status ' + (st.kind || '') + (st.act ? ' rpgc-moved' : ''), role: 'status' }, st.act ? h('span', null, st.text) : st.text, st.act ? h('button', { class: 'rpgc-btn', onclick: st.act.run }, st.act.label) : null));
         return wrap;
     }
 

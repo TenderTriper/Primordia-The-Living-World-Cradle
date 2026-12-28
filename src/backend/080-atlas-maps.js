@@ -4,17 +4,21 @@
 // then prose, "## ◈ TIER n NAVIGATION" / "## ◈ SCENE ANCHORS" lists, "## LINKED ENTRIES",
 // and [SURVEILLANCE] / [ACCESS & HOURS] / [WHO'S USUALLY HERE] (or the world's own) blocks.
 // The extension reads those entries from the lorebooks the chat already loads (no extra calls),
-// builds the node graph, finds the HUD's ◆ location in it, and draws it in the Atlas card.
+// builds the node graph, finds the HUD's ◆ location in it, and draws it in the Map card.
 
-const ATLAS_TIER_RE = /^\s*◆\s*TIER\s*(\d+)\s*[—–-]+\s*([^\n]*)$/m;
+const ATLAS_TIER_RE = /^\s*◆\s*TIER\s*(\d+)(?:\s*\/\s*\d+)?\s*[—–-]+\s*([^\n]*)$/m;
+const ATLAS_SPECIAL_RE = /^\s*◆\s*(SPECIAL)\s*[—–-]+\s*([^\n]*)$/m;      // a place outside the tiers ("◆ SPECIAL — FLOATING FORTRESS")
 const ATLAS_OVERLAY_RE = /^\s*◆\s*([^\n]*?OVERLAY[^\n]*?)\s*[—–-]+\s*TIER\s*(\d+)/m;
 const ATLAS_PATH_RE = /^\s*◈\s*PATH:\s*(.+)$/m;
+const ATLAS_NEAR_RE = /^\s*◈\s*NEARBY:\s*(.+)$/gm;
+const ATLAS_STAGE_RE = /^#{2,4}\s*◈?\s*STAGE\s+(\d+)\s+OF\s+(.+?)\s*$/im;
+const ATLAS_ARROW = /\s*(?:→|->|⟶|➜)\s*/;
 const ATLAS_STOP = new Set(['the', 'a', 'an', 'of', 'and', 'in', 'on', 'at', 'to', 'for', 'generic']);
 // Words too common to identify a place on their own ("Library" alone is not "Forbidden Library").
 const ATLAS_COMMON = new Set(['room', 'rooms', 'hall', 'house', 'city', 'town', 'village', 'forest', 'tower', 'district', 'building', 'floor', 'area', 'zone', 'gate', 'street', 'road',
     'square', 'market', 'palace', 'castle', 'temple', 'church', 'garden', 'gardens', 'park', 'wing', 'quarter', 'quarters', 'office', 'study', 'library', 'kitchen', 'camp', 'deck',
     'island', 'islands', 'cave', 'caves', 'world', 'kingdom', 'empire', 'shop', 'store', 'inn', 'bridge', 'river', 'lake', 'ruins', 'grounds', 'center', 'centre', 'main', 'old', 'new', 'great', 'grand', 'upper', 'lower']);
-const atlasCache = new Map();     // chatId -> { at, n, atlas }
+const atlasCache = new Map();     // chatId -> { pool, atlas }
 
 function atlasTitle(s) {
     const t = String(s || '').replace(/\s+/g, ' ').trim();
@@ -25,14 +29,26 @@ function atlasTitle(s) {
 function atlasNorm(s) {
     return String(s || '').toLowerCase().normalize('NFKC').replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/['’]s\b/g, 's').replace(/[^\p{L}\p{N}&]+/gu, ' ').trim().replace(/^the\s+/, '').replace(/\s+/g, ' ');
 }
-// words compared without a plural "s" ("Time Towers" is "Time Tower")
-function atlasTokens(s) { return new Set(atlasNorm(s).split(' ').filter(w => w && !ATLAS_STOP.has(w)).map(w => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))); }
+/** A name taken apart: its plain form and its words. A book repeats the same few thousand names, so each is taken apart once. */
+const atlasNames = new Map();
+function atlasName(s) {
+    const k = String(s || '');
+    let v = atlasNames.get(k);
+    if (!v) {
+        const norm = atlasNorm(k);
+        // words compared without a plural "s" ("Time Towers" is "Time Tower")
+        v = { norm, words: new Set(norm.split(' ').filter(w => w && !ATLAS_STOP.has(w)).map(w => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))) };
+        if (atlasNames.size >= 20000) atlasNames.clear();
+        atlasNames.set(k, v);
+    }
+    return v;
+}
+const atlasTokens = (s) => atlasName(s).words;
 /** How alike two place names are, 0..1: "Main Building" ~ "The Main School Building", "Lugunica" ~ "Dragon Kingdom of Lugunica". */
 function atlasSim(a, b) {
-    const na = atlasNorm(a), nb = atlasNorm(b);
+    const { norm: na, words: ta } = atlasName(a), { norm: nb, words: tb } = atlasName(b);
     if (!na || !nb) return 0;
     if (na === nb) return 1;
-    const ta = atlasTokens(a), tb = atlasTokens(b);
     if (!ta.size || !tb.size) return 0;
     let inter = 0; for (const w of ta) if (tb.has(w)) inter++;
     const j = inter / (ta.size + tb.size - inter);
@@ -44,11 +60,31 @@ function atlasSim(a, b) {
     return Math.max(j, w.length >= 5 && !ATLAS_COMMON.has(w) ? 0.8 : 0.6);
 }
 
-/** One PATH segment: a place (with its other names) or a qualifier like "(Second Floor)" or "[Royal Capital / Flanders]". */
+/** Where a separator next stands in a text, outside of brackets: [from, to], or null. */
+function atlasSepAt(text, sep, start = 0) {
+    let deep = 0;
+    for (const m of text.slice(start).matchAll(new RegExp(`[()[\\]]|${sep.source}`, 'g'))) {
+        if (m[0] === '(' || m[0] === '[') deep++;
+        else if (m[0] === ')' || m[0] === ']') deep = Math.max(0, deep - 1);
+        else if (!deep) return [start + m.index, start + m.index + m[0].length];
+    }
+    return null;
+}
+function atlasSplit(text, sep) {
+    const out = [];
+    let from = 0;
+    for (let at; (at = atlasSepAt(text, sep, from)); from = at[1]) out.push(text.slice(from, at[0]).trim());
+    out.push(text.slice(from).trim());
+    return out.filter(Boolean);
+}
+/** One PATH segment: a place (with its other names), a qualifier like "(Second Floor)", or several places at once ("[Rimuru Town / Rimuru City]"). */
 function atlasSeg(raw) {
     let s = String(raw || '').trim();
     if (/^\(.*\)$/.test(s)) return { qual: s.slice(1, -1).trim(), q: 'paren', name: '', alts: [], flags: [] };
-    if (/^\[.*\]$/.test(s)) return { qual: s.slice(1, -1).trim(), q: 'bracket', name: '', alts: [], flags: [] };
+    if (/^\[.*\]$/.test(s)) {
+        const each = s.slice(1, -1).split(/\s+\/\s+/).map(atlasSeg).filter(x => x.name);
+        return { qual: s.slice(1, -1).trim(), q: 'bracket', name: '', alts: [], flags: [], ...(each.length > 1 ? { each } : {}) };
+    }
     const flags = [];
     s = s.replace(/\s*\[([^\]]+)\]\s*/g, (m, f) => { flags.push(f.trim()); return ' '; }).replace(/\s+/g, ' ').trim();
     const name = atlasTitle(s);
@@ -69,7 +105,7 @@ function atlasSections(content) {
         if (/^\s*[◆◈]\s/.test(line) && !/^\s*◈\s*(TIER|SCENE|NAVIGATION|ADDITIONAL|WORLD)/i.test(line)) continue;   // the ◆ tier and ◈ PATH lines
         if ((m = line.match(/^#{2,4}\s+\**(.+?)\**\s*$/))) { out.push(cur); cur = { head: m[1].trim(), tag: null, lines: [] }; continue; }
         if ((m = line.match(/^\[([A-Z][A-Z0-9 &'’/-]{1,40})\]\s*$/))) { out.push(cur); cur = { head: '', tag: m[1].trim(), lines: [] }; continue; }
-        if ((m = line.match(/^\*\*\[?([^*\[\]\n]{2,60}?)\]?:?\*\*:?\s*(.*)$/)) && (m[2] === '' || /:\*\*|\*\*:/.test(line))) {
+        if ((m = line.match(/^\*\*\[?([^*\[\]\n]{2,60}?)\]?:?\*\*:?\s*(.*)$/)) && (m[2] === '' || /:\*\*|\*\*:/.test(line) || (/SCENE ANCHORS|LINKED ENTRIES/i.test(m[1]) && /^\([^)]*\)$/.test(m[2])))) {
             out.push(cur); cur = { head: m[1].trim(), tag: null, lines: m[2] ? [m[2]] : [] }; continue;
         }
         cur.lines.push(line);
@@ -77,72 +113,145 @@ function atlasSections(content) {
     out.push(cur);
     return out;
 }
-/** List items: "- NAME — note", "- **Name** *(note)*" or "- **Name:** note", continuation lines joined. */
-function atlasList(lines) {
-    const items = [];
+/** One listed place: "NAME — note", "**Name** *(note)*" or "**Name:** note". */
+function atlasItem(text) {
+    let name, note;
+    const bm = text.match(/^(the\s+)?\*\*([^*]+?)\*\*:?\s*(.*)$/i), dash = atlasSepAt(text, /\s+[—–]\s+/);
+    // "Priestella *(canal city, western border)*": the italic bracket is a note, not part of the name
+    const im = !bm && !dash && text.match(/^(.+?)\s*[*_]\(([^)]*)\)[*_]\s*$/);
+    if (bm) { name = (bm[1] || '') + bm[2].replace(/:\s*$/, ''); note = bm[3]; }
+    else if (im) { name = im[1]; note = im[2]; }
+    else { name = dash ? text.slice(0, dash[0]) : text; note = dash ? text.slice(dash[1]) : ''; }
+    note = atlasPlain(note.replace(/^\s*[—–:-]\s*/, '').replace(/^\*\((.*)\)\*$/, '$1').replace(/^\((.*)\)$/, '$1')).trim();
+    return { name: atlasTitle(name.replace(/\*+/g, '').trim()).replace(/^the /, 'The '), note };
+}
+// "- **Central Continent** (human heartland) · **Demon Continent** (deadliest)": several places on one line
+const ATLAS_ONE_OF_SEVERAL = /^(?:the\s+)?\*\*[^*]+\*\*(?:\s*\([^)]*\))?\.?$/i;
+/** The items of a list, continuation lines joined. With `nest`, an indented item goes into the `sub` of the one above it. */
+function atlasList(lines, nest = false) {
+    const rows = [];
     for (const l of lines) {
-        if (/^\s*[-•*]\s+/.test(l)) items.push(l.replace(/^\s*[-•*]\s+/, ''));
-        else if (items.length && /^\s{2,}\S/.test(l)) items[items.length - 1] += ' ' + l.trim();
+        const m = l.match(/^(\s*)[-•*]\s+(.*)$/);
+        if (m) rows.push({ pad: m[1].length, text: m[2] });
+        else if (rows.length && /^\s{2,}\S/.test(l)) rows[rows.length - 1].text += ' ' + l.trim();
     }
-    return items.map(t => {
-        let name, note;
-        const bm = t.match(/^\*\*([^*]+?)\*\*:?\s*(.*)$/);
-        if (bm) { name = bm[1].replace(/:\s*$/, ''); note = bm[2]; }
-        else {
-            // "Priestella *(canal city, western border)*": the italic bracket is a note, not part of the name
-            const im = t.match(/^(.+?)\s*[*_]\(([^)]*)\)[*_]\s*$/);
-            if (im) { name = im[1]; note = im[2]; }
-            else { const i = t.search(/\s+[—–]\s+/); name = i > 0 ? t.slice(0, i) : t; note = i > 0 ? t.slice(i) : ''; }
-        }
-        note = note.replace(/^\s*[—–:-]\s*/, '').replace(/^\*\((.*)\)\*$/, '$1').replace(/^\((.*)\)$/, '$1').replace(/\*\*/g, '').trim();
-        return { name: atlasTitle(name.replace(/\*+/g, '').trim()), note };
-    }).filter(x => x.name && x.name.length <= 80);
+    const out = [], open = [];
+    for (const { pad, text } of rows) {
+        const several = atlasSplit(text, /\s+·\s+/);
+        const items = (several.length > 1 && several.every(t => ATLAS_ONE_OF_SEVERAL.test(t)) ? several : [text]).map(atlasItem).filter(x => x.name && x.name.length <= 80);
+        if (!items.length) continue;
+        while (open.length && open[open.length - 1].pad >= pad) open.pop();
+        const up = nest && open.length ? open[open.length - 1].item : null;
+        if (up) up.sub = [...(up.sub || []), ...items]; else out.push(...items);
+        open.push({ pad, item: items[items.length - 1] });
+    }
+    return out;
 }
 /** Book text without its markdown: no **bold** or *(italic)* marks, list dashes as bullets. */
 const atlasPlain = (t) => String(t || '').replace(/\*\*/g, '').replace(/(^|[\s(\[])\*([^*\n]+?)\*(?=$|[\s).,;:!?\]])/gm, '$1$2').replace(/^\s*[-*]\s+/gm, '• ').replace(/[ \t]+\n/g, '\n');
-const atlasText = (lines, max) => { const t = atlasPlain(lines.join('\n')).replace(/\n{3,}/g, '\n\n').trim(); return max && t.length > max ? t.slice(0, t.lastIndexOf(' ', max)) + '…' : t; };
+const atlasText = (lines, max) => { const t = atlasPlain(lines.filter(l => !/^\s*-{3,}\s*$/.test(l)).join('\n')).replace(/\n{3,}/g, '\n\n').trim(); return max && t.length > max ? t.slice(0, t.lastIndexOf(' ', max)) + '…' : t; };
 
 const ATLAS_NAV_RE = /NAVIGATION|^◈\s*(ADDITIONAL\s+)?TIER\s*\d|^KEY (AREAS|LOCATIONS)$/i;
 const ATLAS_LAYOUT_RE = [/FOUR WALLS|LAYOUT|FLOOR PLAN/i, /^INTERIOR$|PHYSICAL DESCRIPTION/i, /APPEARANCE|ARCHITECTURE|GEOGRAPHY/i];
 const ATLAS_META_RE = /ATMOSPHERE|APPEARANCE|FUNCTION|AVAILABILITY|SECURITY|INHABITANTS|WHO LIVES|DANGER|ACCESS|CULTURE|SENSORY|HAZARD|THREAT/i;
+// a listed line that tells something about the place above it ("**Access:** only the Emperor knows it"), not a place
+const ATLAS_LABEL_RE = /^(?:the )?(?:access|secrets?|rules?|notes?|history|security|surveillance|hours|purpose|function|atmosphere|appearance|layout|dangers?|hazards?|population)$/i;
 const ATLAS_SKIP_RE = /LLM RULES|ROLE IN|TRIVIA|SYSTEM LOGIC|HISTORY|BACKSTORY|NARRATOR|INTEGRATION|INHERITS|REVEAL GATE|DYNAMIC/i;
 
-/** One entry as a place (or an overlay to add to one). */
+// "a day's ride" or "a few doors" in front of a direction
+const ATLAS_FAR = "(?:(?:about|less than|some|nearly|almost) )?(?:an?|half an?|a few|one|two|three|four|five|several|\\d+) (?:hour|day|minute|week|door|street|step|mile|kilomet(?:er|re))s?(?:['’]s?)?(?: (?:walk|ride|march|journey))? ";
+const ATLAS_DIR_RE = new RegExp(`^(?:${ATLAS_FAR})?(?:(?:just|far|due|to the|up|down|out) )*(north|south)?(?:[- ]?(east|west))?(?: (?:through|across|along|past|to|toward|towards|into|on|at|up|out|down|over|under|below|behind|beyond|by|from|in)\\b.*)?$`, 'i');
+/** The way a neighbour lies, from the bracket after its name: "north-east, across the border; ..." is "ne". Only a plain direction counts ("southern trade city" is none). */
+function atlasDir(note) {
+    for (const part of String(note || '').split(/[;—–]/)[0].split(',')) {
+        const m = part.trim().replace(/\s+/g, ' ').match(ATLAS_DIR_RE);
+        if (m && (m[1] || m[2])) return ((m[1] || '').charAt(0) + (m[2] || '').charAt(0)).toLowerCase();
+    }
+    return null;
+}
+/** The paths an entry stands for: a step like "[Rimuru Town / Rimuru City]" is each of these places in turn. */
+function atlasPaths(segs) {
+    let out = [[]];
+    for (const s of segs) out = (s.each || [s]).flatMap(x => out.map(p => [...p, x])).slice(0, 60);
+    return out;
+}
+/** The paragraph under a line that is only a place's name in bold ("**The Gnarled Thicket** (*its old name*)"), or ''. */
+function atlasUnderName(content, name) {
+    const L = content.split('\n');
+    const at = L.findIndex(l => { const m = l.match(/^\s*\*\*([^*]+)\*\*\s*(?:\([^)]*\))?\s*:?\s*$/); return m && atlasSim(m[1], name) >= 0.8; });
+    if (at < 0) return '';
+    const end = L.findIndex((l, i) => i > at && /^\s*(#|\*\*|\[|◆|◈|-{3})/.test(l));
+    return atlasParagraph(L.slice(at + 1, end < 0 ? L.length : end)) || '';
+}
+/** The first paragraph of some lines: no list, no mark, no rule. */
+const atlasParagraph = (lines) => lines.join('\n').split(/\n\s*\n/).filter(p => !/^\s*(?:[-•*]\s|---)/.test(p)).map(p => atlasPlain(p.replace(/\s*\n\s*/g, ' ')).trim()).find(p => p && !/^[*\[_-]/.test(p)) || '';
+
+// What an entry says about the ground a town stands on, and the floor a room is on, for the drawn map: short marks, never the text itself.
+const ATLAS_WAY = '(north-?east|north-?west|south-?east|south-?west|north|south|east|west)';
+const ATLAS_DEGREES = { east: 0, southeast: 45, south: 90, southwest: 135, west: 180, northwest: 225, north: 270, northeast: 315 };
+const ATLAS_SHORE_RE = new RegExp(`${ATLAS_WAY}ern shore`, 'i'), ATLAS_HARBOUR_RE = /\b(harbou?r|seaport|port city|port town|on the coast|docks)\b/i;
+const ATLAS_KEEP_RE = new RegExp(`(?:castle|citadel|palace|keep)[^.|]{0,40}\\bin the ${ATLAS_WAY}\\b`, 'i');
+const ATLAS_GROUND = [['canals', /\bcanals?\b/i], ['river', /\briver\b/i], ['hill', /\b(plateau|hill|slope|high ground)\b/i], ['wall', /\b(city walls?|the walls|walled|ramparts?|fortress city)\b/i],
+    ['snow', /\b(snow|frozen|ice-bound)\b/i], ['sand', /\b(desert|dunes)\b/i]];
+const ATLAS_FLOORS = [[-1, /\b(?:in|to|under) (?:the|its) (?:deep )?(?:basement|cellars?)\b|\bunderground\b/i], [0, /\bground[- ]floor\b/i], [2, /\bsecond floor\b/i], [3, /\bthird floor\b/i], [1, /\b(upstairs|upper floors?|first floor|top floor)\b/i]];
+/** { sea (degrees, 0 = east, 90 = south; -1 = on the water, side unknown), keep (the side its castle stands on), canals, river, hill, wall, snow, sand }, or null. */
+function atlasGround(t) {
+    const g = {}, way = (m) => ATLAS_DEGREES[m[1].toLowerCase().replace('-', '')], shore = t.match(ATLAS_SHORE_RE), keep = t.match(ATLAS_KEEP_RE);
+    if (shore) g.sea = (way(shore) + 180) % 360;        // on the eastern shore of a lake the water is in the west
+    else if (ATLAS_HARBOUR_RE.test(t)) g.sea = -1;
+    if (keep) g.keep = way(keep);
+    for (const [k, re] of ATLAS_GROUND) if (re.test(t)) g[k] = 1;
+    return Object.keys(g).length ? g : null;
+}
+const atlasFloorIn = (t) => { const f = ATLAS_FLOORS.find(([, re]) => re.test(t)); return f ? f[0] : null; };
+
+/** One entry as places (or as overlays to add to one): one for each path it stands for, usually one. */
 function atlasParseEntry(e) {
     // a switched-off entry is not a place (the book's meta notes are often off and constant)
-    if (e && (e.enabled === false || e.disable === true || e.disabled === true)) return null;
+    if (e && (e.enabled === false || e.disable === true || e.disabled === true)) return [];
     const c = String(e.content || '');
     const pm = c.match(ATLAS_PATH_RE);
-    if (!pm) return null;
-    const tm = c.match(ATLAS_TIER_RE), om = c.match(ATLAS_OVERLAY_RE);
-    if (!tm && !om) return null;
+    if (!pm) return [];
+    const om = c.match(ATLAS_OVERLAY_RE), tm = c.match(ATLAS_TIER_RE) || (om ? null : c.match(ATLAS_SPECIAL_RE));
+    if (!tm && !om) return [];
     // a segment that is neither a place nor a qualifier ("()", "[ ]", only marks) is dropped
-    const segs = pm[1].split(/\s*(?:→|->|⟶|➜)\s*/).map(s => s.trim()).filter(Boolean).map(atlasSeg).filter(s => s.name || s.qual);
-    if (!segs.some(s => s.name)) return null;
-    const secs = atlasSections(c);
+    const segs = pm[1].split(ATLAS_ARROW).map(s => s.trim()).filter(Boolean).map(atlasSeg).filter(s => s.name || s.qual);
+    if (!segs.some(s => s.name || s.each)) return [];
+    const last = segs[segs.length - 1], names = (last.each || [last]).map(s => s.name), stage = c.match(ATLAS_STAGE_RE);
+    const secs = atlasSections(c), said = c.replace(ATLAS_NEAR_RE, '').replace(ATLAS_PATH_RE, '').replace(/\s+/g, ' ');
     const node = {
+        ground: atlasGround(said), floor: atlasFloorIn(said),
         overlay: !tm, overlayKind: om ? atlasTitle(om[1].replace(/\s*OVERLAY\s*$/i, '').trim()) : null,
         // keys as the book wrote them, cleaned: stray backticks, spaces, empty ones from a double comma
-        segs, tier: Number(tm ? tm[1] : om[2]), kind: '', flags: [], keys: atlasKeys(e.key), comment: String(e.comment || ''),
-        summary: '', meta: {}, extra: {}, nav: [], anchors: [], linked: [], walls: '', parent: null, children: [], level: null
+        tier: Number(tm ? tm[1] : om[2]) || segs.filter(s => s.name || s.each).length, kind: '', flags: [], keys: atlasKeys(e.key), comment: String(e.comment || ''), title: '',
+        summary: '', body: '', meta: {}, extra: {}, nav: [], anchors: [], linked: [], walls: '', stage: stage ? { n: Number(stage[1]), of: atlasTitle(stage[2]) } : null,
+        // the ◈ NEARBY lines: "The Hot Spring (north, up the path; ...)" or a whole path to a place elsewhere
+        near: [...c.matchAll(ATLAS_NEAR_RE)].flatMap(m => atlasSplit(m[1], /\s+·\s+/)).map(t => {
+            const m = t.match(/^(.*?)\s*(?:\((.*)\))?\s*$/);
+            return { path: m[1].split(ATLAS_ARROW).map(atlasSeg).filter(x => x.name), dir: atlasDir(m[2]) };
+        }).filter(x => x.path.length)
     };
     if (tm) {
         const kindRaw = tm[2].trim();
-        node.flags = [...kindRaw.matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim()).concat(segs[segs.length - 1].flags || []);
+        node.flags = [...kindRaw.matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim()).concat(last.flags || []);
         node.kind = kindRaw.replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').trim();
     }
     const layout = [];
     for (const s of secs) {
         if (s.tag) { const t = atlasText(s.lines); if (t && !node.meta[s.tag]) node.meta[s.tag] = t; continue; }
         const head = s.head.replace(/^◈\s*/, '◈ ').trim();
-        if (ATLAS_NAV_RE.test(head)) { node.nav.push(...atlasList(s.lines)); continue; }
+        if (ATLAS_NAV_RE.test(head)) { node.nav.push(...atlasList(s.lines, true)); continue; }
         if (/SCENE ANCHORS/i.test(head)) { node.anchors.push(...atlasList(s.lines)); continue; }
         if (/^LINKED ENTRIES/i.test(head)) { node.linked.push(...atlasList(s.lines)); continue; }
-        if (!node.summary && (!head || atlasSim(head, segs[segs.length - 1].name || '') > 0.5)) {
-            const para = s.lines.join('\n').split(/\n\s*\n/).map(p => atlasPlain(p.replace(/\s*\n\s*/g, ' ')).trim()).find(p => p && !/^[*\[_-]|^---/.test(p)) || '';
-            if (para) { node.summary = para; continue; }
+        // the entry's own heading is its first one, also when it is worded differently from the name in the path
+        const own = !!head && !node.title && !node.overlay && ![ATLAS_SKIP_RE, ATLAS_META_RE, ...ATLAS_LAYOUT_RE].some(re => re.test(head));
+        if (own) node.title = atlasTitle(head);
+        if (!node.summary && (!head || own || names.some(n => atlasSim(head, n) > 0.5))) {
+            node.summary = node.overlay ? atlasText(s.lines) : atlasParagraph(s.lines);
+            if (node.summary) continue;
         }
         if (!head || ATLAS_SKIP_RE.test(head)) continue;
+        if (node.overlay && !node.body) node.body = atlasText(s.lines);
         for (let i = 0; i < ATLAS_LAYOUT_RE.length; i++) if (ATLAS_LAYOUT_RE[i].test(head)) layout.push({ rank: i, text: atlasText(s.lines, 1200) });
         if (ATLAS_META_RE.test(head) && Object.keys(node.extra).length < 4) {
             const t = atlasText(s.lines); if (t) node.extra[atlasTitle(head.replace(/[:*]+$/, '').replace(/\s*\([^)]*\)\s*$/, ''))] = t;
@@ -152,15 +261,21 @@ function atlasParseEntry(e) {
     if (best) node.walls = best.text;
     const surv = node.meta.SURVEILLANCE || null;
     node.surv = surv ? { level: atlasSurvLevel(surv), text: surv } : null;
-    return node;
+    return atlasPaths(segs).map(p => {
+        const one = { ...node, segs: p, meta: { ...node.meta }, extra: { ...node.extra } };
+        if (!last.each) return one;
+        // several places in one entry: each keeps the keys that name it, and the paragraph under its own name where there is one
+        const me = p[p.length - 1], isNamed = (k, x) => atlasSim(k, x.name) >= 0.75;
+        return { ...one, keys: node.keys.filter(k => isNamed(k, me) || !last.each.some(x => isNamed(k, x))), summary: atlasUnderName(c, me.name) || node.summary };
+    });
 }
 
-/** Lorebook keys tidied: "`Lugunica" → "Lugunica", " Glacia" → "Glacia", "The Water Cage,, Cell 404" → two keys. */
+/** Lorebook keys tidied: "`Lugunica" → "Lugunica", " Glacia" → "Glacia", "The Water Cage,, Cell 404" → two keys, and of a key that is a path ("Lugunica → Flanders") the place it names. */
 function atlasKeys(k) {
     const list = Array.isArray(k) ? k : typeof k === 'string' ? [k] : [];
     const out = [];
     for (const raw of list) for (const part of String(raw ?? '').split(/\s*,\s*/)) {
-        const t = part.replace(/[`´]+/g, '').replace(/\s+/g, ' ').trim();
+        const t = part.replace(/[`´]+/g, '').split(ATLAS_ARROW).pop().replace(/\s+/g, ' ').trim();
         if (t && t.length <= 80 && !out.includes(t)) out.push(t);
     }
     return out;
@@ -169,48 +284,84 @@ function atlasKeys(k) {
 // is its wing's "Administrative Wing")
 const ATLAS_ALIAS = [[/^(the )?(world of )?od lagna$/i, 'od lagna'], [/^the administrative (hub|wing)$|^administrative (hub|wing)$/i, 'administrative'], [/^(the )?restricted (zones?|areas?)$/i, 'restricted']];
 function atlasAliasKey(name) { const t = String(name || '').trim(); for (const [re, k] of ATLAS_ALIAS) if (re.test(t)) return k; return null; }
-/** The node graph from every location entry in the chat's lorebooks, however each book spells its paths. */
-function atlasBuild(entries) {
+/** How well some names fit a place, 0..1. Its own names count fully, its lorebook keywords a little less (a mansion's keys can name its library). */
+function atlasScore(n, names) {
+    const own = n.alts && n.alts.length ? n.alts : [n.name || ''];
+    if (names.some(b => { const k = atlasAliasKey(b); return k && own.some(a => atlasAliasKey(a) === k); })) return 1;
+    return Math.max(0, ...own.map(a => Math.max(...names.map(b => atlasSim(a, b)))), ...(n.keys || []).map(a => 0.95 * Math.max(...names.map(b => atlasSim(a, b)))));
+}
+/** Finds the places a name could mean without trying every one: atlasScore is 0 for a place that shares no word with it. */
+function atlasIndex() {
+    const at = new Map(), order = new Map();
+    const marks = (name) => { const { norm, words } = atlasName(name), k = atlasAliasKey(name); return norm ? [`=${norm}`, ...words, ...(k ? [`~${k}`] : [])] : []; };
+    return {
+        add(n) {
+            if (!order.has(n)) order.set(n, order.size);
+            for (const name of [...(n.alts && n.alts.length ? n.alts : [n.name || '']), ...(n.keys || [])]) for (const m of marks(name)) { if (!at.has(m)) at.set(m, new Set()); at.get(m).add(n); }
+        },
+        /** the places that share a word with one of the names, in the book's order */
+        find(names) { return [...new Set(names.flatMap(marks).flatMap(m => [...(at.get(m) || [])]))].sort((a, b) => order.get(a) - order.get(b)); }
+    };
+}
+/**
+ * The node graph from every location entry in the chat's lorebooks, however each book spells its paths.
+ * std: the list of a standard map (082) that the book is laid over, for the map only; its places stand where the list has them.
+ */
+function atlasBuild(entries, std = null) {
     const raws = [];
     // one entry the reader cannot follow is left out; it never takes the whole atlas with it
     let skipped = 0;
     const safely = (fn) => { try { return fn(); } catch { skipped++; return undefined; } };
-    (entries || []).forEach((e, i) => { const n = safely(() => atlasParseEntry(e)); if (n) { n.order = i; raws.push(n); } });
-    if (!raws.some(r => !r.overlay)) return null;
-    const nodes = new Map(), roots = [];
+    (entries || []).forEach((e, i) => { for (const n of safely(() => atlasParseEntry(e)) || []) { n.order = i; raws.push(n); } });
+    if (!std && !raws.some(r => !r.overlay)) return null;
+    const nodes = new Map(), roots = [], index = atlasIndex(), copies = new Map();
     const real = (segs) => segs.filter(s => s.name);
-    // a place's own names count fully; its lorebook keywords a little less (a mansion's keys can name its library)
-    const score = (n, seg) => {
-        const sa = seg && Array.isArray(seg.alts) && seg.alts.length ? seg.alts : seg && seg.name ? [seg.name] : null;
-        if (!n || !sa) return 0;                                           // a qualifier, or a name of marks only, is no place
-        const na = Array.isArray(n.alts) && n.alts.length ? n.alts : [n.name || ''];
-        const ak = (x) => atlasAliasKey(x);
-        if (sa.some(b => ak(b) && na.some(a => ak(a) === ak(b)))) return 1;
-        return Math.max(0, ...na.map(a => Math.max(...sa.map(b => atlasSim(a, b)))), ...(n.keys || []).map(a => 0.95 * Math.max(...sa.map(b => atlasSim(a, b)))));
-    };
-    const pick = (ids, seg, min) => { let best = null, bs = min; for (const id of ids) { const n = nodes.get(id); const s = score(n, seg); if (s >= bs) { bs = s; best = n; } } return best; };
-    const childOf = (pid, seg, min = 0.75) => pick(pid === null ? roots : nodes.get(pid).children, seg, min);
-    const anywhere = (seg) => pick([...nodes.keys()], seg, 0.86);
-    const add = (pid, seg, extra = {}) => {
-        const id = lockKey(`${pid === null ? '' : pid + ' > '}${atlasNorm(seg.name)}`) || lockKey(`${pid} > ${nodes.size}`);
+    // a qualifier, or a name of marks only, is no place
+    const namesOf = (seg) => (seg && Array.isArray(seg.alts) && seg.alts.length ? seg.alts : seg && seg.name ? [seg.name] : null);
+    const score = (n, seg) => { const names = namesOf(seg); return n && names ? atlasScore(n, names) : 0; };
+    const pick = (list, seg, min) => { let best = null, bs = min; for (const n of list) { const s = score(n, seg); if (s >= bs) { bs = s; best = n; } } return best; };
+    const like = (seg) => index.find(namesOf(seg) || []);
+    const childOf = (pid, seg, min = 0.75) => pick(like(seg).filter(n => n.parent === pid), seg, min);
+    const anywhere = (seg) => pick(like(seg), seg, 0.86);
+    const lift = (n) => { const out = []; for (let p = nodes.get(n.parent); p && out.length < 40; p = nodes.get(p.parent)) out.push(p); return out; };      // the places around it, nearest first
+    const add = (pid, seg, extra = {}, given = null) => {
+        const id = given || lockKey(`${pid === null ? '' : pid + ' > '}${atlasNorm(seg.name)}`) || lockKey(`${pid} > ${nodes.size}`);
         const n = { id, name: seg.name, alts: seg.alts, keys: [], parent: pid, children: [], tier: 0, kind: '', flags: [...(seg.flags || [])], level: null, stub: true,
-            summary: '', meta: {}, extra: {}, nav: [], anchors: [], linked: [], walls: '', surv: null, generic: false, ...extra };
+            summary: '', meta: {}, extra: {}, nav: [], anchors: [], linked: [], walls: '', surv: null, generic: false, near: [], stage: null, title: '', ...extra };
         nodes.set(id, n);
         if (pid === null) roots.push(id); else nodes.get(pid).children.push(id);
+        index.add(n);
         return n;
     };
+    const beyond = (pid, seg) => (std && pid !== null && standardPlain(seg.name) ? pick(like(seg).filter(n => standardOnWay(nodes, nodes.get(pid), n)), seg, 0.86) : anywhere(seg));
     // a path walked from the root: each place found among the last one's children, else anywhere, else noted as implied
     const walk = (segs, create) => {
         let cur = null, qual = null, quals = [];
         for (const sg of segs) {
             if (sg.q || !sg.name) { if (sg.qual) { qual = sg.qual; quals.push(sg); } continue; }
-            let n = childOf(cur, sg) || anywhere(sg);
-            if (n && n.id === cur) { qual = null; continue; }              // "World of Od Lagna → Od Lagna"
+            let n = childOf(cur, sg) || beyond(cur, sg);
+            if (n && n.id === cur) {
+                if (!create || atlasScore({ alts: n.alts }, namesOf(sg)) >= 0.86) { qual = null; continue; }      // "World of Od Lagna → Od Lagna"
+                n = null;                                                  // only a keyword of the place around it ("Conflict Zone → Markien"): a place in it
+            }
             if (!n) { if (!create) return null; n = add(cur, sg, { level: qual && !/^(any|outside)\b/i.test(qual) ? atlasTitle(qual) : null, tier: 0 }); }
             cur = n.id; qual = null;
         }
         return { cur, qual, quals };
     };
+    // a root that other books only name at the start of their paths ("The Human World → ...") and that has its own entry deeper down: the same place
+    const impliedRoot = (seg, pid) => {
+        const n = like(seg).find(m => m.parent === null && m.stub && atlasName(m.name).norm === atlasName(seg.name).norm);
+        if (!n || n.id === pid || lift(nodes.get(pid)).includes(n)) return null;
+        roots.splice(roots.indexOf(n.id), 1); n.parent = pid; nodes.get(pid).children.push(n.id);
+        return n;
+    };
+    // a place the list has further in than the book ("Lugunica → Fleur" is in the Lifaus Plains there), or further out: the only one of that name on the same way
+    const standing = (pid, seg) => {
+        const up = nodes.get(pid), c = like(seg).filter(n => n.std !== undefined && score(n, seg) >= 0.95 && (lift(n).includes(up) || (n.parent !== null && lift(up).includes(nodes.get(n.parent)))));
+        return c.length === 1 ? c[0] : null;
+    };
+    const stood = std ? standardSeed(std, add) : null;
     const places = raws.filter(r => !r.overlay).sort((a, b) => real(a.segs).length - real(b.segs).length || a.order - b.order);
     for (const r of places) safely(() => {
         const segs = r.segs;
@@ -221,52 +372,68 @@ function atlasBuild(entries) {
         const pid = head ? head.cur : null;
         const level = head && head.qual && !/^(any|outside)\b/i.test(head.qual) ? atlasTitle(head.qual) : null;
         const generic = r.flags.some(f => /REUSABLE/i.test(f)) || /\(generic\)/i.test(r.comment) || (head && head.quals.some(q => /^any\b/i.test(q.qual)));
-        const same = childOf(pid, last, 0.86) || (pid === null ? anywhere(last) : null);
+        const same = childOf(pid, last, 0.86) || (pid === null ? anywhere(last) : impliedRoot(last, pid) || (std && standing(pid, last)));
         const data = { tier: r.tier, kind: r.kind, flags: [...new Set([...(r.flags || [])])], keys: r.keys, comment: r.comment, summary: r.summary, meta: r.meta, extra: r.extra,
-            nav: r.nav, anchors: r.anchors, linked: r.linked, walls: r.walls, surv: r.surv, generic, stub: false, path: segs.map(s => s.name || `(${s.qual})`) };
+            nav: r.nav, anchors: r.anchors, linked: r.linked, walls: r.walls, surv: r.surv, near: r.near, stage: r.stage, ground: r.ground, floor: r.floor, title: r.title, generic, stub: false, path: segs.map(s => s.name || `(${s.qual})`) };
+        let n = same;
         if (same) {
             // the same place again (a META copy, a second spelling): keep the fuller text, add the rest
             const keep = same.stub || (r.summary || '').length > (same.summary || '').length;
-            Object.assign(same, keep ? { ...data, nav: [...same.nav, ...r.nav], meta: { ...r.meta, ...same.meta }, extra: { ...same.extra, ...r.extra } }
-                : { nav: [...same.nav, ...r.nav], keys: [...same.keys, ...r.keys], meta: { ...r.meta, ...same.meta }, extra: { ...r.extra, ...same.extra }, flags: [...new Set([...same.flags, ...r.flags])] });
+            const near = [...same.near, ...r.near], stage = same.stage || r.stage, ground = same.ground || r.ground ? { ...same.ground, ...r.ground } : null, floor = same.floor ?? r.floor;
+            Object.assign(same, keep ? { ...data, nav: [...same.nav, ...r.nav], meta: { ...r.meta, ...same.meta }, extra: { ...same.extra, ...r.extra }, near, stage, ground, floor }
+                : { nav: [...same.nav, ...r.nav], keys: [...same.keys, ...r.keys], meta: { ...r.meta, ...same.meta }, extra: { ...r.extra, ...same.extra }, flags: [...new Set([...same.flags, ...r.flags])], near, stage, ground, floor });
             same.alts = [...new Set([...(same.alts || []), ...last.alts])];
             if (!same.level && level) same.level = level;
-            return;
-        }
-        add(pid, last, { ...data, level });
+            index.add(same);
+        } else n = add(pid, last, { ...data, level });
+        copies.set(r.order, [...(copies.get(r.order) || []), n.id]);
     });
+    // one entry for a place in several others ("[Rimuru Town / Rimuru City] → The Central Plaza"): each knows its copies
+    for (const ids of copies.values()) if (ids.length > 1) for (const id of ids) nodes.get(id).also = ids.filter(x => x !== id);
     // overlays (population and fauna, and the like) join the place they describe
     for (const r of raws.filter(x => x.overlay)) safely(() => {
         const w = walk(r.segs, false);
         const n = w && w.cur !== null ? nodes.get(w.cur) : null;
         if (!n) return;
-        const text = r.summary || Object.values(r.extra)[0] || '';
+        const text = r.summary || Object.values(r.extra)[0] || r.body;
         if (text) n.extra[r.overlayKind || 'Notes'] = text;
     });
-    const all = [...nodes.values()];
-    const below = (n) => { const out = []; const st = [...n.children]; while (st.length) { const id = st.pop(); const m = nodes.get(id); if (!m || out.includes(m)) continue; out.push(m); st.push(...m.children); } return out; };
+    if (std) standardSet(std, nodes, stood, false);
     // the navigation lists set the order inside a place; a listed place with no entry becomes a dotted stub.
     // A listed name is looked for inside the place and among its direct neighbours only: "Throne Room" in
     // Lugunica's palace is not Vollachia's, and a wrong link is worse than a dotted tile.
     // A listed name the book spells differently from its entry ("Roswaal's Office" / "Roswaal's Study")
     // is that entry when it is a direct room nothing else in the list claims and only the plain nouns differ.
     const distinct = (t) => [...atlasTokens(t)].filter(w => w.length >= 4 && !ATLAS_COMMON.has(w));
-    for (const n of all) safely(() => {
-        const sibs = n.parent !== null && nodes.get(n.parent) ? nodes.get(n.parent).children.map(id => nodes.get(id)).filter(m => m && m !== n) : roots.map(id => nodes.get(id)).filter(m => m && m !== n);
-        const inside = [...below(n), ...sibs];
+    const wordsOf = (names) => new Set(names.flatMap(a => [...atlasTokens(a)]));
+    const arrange = (n) => {
+        // how far a place is from this one: 1 for a room of it, more for deeper ones, last its neighbours; 0 when it is neither
+        const steps = (m) => { if (m === n) return 0; const up = lift(m).indexOf(n); return up >= 0 ? up + 1 : m.parent === n.parent ? 99 : 0; };
+        const kids = n.children.map(id => nodes.get(id)).filter(m => m && !m.stub);
         // a listed line that is only a note ("(Second Floor)", "[LOCKED]", "(none)") is a heading, not a place
-        const picks = (n.nav || []).filter(it => it && atlasSeg(it.name).name).map(it => {
-            const seg = atlasSeg(it.name);
-            let best = null, bs = 0;
-            for (const m of inside) {
-                let s = score(m, seg);
-                if (m.parent === n.id) s += 0.05;
-                if (s > bs) { bs = s; best = m; }
+        const picks = (n.nav || []).filter(it => it && !ATLAS_LABEL_RE.test(it.name)).map(it => {
+            const seg = it.name.split(ATLAS_ARROW).map(atlasSeg).filter(s => s.name).pop();
+            if (!seg) return null;
+            let best = null, bs = 0, bd = 0;
+            for (const m of like(seg)) {
+                const d = steps(m);
+                if (!d) continue;
+                const s = score(m, seg) + (d === 1 ? 0.05 : 0);
+                if (s > bs || (s === bs && d < bd)) { bs = s; bd = d; best = m; }
             }
-            return { it, seg, m: best && bs >= 0.78 ? best : null };
-        });
+            const is = (name, m) => m.alts.some(a => atlasName(a).norm === atlasName(name).norm);
+            if (bs < 1) {
+                // one line for an entry of several places ("Dormitory Buildings 2–4"): the entry's own heading
+                const all = kids.filter(m => m.also && atlasName(m.title).norm === atlasName(seg.name).norm);
+                if (all.length) return { it, seg, m: all[0], more: all.slice(1), note: it.note };
+                // a line over places that have entries of their own ("The West: Asura Kingdom (...)") is a heading, and says where the first one lies
+                const lead = it.note.split(/\s*(?:[(,;]|→|->)|\s+·\s+/)[0], first = atlasName(lead).norm && kids.find(m => is(lead, m));
+                if (first) return { it, seg, m: first, note: it.name };
+            }
+            return { it, seg, m: best && bs >= 0.78 ? best : null, note: it.note };
+        }).filter(Boolean);
         const taken = new Set(picks.filter(p => p.m).map(p => p.m.id));
-        const loose = n.children.map(id => nodes.get(id)).filter(m => m && !m.stub && !taken.has(m.id));
+        const loose = kids.filter(m => !taken.has(m.id));
         const want = new Map();
         for (const p of picks) {
             if (p.m || !loose.length) continue;
@@ -277,28 +444,53 @@ function atlasBuild(entries) {
             if (c.length === 1) { p.cand = c[0]; want.set(c[0].id, (want.get(c[0].id) || 0) + 1); }
         }
         for (const p of picks) if (!p.m && p.cand && want.get(p.cand.id) === 1) p.m = p.cand;
-        // the same room listed twice under two names (a list and its addendum): every word of the one
-        // name is among the entry's names ("The Maids' Rooms" in "The Maids' Quarters (Ram & Rem's Room)")
-        const own = n.children.map(id => nodes.get(id)).filter(m => m && !m.stub);
+        // the same room listed twice under two names (a list and its addendum): every word of the one name is among the entry's names
+        // ("The Maids' Rooms" in "The Maids' Quarters (Ram & Rem's Room)"), or the line says the entry's name ("Roswaal's Office: his personal study")
         for (const p of picks) {
             if (p.m) continue;
-            const words = [...new Set(p.seg.alts.flatMap(a => [...atlasTokens(a)]))];
-            if (!words.length || !words.some(w => w.length >= 4 && !ATLAS_COMMON.has(w))) continue;
-            const c = own.filter(m => { const all = new Set((m.alts || [m.name]).flatMap(a => [...atlasTokens(a)])); return words.every(w => all.has(w)); });
+            const words = wordsOf(p.seg.alts), named = [...words].filter(w => w.length >= 4 && !ATLAS_COMMON.has(w));
+            if (!named.length) continue;
+            const said = new Set([...words, ...atlasTokens(p.it.note)]);
+            const c = kids.filter(m => { const all = wordsOf(m.alts || [m.name]); return [...words].every(w => all.has(w)) || (named.some(w => all.has(w)) && m.alts.some(a => atlasTokens(a).size > 1 && [...atlasTokens(a)].every(w => said.has(w)))); });
             if (c.length === 1) p.m = c[0];
         }
         const ordered = [], notes = {};
-        for (const { it, seg, m } of picks) {
-            if (m) { if (!ordered.includes(m.id)) { ordered.push(m.id); notes[m.id] = it.note; } }
-            else if (!ordered.some(id => score(nodes.get(id), seg) >= 0.8)) {
-                const id = lockKey(`${n.id} > stub ${atlasNorm(it.name)}`);
-                if (!nodes.has(id)) nodes.set(id, { id, name: seg.name, alts: seg.alts, stub: true, parent: n.id, children: [], tier: (n.tier || 0) + 1, kind: '', flags: [], level: null, meta: {}, extra: {}, nav: [], anchors: [], linked: [], summary: it.note, surv: null, keys: [] });
-                ordered.push(id); notes[id] = it.note;
+        for (const { it, seg, m, more, note } of picks) {
+            let at = m;
+            if (m && m.stub) { m.summary = m.summary || it.note; m.tier = m.tier || (n.tier || 0) + 1; }
+            if (m) for (const x of [m, ...(more || [])]) { if (!ordered.includes(x.id)) { ordered.push(x.id); notes[x.id] = note; } }
+            else {
+                at = ordered.map(id => nodes.get(id)).find(x => score(x, seg) >= 0.8);
+                if (!at) {
+                    const id = lockKey(`${n.id} > stub ${atlasNorm(it.name)}`);
+                    at = nodes.get(id);
+                    if (!at) { at = { id, name: seg.name, alts: seg.alts, stub: true, parent: n.id, children: [], tier: (n.tier || 0) + 1, kind: '', flags: [], level: null, meta: {}, extra: {}, nav: [], anchors: [], linked: [], near: [], stage: null, title: '', summary: it.note, surv: null, keys: [] }; nodes.set(id, at); index.add(at); }
+                    ordered.push(id); notes[id] = note;
+                }
             }
+            // what is listed under a listed place lies in it
+            if (it.sub && at.parent === n.id) { at.nav = [...it.sub, ...at.nav.filter(x => !it.sub.includes(x))]; arrange(at); }
         }
         for (const id of n.children) if (!ordered.includes(id)) ordered.push(id);
         n.children = ordered; n.childNotes = notes;
+    };
+    for (const n of [...nodes.values()]) safely(() => arrange(n));
+    // the neighbours each entry names, as places: the one its path means, else the nearest one of that name; a name that fits two equally is left out
+    for (const n of [...nodes.values()]) if (n.near.length) safely(() => {
+        const mine = [n, ...lift(n)], out = new Map();
+        for (const { path, dir } of n.near) {
+            const seg = path[path.length - 1], up = path.slice(0, -1);
+            const rank = like(seg).filter(m => m !== n && score(m, seg) >= 0.86).map(m => {
+                const around = lift(m), near = around.findIndex(p => mine.includes(p));
+                return { m, fit: up.filter(sg => around.some(p => score(p, sg) >= 0.75)).length, s: score(m, seg), far: near < 0 ? 99 : near + mine.indexOf(around[near]) };
+            }).sort((a, b) => b.fit - a.fit || a.far - b.far || b.s - a.s);
+            const [a, b] = rank;
+            if (!a || a.fit < up.length - 1 || (b && b.fit === a.fit && b.far === a.far && b.s === a.s)) continue;
+            if (!out.has(a.m.id) || dir) out.set(a.m.id, dir);
+        }
+        n.links = [...out];
     });
+    if (std) standardSet(std, nodes, stood, true);
     return { nodes, roots, skipped };
 }
 
@@ -320,14 +512,14 @@ function atlasFor(chatId) {
     const p = lorePool.get(chatId);
     if (!p || !Array.isArray(p.entries) || !p.entries.length) return null;
     const c = atlasCache.get(chatId);
-    if (c && c.at === p.at && c.n === p.entries.length) return c.atlas;
+    if (c && c.pool === p) return c.atlas;
     let atlas = null;
     try { atlas = atlasBuild(p.entries); } catch (e) { logW(`[RPG Companion HMS] Could not read the location book: ${e?.message || e}`); }
     if (atlas) {
         atlas.version = `${p.at}-${atlas.nodes.size}`;
         atlas.ix = new Map([...atlas.nodes.keys()].map((id, i) => [id, i]));      // short ids for the panel
     }
-    atlasCache.set(chatId, { at: p.at, n: p.entries.length, atlas });
+    atlasCache.set(chatId, { pool: p, atlas });
     while (atlasCache.size > LORE_POOL_MAX_CHATS) atlasCache.delete(atlasCache.keys().next().value);
     return atlas;
 }
@@ -340,6 +532,7 @@ function atlasSafe(chatId) {
 /** Where the HUD's ◆ location is in the graph: the deepest segment the book knows, and what is past it. */
 function atlasLocate(atlas, segments) {
     if (!atlas || !Array.isArray(segments) || !segments.length) return null;
+    if (!atlas.index) { atlas.index = atlasIndex(); for (const n of atlas.nodes.values()) atlas.index.add(n); }
     let segs = segments.filter(s => !/^\(.*\)$/.test(String(s).trim()));
     // "[In Transit: Lugunica → Vollachia]": on the road, placed at where the trip started
     let transit, after = [];
@@ -350,16 +543,17 @@ function atlasLocate(atlas, segments) {
         after = segs.slice(ti + 1);
         segs = [...segs.slice(0, ti), ...parts.slice(0, 1)];
     }
-    const nodes = [...atlas.nodes.values()];
     const ancestors = (n) => { const out = []; let p = n.parent && atlas.nodes.get(n.parent); while (p) { out.push(p); p = p.parent && atlas.nodes.get(p.parent); } return out; };
     for (let i = segs.length - 1; i >= 0; i--) {
         let best = null, bs = 0;
-        for (const n of nodes) {
-            const s = Math.max(...(n.alts || [n.name]).map(a => atlasSim(segs[i], a)), ...(n.keys || []).map(k => 0.95 * atlasSim(segs[i], k)));
-            if (s < 0.75) continue;
+        // on a standard map an everyday name ("The Kitchen") is the one of the place the story is in; where that is not known, it is none of the list's
+        const std = !!atlas.standard, plain = std && standardPlain(segs[i], true), narrow = plain && standardPlain(segs[i]), from = plain && i ? atlasLocate(atlas, segs.slice(0, i)) : null, came = from && atlas.nodes.get(from.id);
+        for (const n of atlas.index.find([segs[i]])) {
+            const s = atlasScore(n, [segs[i]]);
+            if (s < 0.75 || (plain && (narrow || n.tier >= 4) && (came ? !standardOnWay(atlas.nodes, came, n) : n.std !== undefined))) continue;
             // agreement with the HUD's earlier segments breaks ties ("The Library" of the school, not of the ship)
             const anc = ancestors(n);
-            const agree = segs.slice(0, i).filter(sg => anc.some(a => Math.max(...(a.alts || [a.name]).map(x => atlasSim(sg, x)), ...(a.keys || []).map(k => atlasSim(sg, k))) >= 0.75)).length;
+            const agree = segs.slice(0, i).map(sg => Math.max(0, ...anc.map(a => atlasScore(a, [sg])))).filter(v => v >= 0.75).reduce((sum, v) => sum + (std ? v : 1), 0);      // a standard map has places with names much alike: how well each fits counts
             const score = s + agree * 0.1 - (n.generic ? 0.05 : 0) - (n.stub ? 0.1 : 0);
             if (score > bs) { bs = score; best = n; }
         }
@@ -368,32 +562,47 @@ function atlasLocate(atlas, segments) {
     return null;
 }
 
-/** The small part every panel state carries: where you are in the book, and the book's version. */
-function atlasHereInfo(chatId, hud) {
-    const atlas = atlasFor(chatId);
+/** The places the map bank has a drawing of, as { atlas index: bank key }. */
+function atlasMaps(atlas, hud) {
+    const maps = {};
+    try {
+        if (hud && mapBank) for (const r of mapBankList(hud)) {
+            const e = mapBank.rooms[r.key];
+            const at = e && Array.isArray(e.path) ? atlasLocate(atlas, e.path) : null;
+            if (at && !at.past.length && at.transit === undefined) maps[atlas.ix.get(at.id)] = r.key;
+        }
+    } catch { return {}; }
+    return maps;
+}
+
+/** The small part every panel state carries: where you are in the book, the saved maps, and the book's version. */
+function atlasHereInfo(atlas, hud) {
     if (!atlas) return null;
     const here = hud && hud.location ? atlasLocate(atlas, hud.location) : null;
     const trail = [];
     let n = here ? atlas.nodes.get(here.id) : null;
     while (n) { trail.unshift({ id: atlas.ix.get(n.id), name: n.name }); n = n.parent && atlas.nodes.get(n.parent); }
     const cur = here ? atlas.nodes.get(here.id) : null;
-    return { version: atlas.version, count: atlas.nodes.size, skipped: atlas.skipped || 0, here: here ? { id: atlas.ix.get(here.id), past: here.past, transit: here.transit } : null, trail,
+    return { version: atlas.version, count: atlas.nodes.size, skipped: atlas.skipped || 0, here: here ? { id: atlas.ix.get(here.id), past: here.past, transit: here.transit } : null, trail, maps: atlasMaps(atlas, hud),
         surv: cur && cur.surv ? { level: cur.surv.level, label: ATLAS_SURV_LABEL[cur.surv.level] || '' } : null };
 }
 
 const ATLAS_SURV_LABEL = { full: 'covered, no blind spot', watched: 'watched', partial: 'blind spots', blind: 'no cameras', unknown: 'see notes' };
 
-/** The whole graph for the Atlas card (sent when asked, not with every state). */
+/** The whole graph for the Map card (sent when asked, not with every state). */
 function atlasPayload(atlas, here) {
     const X = (id) => (id === null || id === undefined ? null : atlas.ix.get(id));
     const nodes = [...atlas.nodes.values()].map(n => ({
         id: X(n.id), name: n.name, parent: X(n.parent), children: n.children.map(X), tier: n.tier, kind: n.kind, flags: n.flags, level: n.level, generic: !!n.generic, stub: !!n.stub,
         summary: n.summary || '', surv: n.surv ? { level: n.surv.level, text: n.surv.text || '' } : null,
         meta: Object.fromEntries([...Object.entries(n.meta || {}).filter(([k]) => k !== 'SURVEILLANCE'), ...Object.entries(n.extra || {})].slice(0, 6).map(([k, v]) => [k, v || ''])),
+        near: (n.links || []).map(([id, dir]) => (dir ? [X(id), dir] : [X(id)])), stage: n.stage || null, also: (n.also || []).map(X), ground: n.ground || null, floor: (n.level && bldFloorOf(n.level)) ?? n.floor ?? null,
         anchors: (n.anchors || []).slice(0, 8).map(a => ({ name: a.name, note: a.note || '' })), linked: (n.linked || []).slice(0, 6).map(a => a.name),
-        notes: Object.fromEntries(Object.entries(n.childNotes || {}).map(([k, v]) => [X(k), v || '']))
+        notes: Object.fromEntries(Object.entries(n.childNotes || {}).map(([k, v]) => [X(k), v || ''])),
+        // a place of the standard map: what the drawing goes by (082), and whether the chat's book says something about it
+        ...(n.row ? { std: { sign: n.row.sign, pic: n.row.pic, ...(n.row.way ? { way: n.row.way } : {}), ...(n.row.as ? { as: n.row.as } : {}), ...(n.row.at ? { at: n.row.at } : {}) }, said: !!n.said } : {})
     }));
-    return { version: atlas.version, roots: atlas.roots.map(X), nodes, here: here ? { id: X(here.id), past: here.past, transit: here.transit } : null };
+    return { version: atlas.version, ...(atlas.standard ? { standard: atlas.standard } : {}), roots: atlas.roots.map(X), nodes, here: here ? { id: X(here.id), past: here.past, transit: here.transit } : null };
 }
 
 /** What a model needs to draw a room the first time: the book's own walls, anchors and ways out. */
@@ -437,11 +646,10 @@ const POS_FIGHT_WORDS_RE = /\b(attack(s|ed)?|strike|stab|slash|swing at|parry|do
 const POS_SIDES = ['you', 'ally', 'foe', 'other'];
 const ROOM_MAX = 60;
 
-let reqChatNow = null;             // the chat whose request is being built (set by hmsRequestParts)
-/** The chat a message list belongs to. */
+/** The chat a message list belongs to: the id its messages carry, or the chat they were read from (chatApi, 050); never "the chat being worked on now" (H2B-5). */
 function chatIdOf(chat) {
-    const m = (chat || []).find(x => x && (x.chat_id || x.chatId));
-    return (m && (m.chat_id || m.chatId)) || reqChatNow || sheetChatNow || null;
+    for (const m of chat || []) { const id = m && (m.chat_id || m.chatId || msgChat.get(m)); if (id) return id; }
+    return null;
 }
 
 function posCfg() {
@@ -497,7 +705,7 @@ function mapBankPut(hud, room, chatId, replace = false) {
     if (!mapBank || !room || !posCfg().bank) return false;
     const k = mapBankKey(hud);
     if (!k || (mapBank.rooms[k] && !replace)) return false;
-    let wid = null; try { wid = worldOf(worldLines(hud)); } catch { wid = null; }
+    let wid = null; try { wid = hudWorld(hud); } catch { wid = null; }
     mapBank.rooms[k] = { room: { ...room, at: undefined }, world: hud.location[0], wid, path: hud.location.slice(0, 12), at: Date.now(), chat: chatId || null };
     const keys = Object.keys(mapBank.rooms);
     if (keys.length > MAP_BANK_MAX) for (const x of keys.sort((a, b) => (mapBank.rooms[a].at || 0) - (mapBank.rooms[b].at || 0)).slice(0, keys.length - MAP_BANK_MAX)) delete mapBank.rooms[x];
@@ -514,6 +722,76 @@ function mapBankList(hud) {
         key: k, name: (e.room && e.room.name) || (e.path || []).slice(-1)[0] || 'a room', place: (e.path || []).filter(x => !/^\(/.test(x)).slice(-2).join(' \u203A '),
         w: e.room ? e.room.w : null, h: e.room ? e.room.h : null, at: e.at || null, here: k === here
     })).sort((a, b) => (b.here - a.here) || String(a.place).localeCompare(String(b.place)));
+}
+
+// ── Edit layout (Design 3, C4): a floor plan's rooms as you set them, for the whole world, beside the bank's rooms ──
+// mapbank.json `plans: { "<world>|<map id>": { at, rooms: { "<room id>": { name?, box?, z?, h?, doors?, windows?, added?, at } } } }`.
+// A field left out keeps the story's value; doors and windows given replace the room's (160 planFold spaces them along their wall);
+// an `added` room exists only here. The test zone keeps its own in memory, per run of it (a Start begins with none), so a demo never
+// changes a real world's plan. Over the caps the oldest edits go (`at`, the save time), added rooms like the others.
+const MAP_BANK_PLANS_MAX = 200, MAP_BANK_PLAN_ROOMS_MAX = 200;
+const mapBankDemo = new WeakMap();               // the test zone's run (050 `sandbox`) -> its own bank
+/** One part of the bank: its `plans` or `lands` (081). With `write`, null when there is nothing to write to. */
+function mapBankPart(chatId, part, write = false) {
+    if (chatId === SANDBOX_ID && sandbox && !mapBankDemo.has(sandbox)) mapBankDemo.set(sandbox, {});
+    const bank = chatId === SANDBOX_ID ? sandbox && mapBankDemo.get(sandbox) : mapBank;
+    if (!bank) return write ? null : {};
+    if (!isPlainObject(bank[part])) { if (!write) return {}; bank[part] = {}; }
+    return bank[part];
+}
+const mapBankPlans = (chatId, write = false) => mapBankPart(chatId, 'plans', write);
+/** The world's layout of one map (its rooms by id), or null. */
+function mapBankPlanGet(chatId, world, map) {
+    const e = world && map ? mapBankPlans(chatId)[`${world}|${map}`] : null;
+    return isPlainObject(e) && isPlainObject(e.rooms) && Object.keys(e.rooms).length ? e.rooms : null;
+}
+/** What Edit layout may store for a room: the fields the contract names, each checked; null when nothing is left. */
+function mapBankLayoutClean(set) {
+    if (!isPlainObject(set)) return null;
+    const out = {};
+    const name = immText(set.name, 60);
+    if (name) out.name = name;
+    // a place on the plan: its north-west corner (any number, as the story's boxes), the far corner beyond it (a size above 0)
+    const b = Array.isArray(set.box) && set.box.length === 4 && set.box.every(v => typeof v === 'number' && Number.isFinite(v)) ? set.box : null;
+    const box = b && b[2] > b[0] && b[3] > b[1] ? planBox(b) : null;
+    if (box) out.box = box;
+    if (Number.isInteger(set.z) && Math.abs(set.z) < 100) out.z = set.z;
+    const h = planNum(set.h);
+    if (h !== null && h > 0 && h < 500) out.h = h;
+    const wall = (v) => ['N', 'E', 'S', 'W'].includes(v) ? v : null;
+    if (Array.isArray(set.doors)) out.doors = set.doors.filter(isPlainObject).map(d => ({ dir: wall(d.dir), to: d.to === 'outside' ? 'outside' : planId(d.to) })).filter(d => d.dir && d.to).slice(0, 16);
+    if (Array.isArray(set.windows)) out.windows = set.windows.filter(isPlainObject).map(w => ({ side: wall(w.side) })).filter(w => w.side).slice(0, 16);
+    return Object.keys(out).length ? out : null;
+}
+/** Save one room's layout (merged over what the world had for it). False when nothing could be kept. */
+function mapBankLayoutSet(chatId, world, map, room, set, added = false) {
+    const id = planId(room), m = planId(map) || (map === '_' ? '_' : ''), clean = mapBankLayoutClean(set);
+    const plans = mapBankPlans(chatId, true);
+    if (!plans || !world || !m || !id || !clean) return false;
+    const k = `${world}|${m}`;
+    const e = isPlainObject(plans[k]) && isPlainObject(plans[k].rooms) ? plans[k] : (plans[k] = { at: 0, rooms: {} });
+    const old = isPlainObject(e.rooms[id]) ? e.rooms[id] : {};
+    if (added && !old.added && !(clean.name && clean.box)) return false;          // a new room needs its name and its place
+    e.rooms[id] = { ...old, ...clean, ...(added || old.added ? { added: true } : {}), at: Date.now() };
+    e.at = Date.now();
+    const ids = Object.keys(e.rooms);
+    if (ids.length > MAP_BANK_PLAN_ROOMS_MAX) for (const x of ids.sort((a, b) => (e.rooms[a].at || 0) - (e.rooms[b].at || 0)).slice(0, ids.length - MAP_BANK_PLAN_ROOMS_MAX)) delete e.rooms[x];
+    const ks = Object.keys(plans);
+    if (ks.length > MAP_BANK_PLANS_MAX) for (const x of ks.sort((a, b) => (plans[a].at || 0) - (plans[b].at || 0)).slice(0, ks.length - MAP_BANK_PLANS_MAX)) delete plans[x];
+    if (chatId !== SANDBOX_ID) mapBankSaveSoon();
+    return true;
+}
+/** Drop the world's layout of one room (back to the story's), or of the whole map. How many rooms went. */
+function mapBankLayoutReset(chatId, world, map, room = null) {
+    const plans = mapBankPlans(chatId, true), m = planId(map) || (map === '_' ? '_' : '');
+    if (!plans || !world || !m) return 0;
+    const k = `${world}|${m}`, e = plans[k];
+    if (!isPlainObject(e) || !isPlainObject(e.rooms)) return 0;
+    let n = 0;
+    if (room === null || room === undefined) { n = Object.keys(e.rooms).length; delete plans[k]; }
+    else { const id = planId(room); if (id && e.rooms[id]) { delete e.rooms[id]; n = 1; } if (!Object.keys(e.rooms).length) delete plans[k]; }
+    if (n && chatId !== SANDBOX_ID) mapBankSaveSoon();
+    return n;
 }
 
 /** Whether this reply is asked where everyone stands. */
@@ -586,27 +864,31 @@ function posLatest(chat, key) {
     return null;
 }
 
-/** The part of the side-panel request that asks where everyone stands. */
-function posRequest(chat, st, userName) {
-    if (!posWanted(chat, st)) return null;
+/**
+ * The part of the side-panel request that asks where everyone stands (Prompt 1, P2): `json` and `rules` are the side-panel rules (the
+ * same every turn: "room" and "pos" both), `keys` what this reply asks ("room" only while the room is not drawn yet), `lines` this
+ * reply's facts. Not asked now: null, or with `opt.keep` (the chat used it before, option C) the rules alone.
+ */
+function posRequest(chat, st, userName, opt = {}) {
+    const json = '"room": {"name": "…", "w": 12, "h": 16, "floor": 0, "features": [{"name": "fireplace", "x": 5, "y": 0, "w": 2, "h": 1}], "exits": [{"to": "where it leads", "side": "N|E|S|W", "at": 6}]}, "pos": [{"name": "…", "x": 0, "y": 0, "side": "you|ally|foe|other", "note": "a few words"}]';
+    const rules = `"room": the place ${userName} is in, given only when the request asks for it, in squares of about 1.5 m (5 ft), x east and y south from the north-west corner: its size, furniture and ways out from the location's lorebook entry when you have one, else from the story; only what matters for moving, at most ${limitWord(limitOf('positions.maxFeatures'))} features. A window lies along its wall and is drawn into it. Sizes in squares: a bed 1x2 (a double 2x2), a couch or bench 2x1, a desk, chair, shelf, cabinet, pillar or statue 1x1, a fireplace 2x1. "floor" is the storey: 0 ground, 1 up, -1 below.`
+        + `\n"pos": where everyone in the scene stands at the end of the reply, ${userName} included (side "you"), in those squares; people move only as far as the story moved them; "note" says how they stand or what they hold.`;
+    if (!posWanted(chat, st)) return opt.keep && posCfg().mode !== 'off' ? { json, rules, keys: [], lines: [], asked: false } : null;
     const tl = hmsTimeline(chat);
     const hud = tl.length ? tl[tl.length - 1].hud : null;
     const key = posRoomKey(hud);
     // this chat's own copy first (the room as it is now), then the bank: a place is drawn once
     const room = (key && isPlainObject(st && st.rooms) ? st.rooms[key] : null) || mapBankGet(hud);
-    const json = [];
-    if (!room) json.push('"room": {"name": "…", "w": 12, "h": 16, "floor": 0, "features": [{"name": "fireplace", "x": 5, "y": 0, "w": 2, "h": 1}], "exits": [{"to": "where it leads", "side": "N|E|S|W", "at": 6}]}');
-    json.push('"pos": [{"name": "…", "x": 0, "y": 0, "side": "you|ally|foe|other", "note": "a few words"}]');
     const last = posLatest(chat, key);
     let brief = null, bld = null;
     if (!room && hud && hud.location && chatIdOf(chat)) { try { const at = atlasFor(chatIdOf(chat)); brief = at ? atlasRoomBrief(at, atlasLocate(at, hud.location)) : null; } catch { brief = null; } }
     if (!room) { try { bld = bldKnownNames(st, hud, chatIdOf(chat)); } catch { bld = null; } }
-    let rules = room
-        ? `The map: ${roomSummary(room)} (squares of about 1.5 m, x east, y south, from the north-west corner). Add "room" again only if ${userName} went somewhere else or the room itself changed (a wall broke, a table went over).`
-        : `"room" is the place ${userName} is in, as squares of about 1.5 m (5 ft): x runs east and y south from the north-west corner. ${brief ? `Draw it from the location book: ${brief}` : 'Take its size, furniture and ways out from the location\'s lorebook entry when one is in your context, otherwise from the story;'} Only what matters for moving around, at most 12 features. A window lies along its wall (x 0 or w-1, y 0 or h-1) and is drawn into the wall. Sizes in squares: a bed 1x2 (a double 2x2), a couch or bench 2x1, a desk, chair, shelf or cabinet 1x1, a fireplace 2x1, a pillar or statue 1x1. "floor" is the storey: 0 ground, 1 one up, -1 below.${bld && bld.names.length ? ` Rooms of ${bld.building} already drawn: ${bld.names.join(', ')}. An exit that leads into one of them names it exactly in "to".` : ''}`;
-    rules += ` "pos" is where everyone in the scene stands at the end of this reply, ${userName} included (side "you"), in those squares; people move only as far as the story moved them, and "note" says how they stand or what they hold.`;
-    if (last) rules += ` Positions before this reply: ${last.map(p => `${p.name} ${p.x},${p.y}`).join('; ')}.`;
-    return { json: json.join(', '), rules };
+    const lines = [];
+    if (room) lines.push(`The map: ${roomSummary(room)}.`);
+    if (brief) lines.push(`Draw the room from the location book: ${brief}`);
+    if (bld && bld.names.length) lines.push(`Rooms of ${bld.building} already drawn: ${bld.names.join(', ')}; an exit into one of them names it exactly in "to".`);
+    if (last) lines.push(`Positions before this reply: ${last.map(p => `${p.name} ${p.x},${p.y}`).join('; ')}.`);
+    return { json, rules, keys: room ? ['pos'] : ['room', 'pos'], lines, asked: true };
 }
 
 // ── drawing ──
@@ -838,7 +1120,7 @@ function hmsMapPanel(chat, st, force = false) {
         const room = (d.posRoom && isPlainObject(st.rooms) && st.rooms[d.posRoom]) || d.room || null;
         // the same colours as the map under the reply: the world's card theme
         let vars = '';
-        try { const tl = hmsTimeline(chat); const hud = tl.length ? tl[tl.length - 1].hud : null; vars = hudCardVars(hud ? worldOf(worldLines(hud)) : null, chatDisplayCfg()); } catch { vars = ''; }
+        try { const tl = hmsTimeline(chat); const hud = tl.length ? tl[tl.length - 1].hud : null; vars = hudCardVars(hud ? hudWorld(hud) : null, chatDisplayCfg()); } catch { vars = ''; }
         return { svg: roomSvg(room, d.pos, true), name: room && room.name || null, pos: d.pos, latest: i === msgs.length - 1, vars };
     }
     return null;
@@ -1113,7 +1395,7 @@ function hmsBuildingsPanel(chatId, chat, st, fold = null, want = null) {
     if (fold) for (const a of fold.agendas.values()) {
         if (!a.where || people.some(q => lockKey(q.name) === a.key || (q.name && lockKey(q.name).split(/\s+/)[0] === a.key.split(/\s+/)[0]))) continue;
         const { best, bs } = bldRoomFor(a.where, pick.rooms);
-        if (best && bs >= 0.75) people.push({ name: a.name, side: 'other', rkey: best.rkey, note: a.doing || null });
+        if (best && bs >= 0.75) people.push({ name: a.name, side: 'other', rkey: best.rkey, note: a.doing && fold.guards.open(a.doing, [a.name], a.msgId) ? a.doing : null });
     }
     const floors = new Map();
     for (const r of pick.rooms) { const z = r.info.floor; if (!floors.has(z)) floors.set(z, { z, label: r.info.flabel || null, rooms: [] }); const f = floors.get(z); f.rooms.push(r); if (!f.label && r.info.flabel) f.label = r.info.flabel; }
@@ -1124,7 +1406,7 @@ function hmsBuildingsPanel(chatId, chat, st, fold = null, want = null) {
             people: people.filter(q => f.rooms.some(r => r.rkey === q.rkey)).map(q => ({ name: q.name, room: (f.rooms.find(r => r.rkey === q.rkey) || {}).info?.room || null, side: q.side })) };
     });
     let vars = '';
-    try { vars = hudCardVars(worldOf(worldLines(hud)), chatDisplayCfg()); } catch { vars = ''; }
+    try { vars = hudCardVars(hudWorld(hud), chatDisplayCfg()); } catch { vars = ''; }
     return { name: pick.name, key: pick.key, here: !!(hereInfo && pick.key === hereInfo.key), floors: fl, vars,
         others: list.filter(g => g !== pick).map(g => ({ key: g.key, name: g.name, rooms: g.rooms.length })).slice(0, 12) };
 }
@@ -1146,7 +1428,7 @@ function hmsNowPanel(chat) {
     const tm = line.match(/\b(\d{1,2}):(\d{2})\b/);
     if (!tm) return null;
     const part = (line.match(/\b\d{1,2}:\d{2}\s*\(([^)]{2,24})\)/) || [])[1] || null;
-    const dayM = top.join(' | ').match(/\bDay:?\s*(\d{1,5})\b/i);
+    const day = hudDay(top.join(' | '), /\bDay:?\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d{1,5}\b)/i);
     const dateM = line.match(/\b(?:\d{1,2}\s+)?(?:January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+\d{1,2}(?!\d))?(?:,?\s+\d{4})?/i);
     let elapsed = null;
     if (tl.length > 1) { const p = hmsClock(tl[tl.length - 2].hud); if (p) { let d = c.minutes - p.minutes; if (!c.dated && d < 0) d += 1440; if (d >= 0 && d < 60 * 1440) elapsed = d; } }
@@ -1174,15 +1456,15 @@ function hmsNowPanel(chat) {
         if (pt) prevTempC = nowTempC(pt[1], pt[2]);
     }
     let world = null;
-    try { world = worldOf(worldLines(cur.hud)); } catch { world = null; }
+    try { world = hudWorld(cur.hud); } catch { world = null; }
     const sky = nowSky(dateM ? dateM[0] : null, season, world);
-    return { minute: (Number(tm[1]) % 24) * 60 + Number(tm[2]), time: `${String(Number(tm[1]) % 24).padStart(2, '0')}:${tm[2]}`, part, day: dayM ? Number(dayM[1]) : null, date: dateM ? dateM[0].trim() : null, elapsed,
+    return { minute: (Number(tm[1]) % 24) * 60 + Number(tm[2]), time: `${String(Number(tm[1]) % 24).padStart(2, '0')}:${tm[2]}`, part, day: day ? Number(day) : null, date: dateM ? dateM[0].trim() : null, elapsed,
         season, weather: wm ? nowWeatherWords(wm[1]) : null, tempC,
         weatherLine: wl ? wl[1].trim() : null, prevWeather, prevTempC, sun: sky.sun, moon: sky.moon, weekday: sky.weekday };
 }
 
 // Where each world stands on the globe, for the length of its days (a fantasy world gets a temperate 45°)
-const WORLD_LAT = { cote: 35.6, potter: 56.8, scp: 70.2, skyrim: 61, darksouls: 50, mushoku: 45, rezero: 45, overlord: 45, undertale: 45 };
+const WORLD_LAT = { cote: 35.6, potter: 56.8, scp: 70.2, skyrim: 61, darksouls: 50, mushoku: 45, rezero: 45, overlord: 45, undertale: 45, tensura: 45 };
 const SKY_MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const MOON_NAMES = [['New moon', '\uD83C\uDF11'], ['Waxing crescent', '\uD83C\uDF12'], ['First quarter', '\uD83C\uDF13'], ['Waxing gibbous', '\uD83C\uDF14'], ['Full moon', '\uD83C\uDF15'], ['Waning gibbous', '\uD83C\uDF16'], ['Last quarter', '\uD83C\uDF17'], ['Waning crescent', '\uD83C\uDF18']];
 /** Sunrise and sunset for the date (or the middle of the season), at the world's latitude, in local sun time; the moon and the weekday when the date has a year. */

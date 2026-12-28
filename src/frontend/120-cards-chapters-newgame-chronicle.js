@@ -59,15 +59,66 @@
                 h('span', { class: 'rpgc-note' }, 'Built from the HUD (place, time, weather) and the people in the scene. Paste it into any image tool. No tokens.')));
     }
 
+    // The category words of the Move picker, in the order the Inventory lists them (backend INV_KINDS and Other).
+    const INV_CATS = [['weapon', 'Weapons'], ['armour', 'Armour'], ['magic', 'Magic'], ['medical', 'Medical'], ['food', 'Food and drink'], ['tools', 'Tools'], ['clothes', 'Clothes'], ['money', 'Money'], ['other', 'Other']];
+    // The id of an item or a spell in its card: its name's lock key as a plain word (so what is open follows the thing across a push that
+    // reorders or adds things, not its place in the list); two names that read the same way get their lock key's hash too.
+    const idSlug = (name) => lockKey(name).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+    const idHash = (name) => { let n = 0x811c9dc5; for (const c of lockKey(name)) { n ^= c.codePointAt(0); n = Math.imul(n, 0x01000193) >>> 0; } return n.toString(36); };
+    function idsOf(prefix, names) {
+        const count = new Map();
+        for (const n of names) count.set(idSlug(n), (count.get(idSlug(n)) || 0) + 1);
+        return names.map(n => { const s = idSlug(n); return !s ? `${prefix}_${idHash(n)}` : count.get(s) > 1 ? `${s}_${idHash(n)}` : s; });
+    }
+    // The On you card (Design 3, C2 and C3): each item is a chip that opens where it came from, and from there moves to another
+    // category. One open at a time (trustGet), the move and its Undo through the shared helpers (035).
     function renderOnYou() {
-        const I = state.hms && state.hms.inventory;
-        if (!I || S()?.showOnYou === false) return null;
+        const I = state.hms && state.hms.inventory, P = state.hms && state.hms.purse;       // P: money by hand, where the HUD has none
+        if ((!I && !P) || S()?.showOnYou === false) return null;
+        const card = 'inventory', open = trustGet(card), replyN = state.hms.replyN;
+        const E = pEsc;
+        const items = new Map();
+        const all = (I ? I.groups : []).flatMap(g => g.items), allIds = idsOf('item', all.map(x => x.name));
+        const idFor = new Map(all.map((it, i) => [it, allIds[i]]));
+        const words = (to) => (INV_CATS.find(([k]) => k === to) || [to, String(to)])[1];
+        const ref = (id, it) => ({ id, name: it.name, kind: 'item', key: lockKey(it.name), cur: it.kind, label: words });
         const out = [];
-        if (I.money && I.money.length) out.push(h('div', { class: 'rpgc-row rpgc-invmoney' }, ...I.money.map(m => h('span', { class: 'rpgc-chip' }, `\uD83E\uDE99 ${m.name}: ${m.value}`))));
-        for (const g of I.groups) out.push(h('div', { class: 'rpgc-invgroup' }, h('h5', null, `${INV_ICON[g.key] || ''} ${g.name}`),
-            h('div', { class: 'rpgc-chips' }, ...g.items.map(it => h('span', { class: 'rpgc-chip', title: [it.note, it.src === 'hud' ? 'from the HUD' : 'kept by you'].filter(Boolean).join(' \u00B7 ') }, it.name, it.qty ? h('b', null, ` \u00D7${it.qty}`) : null, it.note ? h('small', null, ` (${it.note})`) : null)))));
+        if (P) out.push(renderPurseRow(P));
+        if (I && I.money && I.money.length) out.push(h('div', { class: 'rpgc-row rpgc-invmoney' }, ...I.money.map(m => h('span', { class: 'rpgc-chip' }, `\uD83E\uDE99 ${m.name}: ${m.value}`))));
+        let total = 0;
+        const groups = (I ? I.groups : []).map(g => {
+            const rows = g.items.map(it => { const id = idFor.get(it); items.set(id, it); return { id, it }; });
+            total += rows.length;
+            const chips = rows.map(({ id, it }) => `<button class="rpgc-chip rpgc-srcchip${open && open.id === id && open.what !== 'moved' ? ' on' : ''}" ${srcBtnAttrs({ id, name: it.name }, !!open && open.id === id && open.what !== 'moved')}>${E(it.name)}${it.qty ? `<b>${E(` \u00D7${it.qty}`)}</b>` : ''}${it.note ? `<small>${E(` (${it.note})`)}</small>` : ''}${it.moved ? `<span class="mv" aria-hidden="true">${hudIcon('src-you', 16)}</span>` : ''}</button>`).join('');
+            const mine = open && rows.find(r => r.id === open.id);
+            let more = '';
+            if (mine && open.what === 'src') more = srcPopHtml({ id: mine.id, name: mine.it.name }, mine.it.prov, { replyN, moved: mine.it.moved, canMove: true, moveLabel: MOVE_TITLE.item, previewOpen: !!open.preview });
+            else if (mine && open.what === 'move') more = moveHtml({ kind: 'item', name: mine.it.name, cur: mine.it.kind, groups: [{ opts: INV_CATS.map(([id, label]) => ({ id, label })) }] });
+            else if (mine && open.what === 'moved') more = movedHtml(open.moved);
+            const box = h('div', { class: 'rpgc-invgroup' });
+            box.innerHTML = `<h5>${E(`${INV_ICON[g.key] || ''} ${g.name}`)}</h5><div class="rpgc-chips">${chips}</div>${more}`;
+            return box;
+        });
+        out.push(...groups);
         out.push(h('p', { class: 'rpgc-note' }, 'Read from the HUD\u2019s own lines (Inventory, Items, Equipment, Weapons, Pockets, Gold): no tokens. The Body card\u2019s Treat tray uses the same list.'));
-        return section('inventory', 'On you', state.open, `${I.count} item${I.count === 1 ? '' : 's'}`, ...out);
+        const sec = section('inventory', 'On you', state.open, I ? `${total} item${total === 1 ? '' : 's'}` : null, ...out);
+        sec.addEventListener('click', (ev) => {
+            const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-t4act], button[data-t4src]') : null;
+            if (!btn || !sec.contains(btn)) return;
+            const now = trustGet(card), id = btn.dataset.t4src || (now && now.id), it = items.get(id);
+            trustAct(card, btn, it ? ref(id, it) : null);
+        });
+        trustAfter(sec, card);
+        return sec;
+    }
+
+    // PRM-17 (Prompt 1, P5): the last reply's block left out who is here, or the minds, so the card shows the reading before it. One note each at
+    // the top of the card (hms.leftOut, read by the backend when the state is built; nothing is stored). Returns [] or the notes.
+    function renderLeftOutNotes() {
+        const lo = (state.hms && state.hms.leftOut) || null;
+        if (!lo) return [];
+        return [lo.characters ? h('p', { class: 'rpgc-note' }, 'The last reply\'s block left out who is here; this is the reading before it.') : null,
+            lo.minds ? h('p', { class: 'rpgc-note' }, 'The last reply\'s block left out the minds; this is the reading before it.') : null].filter(Boolean);
     }
 
     function renderPeopleAll() {
@@ -156,6 +207,7 @@
         const layout = rc.layout || (r && r.layout) || 'cards';
         const out = [h('div', { class: 'rpgc-row rpgc-filters', role: 'group', 'aria-label': 'Show' },
             [['all', 'All'], ['here', 'Here'], ['party', 'Party'], ['foes', 'Against you']].map(([k, l]) => h('button', { class: 'rpgc-btn' + (k === f ? ' primary' : ''), 'aria-pressed': k === f ? 'true' : 'false', onclick: () => { state.peopleFilter = k; render(); } }, l)))];
+        out.unshift(...renderPeopleNote(), ...renderLeftOutNotes());   // Design 3, C1 (task 88): the folded info note, at the top of the card
         if (partyOn && !s.hmsCompanion && hmsOn()) out.push(h('p', { class: 'rpgc-note' }, 'Party readings ride on the side-panel block, which is switched off. Turn it on in Settings \u2192 HMS engine.'));
         if (gateInfo && gateInfo.pending) out.push(h('p', { class: 'rpgc-gatewait', role: 'status' }, `\uD83D\uDDDD\uFE0F ${gateInfo.pending} reported gate${gateInfo.pending === 1 ? '' : 's'} waiting for your Accept or Dismiss, on the card${gateInfo.pending === 1 ? '' : 's'} below.`));
         if (!all.length) out.push(h('p', { class: 'rpgc-note' }, 'Everyone you deal with shows up here: who is in the scene, how they feel about you, and \u2014 for your party \u2014 their mood, needs and the states their card names.'));
@@ -190,6 +242,27 @@
         return sec;
     }
 
+    // The HUD icons of the status and effects chips (Body & Health 2, B10 and B11; 012-icons.js). hudIconEl: an icon as an element, null for an id
+    // with no icon (the chip then keeps its emoji or its plain text). hudEffectIcon: the icon id of an effect named in words ("Stunned", "Heavy
+    // bleeding", "Consumption"): an icon's own id or status label first, then the illness and wound-state word list (HUD_LEX).
+    function hudIconEl(id, size) {
+        const svg = id ? hudIcon(id, size || 16) : '';
+        if (!svg) return null;
+        const t = document.createElement('template');
+        t.innerHTML = svg;
+        return t.content.firstChild;
+    }
+    function hudEffectIcon(name) {
+        const n = String(name || '').trim().toLowerCase();
+        if (!n) return null;
+        const id = n.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        if (HUD_ICONS[id]) return id;
+        const kinds = (state.hms && state.hms.statuses && state.hms.statuses.kinds) || [];
+        const k = kinds.find(q => String(q.label).toLowerCase() === n || q.key === id.replace(/-/g, '_'));
+        if (k && HUD_ICONS[k.key]) return k.key;
+        const lx = hudLex(n);
+        return lx ? lx[2] : null;
+    }
     // a person's status badges, and setting one by hand
     function npcStatusRow(x) {
         const sp = x.status;
@@ -202,7 +275,13 @@
             ...['body', 'free', 'mind'].map(g => h('optgroup', { label: { body: 'Body', free: 'Where they are', mind: 'Mind and magic' }[g] }, ...kinds.filter(k => k.group === g).map(k => h('option', { value: k.key }, `${k.emoji} ${k.label}`)))));
         sel.value = sp && sp.list.length === 1 ? sp.list[0].key : '';
         return h('div', { class: 'rpgc-npcst' },
-            ...(sp ? sp.list.map(q => h('span', { class: `rpgc-chip st-${q.group}${q.late ? ' hot' : ''}`, title: sp.note || null }, `${q.emoji} ${q.label}${q.until != null ? (q.late ? ' \u00B7 time is up' : ` \u00B7 until ${hm(q.until)}`) : ''}`)) : []),
+            ...(sp ? sp.list.map(q => {
+                // B11: a sick person whose note names an illness ("consumption") shows that illness's icon and label, and keeps "Sick" in the title
+                const lx = q.key === 'sick' && sp.note ? hudLex(sp.note) : null;
+                const ic = hudIconEl(lx ? lx[2] : q.key, 16), label = lx ? lx[1] : q.label;
+                const tail = `${label}${q.until != null ? (q.late ? ' \u00B7 time is up' : ` \u00B7 until ${hm(q.until)}`) : ''}`;
+                return h('span', { class: `rpgc-chip st-${q.group}${q.late ? ' hot' : ''}`, title: lx ? `${q.label}: ${sp.note}` : sp.note || null }, ic ? [ic, ` ${tail}`] : `${q.emoji} ${tail}`);
+            }) : []),
             sp && sp.note ? h('small', null, sp.note) : null,
             open ? sel : h('button', { class: 'rpgc-mini', title: 'Set a status by hand (asleep, out cold, dead, tied up, missing\u2026)', onclick: () => { state.npcEdit = x.name; render(); } }, sp ? 'Change' : '+ status'));
     }
@@ -216,20 +295,26 @@
         const b = npcBodyOf(x.name);
         if (!b) return null;
         const q0 = hlQuad, s0 = hlSlime;
-        hlQuad = false; hlSlime = false;
+        // H2B-31: their body plan sets the zone names: forelegs and paws on a beast or a dragon; a centaur keeps its person's arms, a slime has one body
+        const plan = b.H.bio && b.H.bio.plan;
+        hlQuad = plan === 'beast' || plan === 'dragon'; hlSlime = plan === 'slime';
         let svg = '';
-        try { svg = hlBodySvg({ ...b.H, locks: b.H.locks || [] }, null).replace(/Your body: press (a part|it) to see its wounds/, `${pEsc(b.name)}\u2019s body`); } finally { hlQuad = q0; hlSlime = s0; }
+        const wounds = (b.H.affl || []).filter(a => a.state !== 'healed').slice(0, 6);
+        let woundTexts = [];
+        try {
+            woundTexts = wounds.map(a => `${a.zone ? hlZn(a.zone) + ': ' : ''}${a.text}${a.prosthetic ? ` (${a.prosthetic.kind})` : ''}`);
+            svg = hlBodySvg({ ...b.H, locks: b.H.locks || [] }, null).replace(/Your body: press (a part|it) to see its wounds/, `${pEsc(b.name)}\u2019s body`);
+        } finally { hlQuad = q0; hlSlime = s0; }
         const pic = h('div', { class: 'rpgc-hlmap rpgc-npcmap' });
         pic.innerHTML = svg;
         const V = b.H.vital;
-        const wounds = (b.H.affl || []).filter(a => a.state !== 'healed').slice(0, 6);
         const open = b.dead ? true : !!(b.H.gone && b.H.gone.length);
         return h('details', { class: 'rpgc-npcbody', open: open ? true : null }, h('summary', null, b.dead ? '\uD83D\uDC80 How they died' : `\uD83E\uDE7A Body${V && V.rank ? ` \u00B7 ${V.word}` : ''}`),
             h('div', { class: 'rpgc-npcbodyrow' }, pic, h('div', null,
                 b.dead ? h('p', { class: 'cause' }, b.dead === 'unknown' ? 'Dead. The story has not said how.' : `Dead: ${b.dead}.`) : null,
                 ...(b.H.gone || []).map(g => h('div', { class: 'rpgc-hlgone mini' }, g)),
-                wounds.length ? h('ul', null, ...wounds.map(a => h('li', null, `${a.zone ? hlZn(a.zone) + ': ' : ''}${a.text}${a.prosthetic ? ` (${a.prosthetic.kind})` : ''}`))) : null,
-                h('button', { class: 'rpgc-mini', title: 'Which body chart', onclick: () => send({ type: 'npc_status', op: 'figure', chatId: state.chatId, name: b.name, figure: b.figure === 'female' ? 'male' : 'female' }) },
+                wounds.length ? h('ul', null, ...woundTexts.map(t => h('li', null, t))) : null,
+                b.H.minor ? null : h('button', { class: 'rpgc-mini', title: 'Which body chart', onclick: () => send({ type: 'npc_status', op: 'figure', chatId: state.chatId, name: b.name, figure: b.figure === 'female' ? 'male' : 'female' }) },
                     b.figure === 'female' ? '\u2640 Female chart' : '\u2642 Male chart', b.figureSrc === 'story' ? ' (from the story)' : ''))));
     }
     // starred people live their own lives off screen; each person's history with you and the others
@@ -267,7 +352,7 @@
         });
         return section('offscreen', 'Off screen', state.open, String(list.length),
             h('p', { class: 'rpgc-note' }, 'The people you starred live their own lives out of your sight: work, training, errands, friends, plans. When what they were doing is over, the story is asked what they do next. Star someone on their card in People.'),
-            ...rows);
+            ...rows, ...renderFeed());
     }
     function personMerged(x) {
         if (!x.rel && !x.member && !x.char && !x.mind && !x.gate && !x.sheet) {
@@ -287,13 +372,15 @@
     function personMergedCard(x) {
         const thoughtsShown = !!(x.char && S().trackerConfig?.presentCharacters?.thoughts?.enabled && plain(x.char.thoughts));
         let card;
+        // personCard and mindCard have their own Opinion row, under Mood
+        const addMind = () => { for (const el of [x.rel ? null : opinionRow(x.mind.name, x.mind.minor), mindBlock(x.mind)]) if (el) card.appendChild(el); };
         if (x.rel) card = personCard(x.rel, { noDossier: !!x.char });
         else if (x.member) card = partyCard(x.member, { skipConcern: thoughtsShown });
-        else if (x.char) { card = charCard(x.char, x.charIdx); if (x.mind) { const mb = mindBlock(x.mind); if (mb) card.appendChild(mb); } if (x.gate) card.appendChild(gateBlock(x.gate)); if (x.sheet) card.appendChild(sheetBlock(x.sheet)); return card; }
+        else if (x.char) { card = charCard(x.char, x.charIdx); if (x.mind) addMind(); if (x.gate) card.appendChild(gateBlock(x.gate)); if (x.sheet) card.appendChild(sheetBlock(x.sheet)); return card; }
         else if (x.mind) { card = mindCard(x.mind); if (x.gate) card.appendChild(gateBlock(x.gate)); if (x.sheet) card.appendChild(sheetBlock(x.sheet)); return card; }
         else if (x.gate) { card = gateCard(x.gate); if (x.sheet) card.appendChild(sheetBlock(x.sheet)); return card; }
         else return sheetCard(x.sheet);
-        if (x.mind) { const mb = mindBlock(x.mind); if (mb) card.appendChild(mb); }
+        if (x.mind) addMind();
         if (x.gate) card.appendChild(gateBlock(x.gate));
         if (x.sheet) card.appendChild(sheetBlock(x.sheet));
         if (x.rel && x.member) card.appendChild(partyCard(x.member, { merged: true, skipConcern: thoughtsShown }));
@@ -653,9 +740,6 @@
             toggle('Summarise a chapter as soon as it closes', () => !!C().autoSummarize, v => { C().autoSummarize = v; }, 'One model call per closed chapter. Off: press Summarise in the Chapters card.'),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Summary length'), len),
             toggle('Send summaries with every message', () => C().inPrompt !== false, v => { C().inPrompt = v; }, 'On top of the history; nothing is removed from the prompt.'),
-            toggle('Give them to fights too', () => C().inFights !== false, v => { C().inFights = v; }, 'Fight setups read the story so far, so a fight remembers who these people are to you.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Budget (chars)'),
-                h('input', { type: 'number', min: '500', max: '40000', step: '500', value: String(C().budget ?? 4000), 'aria-label': 'Chapter budget', onchange: (e) => { C().budget = Math.max(500, parseInt(e.target.value, 10) || 4000); e.target.value = String(C().budget); saveSettings(false); } })),
-            h('p', { class: 'rpgc-note' }, 'When the summaries run past the budget, the newest chapters are kept.'));
+            toggle('Give them to fights too', () => C().inFights !== false, v => { C().inFights = v; }, 'Fight setups read the story so far, so a fight remembers who these people are to you.'));
     }
 

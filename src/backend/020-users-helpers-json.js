@@ -143,6 +143,11 @@ function migrateSettings(stored) {
         // A list still exactly at the old default was never edited and takes the new one; an edited list is left alone.
         if (out.hmsSystems.comms.balanceLabels === 'Private Points, Balance, Bank, Funds, Wallet, Gold, Money, Credits, Coins') out.hmsSystems.comms = { ...out.hmsSystems.comms, balanceLabels: HMS_SYS_DEFAULTS.comms.balanceLabels };
     }
+    if (from < 12 && isPlainObject(out.hmsSystems) && isPlainObject(out.hmsSystems.forge)) {
+        // v12 (Wave 4I): the Character Forge's three sizes became kinds of card in three sizes
+        const size = { small: 'lite', medium: 'mid', big: 'full' }[out.hmsSystems.forge.size];
+        if (size) out.hmsSystems = { ...out.hmsSystems, forge: { ...out.hmsSystems.forge, size } };
+    }
     out.settingsVersion = DEFAULT_SETTINGS.settingsVersion;
     spindle.log.info(`[RPG Companion HMS] Settings migrated from v${from} to v${out.settingsVersion}.`);
     return out;
@@ -245,6 +250,7 @@ async function getUserName(chatId) {
         // The test zone is no Lumiverse chat: resolve the persona through the chat you came from.
         try { const { text } = await spindle.macros.resolve('{{user}}', { ...(lastRealChatId ? { chatId: lastRealChatId } : {}), commit: false, ...userOpt() }); if (text && text.trim() && text.trim() !== '{{user}}') name = text.trim(); } catch { /* keep the default */ }
         userNameCache.set(chatId, name);
+        loreRefill(chatId);
         return name;
     }
     try {
@@ -255,7 +261,16 @@ async function getUserName(chatId) {
         return name;
     }
     userNameCache.set(chatId, name);
+    loreRefill(chatId);
     return name;
+}
+
+/** The player's name in a macro: the one Lumiverse gives it (what a changed persona is called from now on), else asked for. */
+async function macroUserName(env, chatId) {
+    const given = (env.names && String(env.names.user || '').trim()) || '';
+    if (!given) return getUserName(chatId);
+    if (chatId && !userNameCache.has(chatId)) { userNameCache.set(chatId, given); loreRefill(chatId); }
+    return given;
 }
 
 async function resolveMacros(template, chatId) {

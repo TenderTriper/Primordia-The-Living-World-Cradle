@@ -112,18 +112,23 @@ function partyLastReadings(chat, roster) {
     return out;
 }
 
-/** The party part of the side-panel request, or null when there is nothing to ask. */
-function partyRequest(st, chat, userName, cfg, classic = false) {
+/**
+ * The party part of the side-panel request (Prompt 1, P2): `json` and `rules` are the side-panel rules, `lines` this reply's party. Not
+ * asked now (no party): null, or with `opt.keep` (the chat had a party before, option C) the rules alone.
+ */
+function partyRequest(st, chat, userName, cfg, classic = false, opt = {}) {
     const c = cfg || hmsCfg();
-    if (!partyActive(st, c)) return null;
-    const roster = partyRoster(st);
+    const asked = partyActive(st, c);
+    if (!asked && !(opt.keep && c.party && c.party.enabled)) return null;
+    const roster = asked ? partyRoster(st) : [];
     // People and Present characters are asked in the same block. Mood and jealousy come from People,
     // what is on their mind from Present characters' thoughts — the party reading is filled from them.
     const relOn = relCfg().on;
     const thoughtsOn = isPresentCharactersEnabled() && settings.trackerConfig?.presentCharacters?.thoughts?.enabled !== false;
-    // where Gates keeps every present member's phase from their own card, the party stops asking its own free-text phase
+    // where Gates keeps every member's phase from their own card, the party stops asking its own free-text phase (the whole roster, asked
+    // or kept, so the example stays the same from turn to turn)
     let gatesOwnPhase = false;
-    try { const gid = chatIdOf(chat); const gc = gateCfg().on && gid ? gateCards(gid) : []; gatesOwnPhase = !!(gc.length && roster.length && roster.every(m => gateCardFor(gc, m.name))); } catch { gatesOwnPhase = false; }
+    try { const gid = chatIdOf(chat); const gc = gateCfg().on && gid ? gateCards(gid) : []; const all = partyRoster(st); gatesOwnPhase = !!(gc.length && all.length && all.every(m => gateCardFor(gc, m.name))); } catch { gatesOwnPhase = false; }
     const fields = partyFieldsOn(c.party).filter(f => !(relOn && (f === 'mood' || (f === 'jealousy' && relHasBar('jealousy', classic)))) && !(thoughtsOn && f === 'concern') && !(gatesOwnPhase && f === 'phase'));
     const example = fields.map(f => {
         if (PARTY_DIMS.some(d => d.id === f)) {
@@ -136,15 +141,14 @@ function partyRequest(st, chat, userName, cfg, classic = false) {
     const trackBody = !!(c.party && c.party.trackBody !== false);
     if (trackBody) {
         example.push('"wounds": [{"where": "left arm", "what": "…", "severity": "minor|moderate|severe|critical", "status": "raw|treated|healing|permanent", "bleed": "none|light|heavy|arterial"}]');
-        const sexKnown = new Set();
-        try { for (const e of simReplies(chat || []).live) for (const r of Array.isArray(e.d && e.d.party) ? e.d.party : []) if (r && r.sex && r.key) sexKnown.add(r.key); } catch { /* none known */ }
-        if (roster.some(m => !sexKnown.has(m.key))) example.push('"sex": "male|female"');
+        // Q90-1: male or female, and the race (P7), stay in the example every reply so the side-panel rules do not change from turn to turn;
+        // the rule asks for the sex once, while it is not known, and a reading that leaves either out never erases one already given
+        example.push('"sex": "male|female"');
+        if (hlCfg().race) example.push('"race": "their race or species, as the story names it"');
     }
     const json = `"party": [{"name": "exact party member name", ${example.join(', ')}}]`;
-    let rules = `Party: ${roster.map(m => m.name).join(', ')}. In "party", one entry per member physically present, none for the absent. `;
-    rules += 'Register, band or mode, stage and phase use their own card\'s names; null where it defines none. ';
-    rules += 'A stage or phase changes only if an event with a cost happened in this reply; otherwise repeat the previous value. Levels move by what happened in this reply, not by drift. Report; never let this change how you write them.';
-    if (trackBody) rules += ' "wounds" is their whole list of wounds, only when it changed this reply (leave it out otherwise; [] once healed); a lost limb stays, as "permanent".';
+    const rules = `"party": one entry per member physically present, none for the absent. Register, band or mode, stage and phase use the member's own card's names; null where it has none. A stage or phase changes only for an event with a cost in this reply, else repeat it; levels move only by what happened, never by drift. "wounds": their whole wound list, only when it changed (null otherwise; [] once healed); a lost limb stays as permanent. "sex": once, while it is not known.`;
+    if (!asked) return { json, rules, lines: [], asked: false };
     const prev = partyLastReadings(chat || [], roster);
     const lines = [];
     for (const m of roster) {
@@ -159,8 +163,7 @@ function partyRequest(st, chat, userName, cfg, classic = false) {
         }
         if (bits.length) lines.push(`${m.name}: ${bits.join('; ')}`);
     }
-    if (lines.length) rules += `\nPrevious party state — ${lines.join('. ')}.`;
-    return { json, rules };
+    return { json, rules, lines: [`Party: ${roster.map(m => m.name).join(', ')}.${lines.length ? `\nPrevious party state — ${lines.join('. ')}.` : ''}`], asked: true };
 }
 
 /** Normalises the model's party entries against the roster. Unknown names are dropped. */
@@ -182,6 +185,9 @@ function partyNormalize(list, roster, cfg) {
             const sx = String(e.sex || e.gender || '').toLowerCase();
             if (/^(f|female|woman|girl)$/.test(sx)) r.sex = 'female'; else if (/^(m|male|man|boy)$/.test(sx)) r.sex = 'male';
         }
+        // their race or species as the story names it (P7), for the body chart when their card names none (160 npcRaceOf)
+        const race = partyText(e.race ?? e.species, 40);
+        if (race && !/^(null|none|unknown|n\/a|-)$/i.test(race)) r.race = race;
         out.push(r);
     }
     return out.length ? out : null;
@@ -330,7 +336,7 @@ async function hmsPartyMember(chatId, p) {
 // it, and never for anyone who is or appears to be a minor, or for a family bond — the
 // extension enforces that itself, whatever the model returns. The player can pin a bond.
 
-const REL_ROMANCE_RE = /\b(lovers?|romantic|romance|spouse|wife|husband|girlfriend|boyfriend|dating|crush|beloved|fianc\w*|sweetheart|paramour)\b/i;
+const REL_ROMANCE_RE = /\b(lovers?|love interest|in love|romantic(?:ally)?|romance|spouses?|married|betrothed|wife|wives|husbands?|girlfriends?|boyfriends?|dating|crush(?:es)?|beloved|fianc\w*|sweethearts?|paramours?)\b/i;
 const REL_FAMILY_RE = /\b(family|parent|father|mother|mom|mum|dad|daughter|son|child|sibling|sister|brother|guardian|ward|aunt|uncle|niece|nephew|grand\w*)\b/i;
 
 function relCfg(cfg, classic = false) {
@@ -370,30 +376,289 @@ function relPins(st) {
     return st && isPlainObject(st.relPins) ? st.relPins : {};
 }
 
-/** Everyone the story reported as a minor in an earlier reply (sticky, like simGuards), then the player's pins: true adds, false clears. */
-function relMinorKeys(chat, st, excludeId = null) {
-    const out = new Set();
-    for (const m of relReadings(chat || [])) {
-        if (excludeId && m.id === excludeId) continue;
-        const d = getSwipeData(m);
-        if (d && Array.isArray(d.relations)) for (const r of d.relations) if (r && r.key && r.minor) out.add(r.key);
+/**
+ * Whether someone is a minor, after the pins. `read`: a reading said so. `aged`: familyMinors (both sets empty with the family tree
+ * off). A pin to "not a minor" lifts what was read (in a reading, in a profile), never an age under 18 that follows from a birth date
+ * or a card.
+ */
+function relMinor(key, read, pin, aged) {
+    if (aged.firm.has(key)) return true;
+    if (pin && pin.minor !== undefined) return !!pin.minor;
+    return !!read || aged.soft.has(key);
+}
+
+const REL_NOW = '@now';                    // the reply being read, which is not in the chat yet
+
+// ── one signature of all relKnow reads: chronVersion, the tabs under messages, the history cache and relKnow's own memory ──
+
+const relHashes = new Map();               // text -> its hash, so a chat fetched again is not read again
+let relHashSize = 0;
+function relHash(s) {
+    let h = relHashes.get(s);
+    if (h !== undefined) return h;
+    h = 2166136261;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    h >>>= 0;
+    if (relHashSize > 4e7) { relHashes.clear(); relHashSize = 0; }
+    relHashes.set(s, h);
+    relHashSize += s.length;
+    return h;
+}
+// A stored record carries the number of times it was written (`rev`), so it need not be read. The numbers start over when a chat's
+// data is cleared or moves between swipes, so every write of ours is counted too (relTouched).
+let relWritten = 0;
+const relTouched = () => { relWritten++; };
+const relRecHash = (rec) => (!rec ? 0 : Number.isInteger(rec.rev) ? rec.rev : relHash(JSON.stringify(rec)));
+
+const relMsgHashes = new WeakMap();        // a message -> what was last read of it: one event asks of the same chat many times
+function relMsgHash(m) {
+    const t = textOf(m.content);
+    let c = relMsgHashes.get(m);
+    if (!c || c.id !== m.id || c.t !== t) relMsgHashes.set(m, c = { id: m.id, t, hi: relHash(String(m.id)), ht: relHash(t) });
+    return c;
+}
+
+/** Everything outside the messages: the player's hand, the party, the books, the settings. */
+function relSideSig(chatId, st) {
+    return JSON.stringify([relWritten, chatId, st?.relPins, st?.family, st?.forge?.cards, st?.party, st?.chars, userNameCache.get(chatId) || null,
+        familyOn(), settings.hmsMode, !!hmsCache.get(chatId), lorePoolView(chatId)?.sig || null]);
+}
+
+/**
+ * The side and every message as it reads now: its id, role, swipe, text, record and whether it is hidden. Two hashes of it all, so
+ * that the signature of a long chat is a short word.
+ */
+function relSignature(chat, st, chatId = chatIdOf(chat)) {
+    let a = relHash(relSideSig(chatId, st)), b = a ^ 0x5bd1e995, n = 0;
+    const add = (v) => { a = Math.imul(a ^ v, 16777619); b = Math.imul(b + v, 0x5bd1e995) ^ (b >>> 15); };
+    for (const m of chat || []) {
+        if (!m) continue;
+        n++;
+        const read = relMsgHash(m);
+        add(read.hi);
+        add((m.swipe_id ?? 0) * 8 + (m.role === 'assistant' ? 2 : 0) + (ledgerHidden(m) ? 1 : 0));
+        add(read.ht);
+        add(relRecHash(getSwipeData(m)));
     }
-    for (const [k, v] of Object.entries(relPins(st))) { if (v && v.minor === true) out.add(k); else if (v && v.minor === false) out.delete(k); }
+    return `${n}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+const REL_HOT_RE = /desire|attraction|lust|arousal|libido/i;
+/** Told to the story while the player is under 18. */
+const relYoungLine = (userName) => `${userName} is under 18: no desire, no romantic bond and no romantic state from or toward ${userName}, for anyone.`;
+
+const relMemo = new Map();                 // signature and excludeId -> relKnow's answers
+
+/**
+ * Who must be guarded: nobody known to be under 18, and no family pair, has desire, a romantic bond or a romantic state shown or told.
+ * The one place this is asked, by name ('you' is the player), through the family's one id per person, so every spelling answers alike.
+ * `reply`: the reading being read now; `rep`: simReplies(chat, excludeId), from a caller who holds it. Without a reply the answer is
+ * kept by the signature of all it reads. Returns { minor(name), family(name), inTree(a, b), pair(a, b, mark, msgId), you(msgId),
+ * named(text), open(text, who, msgId) }.
+ */
+function relKnow(chat, st, excludeId = null, reply = null, rep = null) {
+    if (reply) return relBuild(chat, st, excludeId, reply, rep);
+    const chatId = chatIdOf(chat), key = `${relSignature(chat, st, chatId)} ${excludeId || ''}`;
+    let K = relMemo.get(key);
+    if (K) relMemo.delete(key);
+    else {
+        // the answers are worked out as they are asked, so they keep their own copy of what the player can change
+        const own = JSON.parse(JSON.stringify({ relPins: st.relPins, family: st.family, forge: { cards: st.forge?.cards }, party: st.party, chars: st.chars }));
+        const lore = lorePool.get(chatId);
+        K = relBuild(chat, own, excludeId, null, rep, () => { if (lorePool.get(chatId) !== lore) relMemo.delete(key); });   // a book that changed since
+    }
+    relMemo.set(key, K);
+    while (relMemo.size > 8) relMemo.delete(relMemo.keys().next().value);
+    return K;
+}
+
+function relBuild(chat, st, excludeId, reply, rep0, late = () => {}) {
+    let x = familyCtx(chat, st, excludeId, rep0);
+    if (reply) {
+        const e = { msg: { id: REL_NOW }, d: reply, hud: reply.hud || null, clock: null };
+        x = { ...x, rep: { ...x.rep, all: [...x.rep.all, e], live: [...x.rep.live, e], keep: new Set(x.rep.keep).add(e) } };
+    }
+    const cards = familyCards(x.chatId), ids = familyIds(x, cards), id = ids.strict, on = familyApplies(chat);
+    const records = [...(chat || []).filter(m => m && m.role === 'assistant' && !(excludeId && m.id === excludeId)).map(getSwipeData), reply].filter(Boolean);
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const read = new Set(), latest = new Map(), marks = new Set(), blood = new Set();
+    for (const d of records) {
+        for (const r of list(d.relations)) {
+            const k = r && r.name ? id(r.name) : null;
+            if (!k) continue;
+            if (r.minor) read.add(k);
+            if (r.bond) { latest.set(k, r.bond); if (familyBlood(r.bond)) blood.add(k); }     // a parent, child or sibling word counts from any reply (Q97-12)
+        }
+        // a family mark the story gave, from either side
+        for (const m of list(d.minds)) for (const t of list(m && m.toward)) if (t && t.kin && t.name && m.name) marks.add(familyPair(id(m.name), id(t.name)));
+    }
+    const pinMinor = new Map(), pinBond = new Map();
+    for (const [key, pin] of Object.entries(relPins(st))) {
+        const k = id(key);
+        if (!k || !pin) continue;
+        if (pin.minor !== undefined) pinMinor.set(k, !!pin.minor || pinMinor.get(k) === true);
+        if (pin.bond) pinBond.set(k, pin.bond);
+    }
+    const aged = on ? familyMinors(x, id) : { soft: new Set(), firm: new Set() };
+    const changed = on ? familyOps(st, id) : new Map();
+    let tree = null, young = null;
+    // a lorebook trigger key that stands for a card's person only adds: what either of the two is guarded for, the other is (Q97-14)
+    const both = (k) => [k, ...ids.partners(k)];
+    const minorOwn = (k) => relMinor(k, read.has(k), pinMinor.has(k) ? { minor: pinMinor.get(k) } : undefined, aged);
+    const words = (k) => familyBonded(pinBond.get(k) || latest.get(k) || '') || (!pinBond.has(k) && blood.has(k) && !changed.has(familyPair(k, FAM_YOU)));
+    /** A family mark that reaches the two only through such a key. */
+    const across = (i, j) => both(i).some(p => both(j).some(q => (p !== i || q !== j) && marks.has(familyPair(p, q))));
+    const inTree = (a, b) => {
+        if (!tree) { tree = on ? familyKin(x) : () => false; late(); }
+        return tree(a, b) || across(id(a), id(b));
+    };
+    const kin = (a, b) => marks.has(familyPair(id(a), id(b))) || inTree(a, b);
+    const you = (msgId) => {
+        if (!young) { young = familyYou(x, id); late(); }
+        return young(msgId);
+    };
+    const minor = (name) => {
+        const k = id(name);
+        if (!k) return false;
+        if (k === FAM_YOU) return you();
+        if (minorOwn(k)) return true;
+        return pinMinor.get(k) !== false && ids.partners(k).some(minorOwn);        // your "not a minor" lifts what came only that way
+    };
+    /** Family of the player: the bond's words (yours first), a parent, child or sibling word in any reply, the tree, or a family mark. */
+    const family = (name) => {
+        const k = id(name);
+        if (!k || k === FAM_YOU) return false;
+        return words(k) || (!pinBond.has(k) && ids.partners(k).some(words)) || kin(name, FAM_YOU);
+    };
+    const pair = (a, b, mark = false, msgId = undefined) => {
+        const toYou = id(a) === FAM_YOU ? b : id(b) === FAM_YOU ? a : null;
+        if (toYou !== null) return !!mark || you(msgId) || minor(toYou) || family(toYou);
+        return !!mark || minor(a) || minor(b) || kin(a, b);
+    };
+    let called = null;                             // { people, words: a name or a part of one -> the people it may mean, re: all of them }
+    /** The people a text names: by their name as written, or by a part of it that nobody else has. */
+    const named = (text) => {
+        if (!called) {
+            const words = new Map(), people = new Set();
+            const put = (name) => {
+                const k = typeof name === 'string' ? id(name) : null, whole = k && name.replace(/\s+/g, ' ').trim();
+                if (!whole) return;
+                people.add(k);
+                for (const w of [whole, ...whole.split(' ').filter(p => nameWord(p.toLowerCase()) && !NAME_TITLES.has(p.toLowerCase()) && !/^\p{Ll}/u.test(p))]) words.set(w, (words.get(w) || new Set()).add(k));
+            };
+            for (const name of ['you', 'You', x.userName, ...cards.map(c => c.name)]) put(name);
+            for (const d of records) {
+                for (const r of [...list(d.relations), ...list(d.characters), ...list(d.profiles), ...list(d.minds), ...list(d.minds).flatMap(m => list(m && m.toward))]) put(r && r.name);
+                for (const k of list(d.kin)) { put(k && k.who); put(k && k.to); }
+            }
+            const any = [...words.keys()].sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            called = { people, words, re: new RegExp(`(?<![\\p{L}\\p{N}])(?:${any})(?![\\p{L}\\p{N}])`, 'gu') };
+        }
+        const hits = [...String(text || '').matchAll(called.re)].map(m => called.words.get(m[0])).filter(s => s.size === 1);
+        return [...new Set(hits.flatMap(s => [...s]))];
+    };
+    /**
+     * Whether a short text of or about `who` may be shown or told (Q97-21): one that reads romantic not, when two of them and of those it
+     * names are guarded as a pair, or when the story knows no second person among them and one is guarded with the player.
+     */
+    const open = (text, who = [], msgId = undefined) => {
+        if (!text || !relHotText(text)) return true;
+        const all = [...new Set([...who.map(n => id(n)), ...named(text)].filter(Boolean))];
+        if (all.some((a, i) => all.slice(i + 1).some(b => pair(a, b, false, msgId)))) return false;
+        return all.filter(k => called.people.has(k)).length > 1 || !all.some(k => (k === FAM_YOU ? you(msgId) : pair(k, FAM_YOU, false, msgId)));
+    };
+    return { id, minor, family, inTree, pair, you, named, open };
+}
+/** A fact somebody knows: about them too, unless it names two others. */
+const relFactOpen = (K, fact, knower, msgId) => K.open(fact, K.named(fact).filter(k => k !== K.id(knower)).length > 1 ? [] : [knower], msgId);
+
+/** A bond with every romance word out, and the words left holding them together; '' when nothing is left that says anything. */
+function relPlain(bond) {
+    const parts = String(bond || '').split(/(\s*(?:[,;/+&]|\s-+\s|[–—]|\band\b|\bbut\b)\s*)/i);
+    const word = new RegExp(REL_ROMANCE_RE.source, 'gi');
+    const loose = /^(?:\s|[-'’]|(?:of|to|with|and|the|a|an|turned)\b)+|(?:\s|[-'’(]|\b(?:of|to|with|and|the|a|an|turned|is|now)\b)+$/gi;
+    const only = /^(?:(?:secret|former|ex|old|new|first|mutual|forbidden|childhood|her|his|their|my|your|also|once)\b[\s-]*)*$/i;
+    let out = '';
+    for (let i = 0; i < parts.length; i += 2) {
+        let s = parts[i];
+        const cut = s.replace(word, ' ');
+        if (cut !== s) { s = cut.replace(/\s+/g, ' ').replace(loose, ''); if (only.test(s)) continue; }
+        if (s.trim()) out += (out ? parts[i - 1] : '') + s.trim();
+    }
+    return out.trim();
+}
+const relRomantic = (text) => REL_ROMANCE_RE.test(String(text || ''));
+
+// What a sentence says that a bond never does (Q97-19). A bond is asked of relRomantic, which also says which words to cut.
+const REL_HOT_TEXT_RE = /\bfirst[\s-]+(?:kiss|date)\b|(?<!blood[\s-])\blust(?:s|ing|ful\w*)?\b|\barous(?:al|ed)\b|\blibido\b|\battracted\s+to\b|\battractions?\b|\bseduc\w*|\bsex(?:ual\w*)?\b|\berotic\w*|\bintima(?:te(?:ly)?|cy)\b|\b(?:make|makes|made|making)\s+(?:love\b|out\s+with\b)|\bdesir(?:e|es|ed|ing)\s+(?:for\s+)?(?:you|him|her|them)\b|\bconfess\w*\b[^.;!?]{0,30}?\b(?:love|loves|feelings)\b|\b(?:love|feelings)\b[^.;!?]{0,30}?\bconfess\w*/i;
+const REL_HOT_NAMED_RE = /\b[Dd]esir(?:e|es|ed|ing)\s+(?:for\s+)?\p{Lu}\p{Ll}+|\b[Ss](?:lept|leeps?|leeping)\s+with\s+\p{Lu}\p{Ll}+/u;     // somebody by name
+const REL_SLEPT_RE = /\b(?:slept|sleeps?|sleeping)\s+with\s+(?:(?:him|them|you|me|someone|somebody|anyone|anybody|each\s+other|one\s+another)\b|her(?!\s+(?!(?:last|that|again|twice|before|in|at|on|for|and|but|when|after|once|yesterday|tonight)\b)\p{L})|(?:the|a|an|his|her|their|my|your)\s+(?:\p{L}+\s+)?(?:girl|boy|woman|man|maid|knight|captain|teacher|student|stranger|friend|prince|princess|queen|king|wife|husband)\b)/iu;
+const REL_KISS_RE = /\bkiss(?:es|ed|ing)?\b/gi;
+// the kiss family gives: on the forehead, the hand and the like, or good night and goodbye
+const REL_KISS_KIN_AFTER_RE = /^(?:\s+(?!(?:on|to|upon|and|then|while|before|after|as|but)\b)[\p{L}'’]+){0,3}?\s+(?:(?:(?:on|to|upon)\s+)?(?:(?:the|her|his|their|my|your|its|\p{L}+['’]s)\s+)?(?:top\s+of\s+(?:the|her|his|their|my|your|\p{L}+['’]s)\s+)?(?:forehead|cheek|brow|hand|head|hair|nose)s?|good[\s-]?night|good[\s-]?bye)\b/iu;
+const REL_KISS_KIN_BEFORE_RE = /\b(?:good[\s-]?night|good[\s-]?bye|forehead|cheek|brow|hand|head|hair|nose)[\s-]+$/i;
+/** A sentence that reads romantic or sexual: the one question for a reason, a want, a debt, a mood, how you know someone, a gate. */
+function relHotText(text) {
+    const s = String(text || '');
+    if (!s) return false;
+    if (REL_ROMANCE_RE.test(s) || REL_HOT_TEXT_RE.test(s) || REL_HOT_NAMED_RE.test(s) || REL_SLEPT_RE.test(s)) return true;
+    for (const m of s.matchAll(REL_KISS_RE)) if (!REL_KISS_KIN_BEFORE_RE.test(s.slice(0, m.index)) && !REL_KISS_KIN_AFTER_RE.test(s.slice(m.index + m[0].length))) return true;
+    return false;
+}
+
+/**
+ * Applies the guard and a pinned bond to one reading, whose `minor` is relKnow's answer (in the record: what was read and pinned).
+ * `kin`: family of the player; `young`: the player is under 18. Then no romance word stays, no desire, and no reason that came with one.
+ */
+function relGuard(r, pin, rc, kin = false, young = false) {
+    const out = { ...r };
+    if (pin && pin.bond) out.bond = pin.bond;
+    const family = kin || familyBonded(out.bond || '');
+    if (out.minor || family || young) {
+        const hot = [...new Set([...rc.bars.filter(b => REL_HOT_RE.test(b.name)).map(b => b.id), ...Object.keys(out).filter(k => k !== 'reasons' && REL_HOT_RE.test(k))])];
+        if (hot.some(k => out[k] > 0) || relRomantic(out.bond) || relRomantic(r.bond) || relHotText(out.why)) out.why = null;
+        if (relHotText(out.mood)) out.mood = null;
+        if (relRomantic(out.bond)) out.bond = relPlain(out.bond) || (family ? 'family' : 'close');
+        for (const k of hot) out[k] = null;
+        if (out.reasons) out.reasons = Object.fromEntries(Object.entries(out.reasons).filter(([k, v]) => !hot.includes(k) && !REL_HOT_RE.test(k) && !relHotText(v)));
+    }
     return out;
 }
 
-/** Applies the guard and any pin to one reading. Romance never survives on a minor or family bond. */
-function relGuard(r, pin, rc) {
-    const out = { ...r };
-    if (pin) {
-        if (pin.bond) out.bond = pin.bond;
-        if (pin.minor !== undefined) out.minor = !!pin.minor;
-    }
-    const family = REL_FAMILY_RE.test(out.bond || '');
-    if (out.minor || family) {
-        if (out.bond && REL_ROMANCE_RE.test(out.bond)) out.bond = out.bond.replace(REL_ROMANCE_RE, '').replace(/\s*[,;/–—-]\s*$|^\s*[,;/–—-]\s*/g, '').trim() || (family ? 'family' : 'close');
-        for (const b of rc.bars) if (/desire|attraction|lust|arousal/i.test(b.name)) out[b.id] = null;
-    }
+/** One reading as a view that applies no pin of its own shows it: unchanged when nothing guards it, else relGuard's. */
+function relShown(K, r, pin, rc, msgId) {
+    const minor = K.minor(r.name), kin = K.family(r.name), young = K.you(msgId);
+    if (!minor && !kin && !young && !familyBonded((pin && pin.bond) || r.bond || '')) return r;
+    return relGuard({ ...r, minor: minor || !!r.minor }, pin, rc, kin, young);
+}
+
+/** The arousal-type stats out of a list; everything else as it was. */
+const relCalm = (stats) => (Array.isArray(stats) ? stats.filter(x => !REL_HOT_RE.test((x && (x.name || x.id)) || '')) : stats);
+
+/**
+ * The tracker record as it may be shown and told: no arousal-type stat and no romance word in the relationship of a guarded character,
+ * and none of your own stats of that kind while you are under 18. `at`: the replies the two came from.
+ */
+function relCast(chat, st, data, at = {}) {
+    const relOf = (c) => c.relationship ?? c.Relationship;
+    const relText = (v) => String((isPlainObject(v) ? v.status : v) || '');
+    const marked = (c) => !!c && ((Array.isArray(c.stats) && c.stats.length !== relCalm(c.stats).length) || relRomantic(relText(relOf(c))));
+    const chars = Array.isArray(data.characters) && data.characters.some(marked);
+    const mine = data.userStats && Array.isArray(data.userStats.stats) && data.userStats.stats.length !== relCalm(data.userStats.stats).length;
+    if (!chars && !mine) return data;
+    const K = relKnow(chat, st), out = { ...data };
+    if (mine && K.you(at.userStats)) out.userStats = { ...data.userStats, stats: relCalm(data.userStats.stats) };
+    if (chars) out.characters = data.characters.map((c) => {
+        if (!marked(c) || !(K.minor(c.name) || K.family(c.name) || K.you(at.characters))) return c;
+        const o = { ...c };
+        if (Array.isArray(o.stats)) o.stats = relCalm(o.stats);
+        for (const key of ['relationship', 'Relationship']) {
+            if (!relRomantic(relText(o[key]))) continue;
+            const plain = relPlain(relText(o[key]));
+            if (!plain) delete o[key];
+            else o[key] = isPlainObject(o[key]) ? { ...o[key], status: plain } : plain;
+        }
+        return o;
+    });
     return out;
 }
 
@@ -406,7 +671,7 @@ function relPrevious(chat, st, rc) {
         if (d && Array.isArray(d.relations)) for (const r of d.relations) if (r && r.key) {
             const had = last.get(r.key);
             // a reading with no usable standing word keeps the last one (REV-19); a person once reported as a minor stays one (H2B-8, like simGuards)
-            last.set(r.key, { ...r, standing: !r.standing && had && had.standing ? had.standing : r.standing, minor: !!(r.minor || (had && had.minor)) });
+            last.set(r.key, { ...r, standing: !r.standing && had && had.standing ? had.standing : r.standing, minor: !!(r.minor || (had && had.minor)), msgId: m.id });
         }
     }
     const pins = relPins(st);
@@ -415,27 +680,27 @@ function relPrevious(chat, st, rc) {
     const lastMsg = msgs.length ? getSwipeData(msgs[msgs.length - 1]) : null;
     const justRead = new Set(lastMsg && Array.isArray(lastMsg.relations) ? lastMsg.relations.map(r => r.key) : []);
     const out = [];
+    const K = relKnow(chat, st);
     for (const r of last.values()) {
         const first = String(r.name).split(/\s+/)[0].toLowerCase();
-        if (justRead.has(r.key) || pins[r.key] || (first.length >= 3 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(recent))) out.push(relGuard(r, pins[r.key], rc));
+        if (justRead.has(r.key) || pins[r.key] || (first.length >= 3 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(recent))) out.push(relGuard({ ...r, minor: K.minor(r.name) }, pins[r.key], rc, K.family(r.name), K.you(r.msgId)));
     }
     return out.slice(-10);
 }
 
 function relRequest(chat, userName, cfg, st = null, classic = false) {
-    const rc = relCfg(cfg, classic);
+    let rc = relCfg(cfg, classic);
     if (!rc.on || !rc.ladder.length) return null;
+    // nobody is asked how much they desire a player under 18
+    if (rc.bars.some(b => REL_HOT_RE.test(b.name)) && relKnow(chat || [], st).you()) rc = { ...rc, bars: rc.bars.filter(b => !REL_HOT_RE.test(b.name)) };
     const barFmt = rc.bars.map(b => `"${b.id}": ${b.two ? '-100..100' : '0..100'}`).join(', ');
     const json = `"relations": [{"name": "exact name", "standing": "${rc.ladder.join('|')}", "bond": "kind of relationship, their entry's words", "minor": false, "mood": "1-3 words"${barFmt ? ', ' + barFmt + ', "reasons": {"bar": "why it moved"}' : ''}, "why": "what changed, or null"}]`;
-    let rules = `In "relations", add one entry for every named character in this scene who dealt with ${userName}, never ${userName}. `;
-    rules += `"standing" is closeness and regard only — how near ${userName} they feel, from enmity to devotion. It is never romance: devotion can be a child's, a sworn companion's, a friend's. `;
-    rules += `"bond" is the kind of relationship, taken from their own character entry and any contract (friend, family — parent and child, mentor, contracted spirit, rival, romantic partner…). Romantic only when their entry or the story established it. `;
-    rules += `Set "minor" to true for anyone who is, or appears to be, under 18. A minor is never given a romantic bond, and their desire is always 0; the same holds for every family bond. `;
-    if (rc.bars.length) rules += `The numbers are how they feel toward ${userName}: ${rc.bars.filter(b => b.two).map(b => b.name).join(', ') || 'none'} run from -100 to 100 with 0 neutral; ${rc.bars.filter(b => !b.two).map(b => b.name).join(', ') || 'none'} run from 0 to 100. Move each by at most ${rc.maxStep} in a reply, and only for something that happened in it. A first meeting starts where their own character entry puts them; neutral only if it says nothing. Report what the story shows — this block never changes how you write anyone. `;
+    let rules = `"relations": one entry per named character in the scene who dealt with ${userName}, never ${userName}. "standing": closeness and regard only, from enmity to devotion; never romance (devotion can be a child's or a friend's). "bond": the kind of relationship, in the words of their character entry or contract (friend, parent and child, mentor, contracted spirit, rival, romantic partner\u2026); romantic only where their entry or the story made it so. "minor": true for anyone who is or looks under 18. A minor, and anyone in a family bond, never gets a romantic bond, and their desire is 0.`;
+    if (rc.bars.length) rules += ` The numbers are how they feel toward ${userName}: ${rc.bars.filter(b => b.two).map(b => b.name).join(', ') || 'none'} run -100 to 100 (0 neutral); ${rc.bars.filter(b => !b.two).map(b => b.name).join(', ') || 'none'} run 0 to 100. Each moves at most ${rc.maxStep} a reply, and only for something that happened in it. A first meeting starts where their character entry puts them.`;
     const prev = relPrevious(chat || [], st, rc);
     const pins = relPins(st);
-    if (prev.length) rules += `\nPrevious standing — ${prev.map(r => `${r.name}: ${[r.standing, r.bond ? `bond ${r.bond}${pins[r.key] && pins[r.key].bond ? ' (set by the player)' : ''}` : null, r.minor ? 'minor' : null, ...rc.bars.filter(b => r[b.id] !== null && r[b.id] !== undefined).map(b => `${b.id} ${r[b.id]}`)].filter(Boolean).join(', ')}`).join('. ')}.`;
-    return { json, rules };
+    const lines = prev.length ? [`Previous standing — ${prev.map(r => `${r.name}: ${[r.standing, r.bond ? `bond ${r.bond}${pins[r.key] && pins[r.key].bond ? ' (set by the player)' : ''}` : null, r.minor ? 'minor' : null, ...rc.bars.filter(b => r[b.id] !== null && r[b.id] !== undefined).map(b => `${b.id} ${r[b.id]}`)].filter(Boolean).join(', ')}`).join('. ')}.`] : [];
+    return { json, rules, lines };
 }
 
 function relNormalize(list, cfg, st = null, classic = false) {
@@ -460,7 +725,7 @@ function relNormalize(list, cfg, st = null, classic = false) {
             const t = partyText(v, 80);
             if (b && t) r.reasons[b.id] = t;
         }
-        out.push(relGuard(r, pins[key], rc));
+        out.push(relGuard({ ...r, minor: relMinor(key, r.minor, pins[key], { soft: new Set(), firm: new Set() }) }, pins[key], rc));   // the record holds what was read and pinned
     }
     return out.length ? out : null;
 }
@@ -498,6 +763,7 @@ function hmsRelationsPanel(chat, st, cfg, classic = false) {
     let gone = new Map();
     try { gone = sceneAway(chat); } catch { gone = new Map(); }
     const people = new Map();
+    const K = relKnow(chat, st);
     for (const m of msgs) {
         const d = getSwipeData(m);
         if (!d || !Array.isArray(d.relations)) continue;
@@ -507,8 +773,8 @@ function hmsRelationsPanel(chat, st, cfg, classic = false) {
             let p = people.get(r.key);
             if (!p) { p = { key: r.key, name: r.name, firstAt: at, readings: [] }; people.set(r.key, p); }
             const was = p.readings.length ? p.readings[p.readings.length - 1] : null;
-            // minor stays set across readings (H2B-8); relGuard then lets only a pin clear it
-            p.readings.push({ ...relGuard({ ...r, minor: !!(r.minor || (was && was.rawMinor)) }, pins[r.key], rc), rawMinor: !!(r.minor || (was && was.rawMinor)), standing: r.standing || (was && was.standing) || null, at, msgId: m.id });   // an unknown standing word keeps the last one (REV-19)
+            // a minor is one in every reading (H2B-8); only a pin clears what was read
+            p.readings.push({ ...relGuard({ ...r, minor: K.minor(r.name) }, pins[r.key], rc, K.family(r.name), K.you(m.id)), standing: r.standing || (was && was.standing) || null, at, msgId: m.id });   // an unknown standing word keeps the last one (REV-19)
             p.name = r.name;
         }
     }

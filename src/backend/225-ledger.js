@@ -12,12 +12,64 @@ function ledgerHidden(m) {
     return !!(m && (m.hidden === true || m.is_hidden === true || (m.metadata && m.metadata.hidden === true) || (m.extra && m.extra.hidden === true)));
 }
 
-/** H2B-24/25: chat[i] answers an OOC turn and carries no HUD: the guide's answer, no story turn (the rule 230 reads replies by). */
-function oocAnswerAt(chat, i) {
-    const m = chat[i], before = i > 0 ? chat[i - 1] : null;
-    if (!m || m.role !== 'assistant' || !before || before.role !== 'user' || !isOocText(textOf(before.content))) return false;
-    return !findHud(textOf(m.content));
+/**
+ * What a HUD says, for "nothing moved": its lines without markup, spacing, list marks and the spelling of quotes, dashes and emoji, and
+ * without the Narrative Mode line, the one thing an OOC turn may switch.
+ */
+function hudStands(f) {
+    const line = (l) => String(l).normalize('NFKC').replace(/[*_`#\ufe0f]/g, '').replace(/[\u2018\u2019\u201c\u201d"]/g, "'").replace(/[\u2010-\u2015]/g, '-').replace(/^\s*[>\u2022-]\s+/, '').replace(/\s+/g, ' ').trim();
+    return f.lines.map(line).filter(l => l && !/^\W*narrative mode\s*:/i.test(l)).join('\n');
 }
+
+/**
+ * H2B-24/25, PRM-19: chat[i] (or `m`, the swipe of it that is being read) answers an OOC turn and nothing moved: it has no HUD, or, as the
+ * newer cores want it, the HUD of the last story reply or of an answer after it (or its beginning, when the answer was stopped there). The
+ * guide's answer, no story turn. An OOC turn that moved the HUD is story.
+ * PRM-20: decided once, when the answer arrives (oocAnswerRead, which passes `fresh`), and kept in its record as `ooc`, the hash of the HUD it
+ * was decided for: the HUD it repeats may change later (a line put back, its reply deleted), while a HUD the player corrects on the answer
+ * itself is decided anew. An answer with any other record was read as story, and hand changes may be tied to it.
+ */
+function oocAnswerAt(chat, i, m = chat[i], fresh = false) {
+    if (!m || m.role !== 'assistant') return false;
+    const rec = getSwipeData(m), noted = !!rec && rec.ooc !== undefined, before = i > 0 ? chat[i - 1] : null;
+    const asked = !!before && before.role === 'user' && isOocText(textOf(before.content));
+    if (!asked && (fresh || !noted)) return false;
+    const text = textOf(m.content), hud = findHud(text);
+    if (!hud) return true;
+    const says = hudStands(hud);
+    if (noted && rec.ooc === relHash(says)) return true;
+    if (!asked || (rec && !noted)) return false;
+    const cut = !hud.sepFound && !(hud.plainText || text).slice(hud.bodyEnd).trim();
+    for (let k = i - 1; k >= 0; k--) {
+        const last = chat[k].role === 'assistant' ? findHud(textOf(chat[k].content)) : null;
+        if (!last) continue;
+        const stood = hudStands(last);
+        if (stood === says || (cut && stood.startsWith(says))) return true;
+        if (!oocAnswerAt(chat, k)) return false;                     // the last story HUD: another answer in between may show an older one
+    }
+    return false;
+}
+
+/**
+ * PRM-20: decides it for a reply that just ended (or was continued, or stopped) and keeps the verdict in its record; a reply that went on into
+ * the story loses the note. An answer without a HUD needs none: nothing in it could be read as story. -> whether it is an OOC answer.
+ */
+async function oocAnswerRead(chatId, chat, msg) {
+    const is = oocAnswerAt(chat, chat.findIndex(m => m.id === msg.id), msg, true), hud = is ? findHud(textOf(msg.content)) : null;
+    const note = hud ? relHash(hudStands(hud)) : undefined;
+    if (note !== (getSwipeData(msg) || {}).ooc) await swipeRecordWrite(chatId, msg, (old) => { const { ooc, ...rest } = old || {}; return note === undefined ? rest : { ...rest, ooc: note }; });
+    return is;
+}
+
+/** The same for an answer that was stopped or broke off with an error: the host keeps what it had, and names no message. A verdict that stands is left alone. */
+async function oocAnswerCut(chatId) {
+    if (!settings.enabled) return;
+    const chat = await chatApi.getMessages(chatId), msg = [...chat].reverse().find(m => m.role === 'assistant');
+    if (msg && (getSwipeData(msg) || {}).ooc === undefined && isHmsChat(chatId, null, chat)) await oocAnswerRead(chatId, chat, msg);
+}
+
+/** A record that holds only the note: no reading of the story. */
+const oocNoteOnly = (rec) => !!rec && rec.ooc !== undefined && Object.keys(rec).every(k => k === 'ooc' || k === 'rev');
 
 /**
  * chat[i] as a story reply, or null: an assistant reply, with a HUD, a swipe record or story data, and no OOC answer.
@@ -33,7 +85,7 @@ function storyEntryAt(chat, i, excludeId) {
     const hud = simHudOf(m);
     const sim = !!(hud || simHasData(d) || textOf(m.content).indexOf('<state:locations>') >= 0);
     if (!sim && !rec) return null;                                   // a greeting page, an OOC answer
-    if (!hud && oocAnswerAt(chat, i)) return null;
+    if (oocAnswerAt(chat, i)) return null;
     return { msg: m, msgId: m.id, swipeId: m.swipe_id ?? 0, rec, d, hud, at: i, sim, hidden: ledgerHidden(m) };
 }
 
@@ -121,6 +173,11 @@ ledgerOps({ name: 'race', ...ledgerOpsAt('race'), ...ledgerPlainOp });
 ledgerOps({ name: 'gates', ...ledgerOpsAt('gates'), ...ledgerGateRefOp });
 ledgerOps({ name: 'injuries', ...ledgerOpsAt('injuries'), ...ledgerPlainOp });                       // hand-added wounds, heals and marks (L3)
 ledgerOps({ name: 'world', ...ledgerOpsAt('world'), ...ledgerPlainOp });                             // advice followed, a song dismissed (L3)
+ledgerOps({ name: 'moves', ...ledgerOpsAt('moves'), ...ledgerPlainOp });                             // an item's category, a room's floor, a wound's part (4C, C3)
+ledgerOps({ name: 'hidden', ...ledgerOpsAt('hidden'), ...ledgerPlainOp });                           // a hidden event revealed (4D)
+ledgerOps({ name: 'renown', ...ledgerOpsAt('renown'), ...ledgerPlainOp });                           // a deed or a rumour taken out (4D)
+ledgerOps({ name: 'purse', ...ledgerOpsAt('purse'), ...ledgerPlainOp });                             // money set by hand (4D)
+ledgerOps({ name: 'pocketsAdded', list: (st) => (isPlainObject(st && st.pockets) && Array.isArray(st.pockets.added) ? st.pockets.added : null), set: (st, a) => { st.pockets.added = a; }, ...ledgerAfterOp });   // an item added by hand follows its reply (4C, Q87-1b; an old entry is a plain name: no anchor)
 ledgerOps({ name: 'pockets', list: (st) => (isPlainObject(st && st.pockets) && Array.isArray(st.pockets.removed) ? st.pockets.removed : null), set: (st, a) => { st.pockets.removed = a; }, ...ledgerAfterOp });   // H2S-14
 
 // L4, the fights (100): the immersive fight first, then the turn-based fight and its window (which reads the immersive one).

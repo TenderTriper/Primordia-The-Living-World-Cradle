@@ -489,9 +489,9 @@ function chronWhen(hud) {
     if (!hud) return '';
     const top = hud.lines.filter(l => !l.block).slice(0, 3).map(l => l.text).join(' | ');
     let date = '';
-    const dm = top.match(/\bDay[:\s]+(\d+)/i);
+    const day = hudDay(top);
     const mm = top.match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})\b/i);
-    if (dm) date = `Day ${dm[1]}`;
+    if (day) date = `Day ${day}`;
     else if (mm) date = `${mm[1].charAt(0).toUpperCase()}${mm[1].slice(1).toLowerCase()} ${mm[2]}`;
     return [date, hud.time || ''].filter(Boolean).join(', ');
 }
@@ -519,11 +519,11 @@ function chronMomentsRequest(userName) {
     // milestones in the lives of the others, on screen or off
     const ms = c.milestones !== false ? {
         json: ', "milestones": [{"what": "one line, past tense", "who": ["the person it happened to"]}]',
-        rules: ` "milestones": a turning point in the life of a named character other than ${u}, seen or not: a promotion or a fall, a title or rank, an oath or contract made or broken, someone lost, a recovery, a wound that changes them, joining or leaving a group, a skill mastered, coming of age. Most replies have none: then [].`,
+        rules: ` "milestones": a turning point in the life of a named character other than ${u}, seen or not: a rise or a fall, a title, an oath or contract made or broken, a loss, a recovery, a lasting wound, joining or leaving a group, a skill mastered, coming of age. Most replies have none.`,
     } : { json: '', rules: '' };
     const base = {
         json: '"moments": [{"what": "one line, past tense, names not pronouns", "who": ["names involved"]}]',
-        rules: `"moments": only what will still matter many replies from now — a promise or oath, a confession, a betrayal, a death, a secret or truth learned, a first meeting that changes things, a choice that turns the story. Most replies have none: then []. At most two. Report what this reply showed; never write the story toward a moment.`
+        rules: `"moments": at most two, only what will matter many replies on: an oath, a confession, a betrayal, a death, a truth learned, a meeting or a choice that turns the story. Most replies have none; never write toward one.`
     };
     return { json: base.json + ms.json, rules: base.rules + ms.rules };
 }
@@ -545,7 +545,7 @@ function chronGateMarks(chat, st, userName) {
             for (const t of gf.tracks.values()) for (const l of t.log) if (l.type === 'fire' && l.msgId && l.id !== '0') {
                 const ph = t.card.phases.find(p => p.id === l.id);
                 if (!gateBy.has(l.msgId)) gateBy.set(l.msgId, []);
-                gateBy.get(l.msgId).push({ name: t.card.name, id: l.id, phase: ph ? ph.name : '', why: l.why || null, perm: !!(ph && ph.kinds.includes('permission')) });
+                gateBy.get(l.msgId).push({ name: t.card.name, id: l.id, phase: ph ? ph.name : '', why: l.why || null, perm: !!(ph && ph.kinds.includes('permission')), ph, with: l.with });
             }
         }
     } catch { /* gates are a bonus here */ }
@@ -578,6 +578,7 @@ function chronicleBuild(chat, st, userName = null) {
     const notesBy = new Map();
     for (const n of ch.notes) { if (!notesBy.has(n.msgId)) notesBy.set(n.msgId, []); notesBy.get(n.msgId).push(n); }
     const gateBy = chronGateMarks(chat, st, userName);
+    const K = relKnow(chat, st);      // who is guarded: what is chronicled of them carries no romance
     for (const m of chat) {
         if (m.role !== 'assistant') continue;
         const e = hudOf.get(m.id) || null;
@@ -587,8 +588,9 @@ function chronicleBuild(chat, st, userName = null) {
         const when = chronWhen(hud || prevHud);
         const placeNow = (hud || prevHud) && (hud || prevHud).location ? (hud || prevHud).location.filter(s => !/^\[/.test(s)).slice(-1)[0] || null : null;
         const settled = idxOf.get(m.id) < lastUser;
-        const add = (kind, text, imp, extra = {}) => {
-            const id = 'c' + hashStr(`${m.id}:${m.swipe_id ?? 0}:${kind}:${text}`).toString(36);
+        // `raw`: the line as the story told it, which keeps its id (a star, a hidden mark) when the guard changes what is shown
+        const add = (kind, text, imp, extra = {}, raw = text) => {
+            const id = 'c' + hashStr(`${m.id}:${m.swipe_id ?? 0}:${kind}:${raw}`).toString(36);
             if (seenIds.has(id)) return null;
             seenIds.add(id);
             const x = { id, msgId: m.id, kind, text, imp, when, loop: rewindWorld ? loop : null, arc, where: placeNow, who: [], settled, ...extra };
@@ -657,26 +659,39 @@ function chronicleBuild(chat, st, userName = null) {
         // the moments the model flagged
         if (isPlainObject(d.study) && d.study.progress === 'learned' && d.study.spell) add('milestone', `Learned a spell — ${d.study.spell}.`, CHRON_IMP.gained);
         for (const mo of Array.isArray(d.moments) ? d.moments : []) {
-            if (mo && mo.text) add(mo.ms ? 'milestone' : 'moment', mo.text, mo.ms ? CHRON_IMP.gained : CHRON_IMP.moment, { who: (mo.who || []).filter(n => !chronIsUser(n, userName)) });
+            if (mo && mo.text && K.open(mo.text, mo.who || [], m.id)) add(mo.ms ? 'milestone' : 'moment', mo.text, mo.ms ? CHRON_IMP.gained : CHRON_IMP.moment, { who: (mo.who || []).filter(n => !chronIsUser(n, userName)) });
         }
-        for (const g of gateBy.get(m.id) || []) if (!g.perm) add('bond', `${g.name} reached Phase ${g.id}${g.phase ? ` \u2014 ${g.phase}` : ''}${g.why ? ` (${g.why})` : ''}.`, CHRON_IMP.standingBig, { who: [g.name], gate: true });
+        for (const g of gateBy.get(m.id) || []) if (!g.perm) {
+            const v = gateVeil(K, g.name, g.ph, g.with, m.id);
+            const line = (phase, why) => `${g.name} reached Phase ${g.id}${phase ? ` \u2014 ${phase}` : ''}${why ? ` (${why})` : ''}.`;
+            add('bond', line(v.hot ? '' : g.phase, v.why(g.why)), CHRON_IMP.standingBig, { who: [g.name], gate: true }, line(g.phase, g.why));
+        }
         // relationship history
         for (const r of Array.isArray(d.relations) ? d.relations : []) {
             if (!r || !r.key || !r.name) continue;
             const p = people.get(r.key);
-            const rel = { name: r.name, standing: r.standing || (p && p.standing) || null, bond: r.bond || (p && p.bond) || null, rank: relRank(r.standing || (p && p.standing), rc), max: rc.ladder.length - 1, neutral: rc.neutral };
+            const seen = relShown(K, r, null, rc, m.id);
+            const was = p && p.bond ? relShown(K, { name: r.name, bond: p.bond, minor: r.minor }, null, rc, m.id).bond : null;
+            const bond = r.bond || (p && p.bond) || null;
+            const rel = { name: r.name, standing: r.standing || (p && p.standing) || null, bond: r.bond ? seen.bond : was, rank: relRank(r.standing || (p && p.standing), rc), max: rc.ladder.length - 1, neutral: rc.neutral };
             const again = !p && everMet.has(r.key);
             everMet.add(r.key);
-            if (!p) add('bond', `${again ? 'Met again' : 'Met'}: ${r.name}${r.standing ? ` — ${r.standing}` : ''}${r.bond ? ` (${r.bond})` : ''}.`, again ? CHRON_IMP.metAgain : CHRON_IMP.met, { who: [r.name], rel });
+            const met = (b) => `${again ? 'Met again' : 'Met'}: ${r.name}${r.standing ? ` — ${r.standing}` : ''}${b ? ` (${b})` : ''}.`;
+            if (!p) add('bond', met(seen.bond), again ? CHRON_IMP.metAgain : CHRON_IMP.met, { who: [r.name], rel }, met(r.bond));
             else {
                 if (p.standing && r.standing && !relSameWords(p.standing, r.standing)) {
                     const a = relRank(p.standing, rc), b = relRank(r.standing, rc);
                     const big = a !== null && b !== null && (Math.abs(a - b) >= 2 || (a >= rc.neutral) !== (b >= rc.neutral));
-                    add('bond', `${r.name}: ${p.standing} → ${r.standing}${r.why ? ` — ${r.why}` : ''}`, big ? CHRON_IMP.standingBig : CHRON_IMP.standing, { who: [r.name], rel });
+                    const moved = (why) => `${r.name}: ${p.standing} → ${r.standing}${why ? ` — ${why}` : ''}`;
+                    add('bond', moved(seen.why), big ? CHRON_IMP.standingBig : CHRON_IMP.standing, { who: [r.name], rel }, moved(r.why));
                 }
-                if (p.bond && r.bond && !relSameWords(p.bond, r.bond)) add('bond', `${r.name}: ${p.bond} → ${r.bond}${r.why ? ` — ${r.why}` : ''}`, CHRON_IMP.bondKind, { who: [r.name], rel });
+                // two words that read the same once the guard is through them are no change
+                if (p.bond && r.bond && !relSameWords(p.bond, r.bond) && !relSameWords(was, seen.bond)) {
+                    const turned = (a, b, why) => `${r.name}: ${a} → ${b}${why ? ` — ${why}` : ''}`;
+                    add('bond', turned(was, seen.bond, seen.why), CHRON_IMP.bondKind, { who: [r.name], rel }, turned(p.bond, r.bond, r.why));
+                }
             }
-            people.set(r.key, { standing: rel.standing, bond: rel.bond });
+            people.set(r.key, { standing: rel.standing, bond });
         }
         // Minds (FrankenSIM): a wrong held against someone, a wrong made good, a mask that came off
         for (const mr of Array.isArray(d.minds) ? d.minds : []) {
@@ -686,8 +701,11 @@ function chronicleBuild(chat, st, userName = null) {
                 const toYou = chronIsUser(t.name, userName) || /^(you|the player|player)$/i.test(String(t.name || '').trim());
                 const whom = toYou ? 'you' : t.name;
                 const who = toYou ? [mr.name] : [mr.name, t.name];
-                if (t.debt && !t.paid) add('bond', `${mr.name} holds it against ${whom}: ${t.debt}`, CHRON_IMP.debt, { who });
-                if (t.paid) add('bond', `${mr.name} and ${whom}: made good${t.why ? ` \u2014 ${t.why}` : ''}.`, CHRON_IMP.paid, { who });
+                const guarded = K.pair(mr.name, toYou ? 'you' : t.name, !!t.kin, m.id), hot = guarded && (!!(t.moves && t.moves.eros) || SIM_ROMANTIC.has(t.mode));
+                const said = (s) => (s && !(guarded && (hot || relHotText(s))) ? s : null);
+                const held = (x) => `${mr.name} holds it against ${whom}: ${x}`, good = (why) => `${mr.name} and ${whom}: made good${why ? ` \u2014 ${why}` : ''}.`;
+                if (t.debt && !t.paid && said(t.debt)) add('bond', held(t.debt), CHRON_IMP.debt, { who });
+                if (t.paid) add('bond', good(said(t.why)), CHRON_IMP.paid, { who }, good(t.why));
             }
         }
         // plot threads and objectives
@@ -718,19 +736,13 @@ function chronicleBuild(chat, st, userName = null) {
 }
 
 /** A small token that changes whenever the chronicle could have: for the panel to know when to ask again. */
-function chronVersion(chat, st) {
+function chronVersion(chat, st, chatId = null) {
     const ch = chronOf(st);
     const last = chat.length ? chat[chat.length - 1] : null;
-    // every message counts, not only the last: an edit, a swipe or a replacement of an older reply changes the chronicle too (STA-11)
-    let h = 0;
-    for (const m of chat) {
-        const t = textOf(m.content);
-        h = (Math.imul(h, 31) + t.length + (m.swipe_id ?? 0) * 7919) | 0;
-        for (let i = 0, step = Math.max(1, t.length >> 5); i < t.length; i += step) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
-        const id = String(m.id ?? '');
-        for (let i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0;
-    }
-    return `${chat.length}:${last ? last.id : ''}:${last ? last.swipe_id ?? 0 : ''}:${last ? textOf(last.content).length : 0}:${(h >>> 0).toString(36)}:${ch.rev}:${ch.sent.length}`;
+    // every message counts, not only the last: an edit, a swipe or a replacement of an older reply changes the chronicle too (STA-11);
+    // so does all that decides who is guarded with the text unchanged (T97-2, T97-3), which is the guard's own signature
+    const sig = relSignature(chat, st, chatId || chatIdOf(chat));
+    return `${chat.length}:${last ? last.id : ''}:${last ? last.swipe_id ?? 0 : ''}:${last ? textOf(last.content).length : 0}:${sig}:${ch.rev}:${ch.sent.length}`;
 }
 
 /** The fact the Cortex keeps for an entry: importance tag, loop, when, what. */
@@ -792,7 +804,7 @@ async function chronWrite(chatId, e, userName, cache, ch) {
         const label = [r.bond, r.standing].filter(Boolean).join(' · ');
         try {
             await spindle.memories.relations.upsert(chatId, { source: n, target: user, type: 'relationship', label: label || 'known', sentiment: Math.max(-1, Math.min(1, Math.round(sentiment * 100) / 100)) }, userOpt());
-        } catch (err) { if (memDenied(err)) throw err; logW(`[RPG Companion HMS] Chronicle: the relationship ${n} → ${user} was not written: ${err?.message || err}`); }
+        } catch (err) { if (memDenied(err)) throw err; logW(`[RPG Companion HMS] Chronicle: a relationship was not written: ${err?.message || err}`, `${n} → ${user}`); }
         return;
     }
     if (e.kind === 'place') { if (e.place) await chronFacts(chatId, e.place, 'location', [chronFact({ ...e, text: 'First visited.' })], cache); return; }
@@ -886,7 +898,7 @@ async function chroniclePayload(chatId) {
     if (!cs || cs.on !== true || Date.now() - cs.at > 60000) { cs = { ...(await chronCortexOn(chatId)), at: Date.now() }; chronCortexState.set(chatId, cs); }
     const min = CHRON_SEND[cc.cortex];
     return {
-        version: chronVersion(chat, st),
+        version: chronVersion(chat, st, chatId),
         entries: list.slice(-800).map(e => ({ id: e.id, kind: e.kind, text: e.text, when: e.when || '', loop: e.loop, arc: e.arc, who: e.who || [], where: e.where || null, imp: e.imp,
             settled: !!e.settled, sent: sent.has(e.id), hidden: !!e.hidden, star: !!e.star, user: !!e.user, noteId: e.noteId || null, goes: e.imp >= min })),
         cortex: { mode: cc.cortex, on: cs.on, note: cs.note || '', sent: ch.sent.length, last: ch.last || null, busy: chronSyncing.has(chatId) },
@@ -895,7 +907,7 @@ async function chroniclePayload(chatId) {
 }
 
 /** {{rpgc_chronicle}}: the key moments so far, settled ones only, for a preset that wants them. */
-async function chronicleMacro(chatId, max = 12) {
+async function chronicleMacro(chatId, max = limitOf('chronicle.macroMax')) {
     const cc = chronCfg();
     if (!settings.enabled || !cc.enabled || !chatId) return '';
     const chat = await chatApi.getMessages(chatId);

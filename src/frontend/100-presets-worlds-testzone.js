@@ -84,6 +84,15 @@
                 encounterSettings: { enabled: true, style: 'engine', fateDice: false, companionsMayRefuse: true },
                 hmsSystems: { comms: { enabled: false }, party: { enabled: true, trackMask: true }, relations: { enabled: true, layout: 'cards' }, magic: { enabled: true, spellList: true, study: true },
                     health: { enabled: true, depth: 'medium' } } } },
+        { id: 'w-tensura', name: 'Tensura \u2014 The Central World', hms: true,
+            desc: 'HMS always on. The panel in slime blue and forest green. The world card shows your existence value with the way to the next rank, your class and titles, who named you, your followers and nation, your guild rank, your spirits and the bot\u2019s own Perch line. Your schools of magic by rank, with the spells each one opens. The lines that keep a lorebook entry loading (race, class, skills, magic, named, nation, spirits and the rest) are guarded. The clock is a slime that fills up with the day. No D&D, no rolls.',
+            data: { ...HMS_ON, uiTheme: 'tensura', showDiceDisplay: false, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, arcs: true }, dnd: { enabled: false },
+                // Thought Communication and letters, not phones; fights by the engine's own rules; a body, not hit points
+                encounterSettings: { enabled: true, style: 'engine', fateDice: false, companionsMayRefuse: true },
+                hmsSystems: {
+                    carriers: 'Race, Arc, Class, Ultimate Skills, Unique Skills, Skills, Resistances, Magic, Slots, Divergence, Named, Followers, Nation, Free Guild, Perch, [SPIRIT], Game Mode',
+                    comms: { enabled: false }, party: { enabled: true, trackMask: true }, relations: { enabled: true, layout: 'cards' }, magic: { enabled: true, spellList: true, study: true },
+                    health: { enabled: true, depth: 'medium' } } } },
         { id: 'w-undertale', name: 'Undertale \u2014 The Underground', hms: true,
             desc: 'HMS always on. Carriers for the Route, the SOUL, the SAVE point and Game Mode; LV, EXP, AT and DF on the world card, KR as a rising danger; items and ACTs as abilities. Cell phones, with Papyrus\u2019s number waiting. SAVE, LOAD and RESET understood as rewinds, and each timeline kept as a Loops chapter. The world card shows your SOUL, LV, the route and its kills. Engine-rule immersive fights, where sparing a monster ends it as well as winning.',
             data: { ...HMS_ON, uiTheme: 'undertale', showDiceDisplay: false, enableDynamicWeather: true, worldCard: true, chapters: { enabled: true, loops: true, arcs: true }, dnd: { enabled: false },
@@ -137,21 +146,26 @@
     // six steps. None sets nothing (every switch is yours); Potato is the fewest tokens; Max is everything.
     const STYLE_TIERS = {
         none: { name: 'None / Custom', desc: 'Nothing is set for you: the world or play style still sets fights and the look, but every tracker stays exactly as you have it. For tweaking it all by hand (Characters and Body & health have their own None and Custom too).', data: {} },
-        potato: { name: 'Potato', desc: 'For small or cheap models. Only who is here, how they stand with you, and the locks of a broken body. No thoughts, no Minds, no statuses asked, no maps, no profiles. About 150\u2013300 tokens a reply. Pairs with the preset\u2019s Potato mode.',
-            data: { 'showCharacterThoughts': false, 'trackerConfig.presentCharacters.thoughts.enabled': false, 'hmsSystems.minds.enabled': false, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': false, 'hmsSystems.minds.knowledge': false,
+        potato: { name: 'Potato', desc: 'For small or cheap models. Only who is here, how they stand with you, and the locks of a broken body. No thoughts, no Minds, no statuses asked, no maps, no profiles. About 1,400\u20132,000 tokens a reply, most of it the same text every time. Pairs with the preset\u2019s Potato mode.',
+            data: { 'hmsSystems.minds.hidden': false, 'hmsSystems.renown.enabled': false, 'hmsSystems.family.enabled': false,
+                'showCharacterThoughts': false, 'trackerConfig.presentCharacters.thoughts.enabled': false, 'hmsSystems.minds.enabled': false, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': false, 'hmsSystems.minds.knowledge': false,
                 'hmsSystems.characters.profiles': false, 'hmsSystems.party.trackMask': false, 'hmsSystems.party.trackNeeds': false, 'hmsSystems.party.trackBody': false, 'hmsSystems.health.depth': 'light', 'hmsSystems.health.shape': false, 'uiDialSky': 'time', 'uiWeatherDetail': false,
                 'positions.mode': 'off', 'hmsSystems.plans.tier': 'off', 'hmsSystems.statuses.ask': false } },
-        light: { name: 'Light', desc: 'The story first, the fewest tokens. Who is here and how they stand with you, the phase on their card, wounds and the locks of a broken body. No Minds feelings, no profiles, no weather asks, no map. About 300\u2013500 tokens a reply.',
-            data: { 'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': false, 'hmsSystems.minds.enabled': false, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': false, 'hmsSystems.minds.knowledge': false,
+        light: { name: 'Light', desc: 'The story first, the fewest tokens. Who is here and how they stand with you, the phase on their card, wounds and the locks of a broken body. No Minds feelings, no profiles, no weather asks, no map. About 1,800\u20132,400 tokens a reply, most of it the same text every time.',
+            data: { 'hmsSystems.minds.hidden': false, 'hmsSystems.renown.enabled': false, 'hmsSystems.family.enabled': false,
+                'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': false, 'hmsSystems.minds.enabled': false, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': false, 'hmsSystems.minds.knowledge': false,
                 'hmsSystems.characters.profiles': false, 'hmsSystems.party.trackMask': false, 'hmsSystems.party.trackNeeds': false, 'hmsSystems.health.depth': 'light', 'uiDialSky': 'time', 'uiWeatherDetail': false, 'positions.mode': 'off', 'hmsSystems.plans.tier': 'off', 'hmsSystems.statuses.ask': true, 'hmsSystems.party.trackBody': false, 'chatDisplay.papersAsk': false } },
-        medium: { name: 'Medium', desc: 'The balance, and the default. Adds thoughts, feelings toward you, agendas and profiles; blood, water and food, dressings, painkillers, sleep and sanity; the weather. About 700\u20131,100 tokens a reply.',
-            data: { 'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': false,
+        medium: { name: 'Medium', desc: 'The balance, and the default. Adds thoughts, feelings toward you, agendas and profiles; blood, water and food, dressings, painkillers, sleep and sanity; the weather. About 2,800\u20133,500 tokens a reply, most of it the same text every time.',
+            data: { 'hmsSystems.minds.hidden': false, 'hmsSystems.renown.enabled': false, 'hmsSystems.family.enabled': false,
+                'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'you', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': false,
                 'hmsSystems.characters.profiles': true, 'hmsSystems.party.trackMask': true, 'hmsSystems.party.trackNeeds': false, 'hmsSystems.health.depth': 'medium', 'uiDialSky': 'full', 'uiWeatherDetail': true, 'hmsSystems.plans.tier': 'room', 'hmsSystems.statuses.ask': true, 'hmsSystems.party.trackBody': true } },
-        heavy: { name: 'Heavy', desc: 'Everything, for long campaigns and gritty play. Adds feelings between the others, who knows what, the party\u2019s needs; stamina, strain and stress; the room map in fights. About 1,300\u20132,000 tokens a reply.',
-            data: { 'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'all', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': true,
+        heavy: { name: 'Heavy', desc: 'Everything, for long campaigns and gritty play. Adds feelings between the others, who knows what, the party\u2019s needs; stamina, strain and stress; the room map in fights; hidden events, reputation and family links. About 3,600\u20134,500 tokens a reply, most of it the same text every time.',
+            data: { 'hmsSystems.minds.hidden': true, 'hmsSystems.renown.enabled': true, 'hmsSystems.family.enabled': true,
+                'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'all', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': true,
                 'hmsSystems.characters.profiles': true, 'hmsSystems.party.trackMask': true, 'hmsSystems.party.trackNeeds': true, 'hmsSystems.health.depth': 'heavy', 'uiDialSky': 'full', 'uiWeatherDetail': true, 'positions.mode': 'fights', 'hmsSystems.plans.tier': 'plan', 'hmsSystems.statuses.ask': true, 'hmsSystems.party.trackBody': true } },
-        max: { name: 'Max', desc: 'Everything on, for big models and long campaigns: Heavy, plus the room map every reply, the floor plans in 3D, and the full Minds. About 2,000\u20133,000 tokens a reply. Pairs with the preset\u2019s Max mode.',
-            data: { 'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'all', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': true,
+        max: { name: 'Max', desc: 'Everything on, for big models and long campaigns: Heavy, plus the room map every reply, the floor plans in 3D, and the full Minds. About 3,800\u20134,500 tokens a reply, most of it the same text every time. Pairs with the preset\u2019s Max mode.',
+            data: { 'hmsSystems.minds.hidden': true, 'hmsSystems.renown.enabled': true, 'hmsSystems.family.enabled': true,
+                'showCharacterThoughts': true, 'trackerConfig.presentCharacters.thoughts.enabled': true, 'hmsSystems.minds.enabled': true, 'hmsSystems.minds.pairs': 'all', 'hmsSystems.minds.agendas': true, 'hmsSystems.minds.knowledge': true,
                 'hmsSystems.characters.profiles': true, 'hmsSystems.party.trackMask': true, 'hmsSystems.party.trackNeeds': true, 'hmsSystems.health.depth': 'heavy', 'uiDialSky': 'full', 'uiWeatherDetail': true, 'positions.mode': 'always',
                 'hmsSystems.plans.tier': '3d', 'hmsSystems.statuses.ask': true, 'hmsSystems.party.trackBody': true } },
     };
@@ -169,7 +183,7 @@
         { id: 'social', name: 'Social & romance', desc: 'HMS always on. Relationships up front in the hearts layout, party moods and bonds tracked closely, the phone on.',
             data: { ...HMS_ON, 'positions.mode': 'off', 'hmsSystems.comms.enabled': true, 'hmsSystems.relations.enabled': true, 'hmsSystems.relations.layout': 'hearts', 'hmsSystems.party.enabled': true, 'hmsSystems.party.trackBond': true, 'hmsSystems.party.trackMask': true, 'uiTheme': 'sakura' } }
     ];
-    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'],
+    const THEMES = [['host', 'Lumiverse (follow the app)'], ['rezero', 'Re:Zero (wiki)'], ['overlord', 'Overlord (wiki)'], ['cote', 'Classroom of the Elite (wiki)'], ['mushoku', 'Mushoku Tensei (wiki)'], ['undertale', 'Undertale'], ['darksouls', 'Dark Souls'], ['skyrim', 'Skyrim'], ['scp', 'SCP Foundation'], ['potter', 'Harry Potter (Hogwarts)'], ['tensura', 'Tensura (slime blue)'],
         ['lantern', 'Lantern (warm, dark)'], ['tidepool', 'Tidepool (teal, dark)'], ['dusk', 'Dusk (plum, dark)'], ['paper', 'Paper (light)'],
         ['dnd', 'D&D'], ['heaven', 'Heaven'], ['horror', 'Horror'], ['hell', 'Hell'], ['space', 'Space'], ['parchment', 'Parchment'], ['midnight', 'Midnight'], ['terminal', 'Terminal'], ['sakura', 'Sakura']];
 
@@ -207,10 +221,19 @@
         for (const path of STYLE_PATHS) { const v = pathGet(s, path); if (v !== undefined) out[path] = JSON.parse(JSON.stringify(v)); }
         return out;
     }
+    // UIS-1: the panel's own size. The steps the select offers; a stored value is clamped to 0.8..1.3 and taken to the nearest step.
+    const PANEL_SCALES = [80, 85, 90, 100, 110, 120, 130];
+    function panelScalePct(s) {
+        const v = Number(s && s.uiPanelScale);
+        if (!Number.isFinite(v) || v <= 0) return 100;
+        const pct = Math.max(80, Math.min(130, v * 100));
+        return PANEL_SCALES.reduce((best, p) => Math.abs(p - pct) < Math.abs(best - pct) ? p : best, 100);
+    }
     function themeClass() {
         const s = S() || {};
         const t = s.uiTheme;
-        return (t && t !== 'host' ? ' theme-' + t : '') + (s.uiDensity === 'compact' ? ' density-compact' : '') + (s.uiTextSize && s.uiTextSize !== 'normal' ? ' text-' + s.uiTextSize : '') + (s.uiEasyRead ? ' rpgc-easy' : '');
+        const pct = panelScalePct(s);
+        return (t && t !== 'host' ? ' theme-' + t : '') + (s.uiDensity === 'compact' ? ' density-compact' : '') + (s.uiTextSize && s.uiTextSize !== 'normal' ? ' text-' + s.uiTextSize : '') + (s.uiEasyRead ? ' rpgc-easy' : '') + (pct !== 100 ? ' pscale-' + pct : '');
     }
 
     function renderStyleSettings() {
@@ -264,10 +287,12 @@
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Theme'), themeSel),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Density'), (() => { const x = h('select', { 'aria-label': 'Panel density', onchange: (e) => { s.uiDensity = e.target.value; saveSettings(false); render(); } }, h('option', { value: 'comfortable' }, 'Comfortable'), h('option', { value: 'compact' }, 'Compact')); x.value = s.uiDensity || 'comfortable'; return x; })()),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Text size'), (() => { const x = h('select', { 'aria-label': 'Text size', onchange: (e) => { s.uiTextSize = e.target.value; saveSettings(false); render(); } }, h('option', { value: 'small' }, 'Small'), h('option', { value: 'normal' }, 'Normal'), h('option', { value: 'large' }, 'Large')); x.value = s.uiTextSize || 'normal'; return x; })()),
+            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Panel size'), (() => { const x = h('select', { 'aria-label': 'Panel size', onchange: (e) => { s.uiPanelScale = Number(e.target.value) / 100; saveSettings(false); render(); } }, PANEL_SCALES.map(p => h('option', { value: String(p) }, p + '%'))); x.value = String(panelScalePct(s)); return x; })(),
+                h('span', { class: 'rpgc-note' }, 'Makes the panel smaller or larger without changing the rest of Lumiverse. 85 to 90% suits a phone.')),
             toggle('Easy reading', () => !!s.uiEasyRead, v => { s.uiEasyRead = v; render(); }, 'More air between letters, words and lines, bigger text, and no slanted type. Made for dyslexic readers.'),
             toggle('The day dial', () => s.uiDial !== false, v => { s.uiDial = v; render(); }, 'A small clock at the top of the panel: the time of day, the day, the date, and how long the last reply took in the story.'),
             s.uiDial !== false ? selectRow('Clock face', DIAL_FACES.includes(s.uiDialFace) ? s.uiDialFace : 'auto',
-                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
+                [['auto', 'Fits the world'], ['wall', 'Wall clock (Classroom of the Elite)'], ['crystal', 'Time crystal (Re:Zero)'], ['sundial', 'Sundial (Mushoku Tensei)'], ['game', 'YGGDRASIL ring (Overlord)'], ['astrolabe', 'Astrolabe (Harry Potter)'], ['digital', 'Digital (SCP)'], ['rune', 'Rune stone (Skyrim)'], ['bonfire', 'Bonfire (Dark Souls)'], ['pixel', 'Pixel box (Undertale)'], ['slime', 'Slime (Tensura)'], ['analog', 'Round 24-hour dial']], v => { s.uiDialFace = v; saveSettings(); }) : null,
             s.uiDial !== false ? selectRow('Sky above the clock', ['off', 'full'].includes(s.uiDialSky) ? s.uiDialSky : 'time',
                 [['off', 'Off'], ['time', 'The sky follows the time of day'], ['full', 'Time, weather and season (asks the model for the weather and the temperature)']], v => { s.uiDialSky = v; saveSettings(); }) : null,
             s.uiDial !== false && s.uiDialSky === 'full' ? toggle('More weather detail', () => s.uiWeatherDetail !== false, v => { s.uiWeatherDetail = v; }, 'With the full sky, the model also gives what the weather feels like, the wind, rain or snow, what comes later and what it does to the scene (about 50 tokens a reply). Press the weather under the clock to read it.') : null,
@@ -317,13 +342,15 @@
         syncChat();
         render();
     }
+    // H2J-5: what a Demo says when it has played its last scripted turn (the backend says the same when a typed turn is refused)
+    const TZ_ENDED = 'The demo has ended. Press Start over to play it again.';
     function renderSandbox() {
         const info = state.sandboxInfo || { none: true };
         const out = [topBar()];
         if (info.none) state.wideHms = false;
         const cards = info.none ? [] : renderTrackers().slice(1);      // also counts the cards on each page, for the menu
         const worldSel = h('select', { 'aria-label': 'Test world', onchange: (e) => { state.tzWorld = e.target.value; } },
-            h('option', { value: 'rezero' }, 'Re:Zero'), h('option', { value: 'overlord' }, 'Overlord'), h('option', { value: 'cote' }, 'Classroom of the Elite'), h('option', { value: 'mushoku' }, 'Mushoku Tensei'), h('option', { value: 'potter' }, 'Harry Potter'), h('option', { value: 'scp' }, 'SCP-4666 (Weissnacht)'), h('option', { value: 'undertale' }, 'Undertale'), h('option', { value: 'darksouls' }, 'Dark Souls'), h('option', { value: 'skyrim' }, 'Skyrim'), h('option', { value: 'classic' }, 'A classic chat (no HUD)'));
+            h('option', { value: 'rezero' }, 'Re:Zero'), h('option', { value: 'overlord' }, 'Overlord'), h('option', { value: 'cote' }, 'Classroom of the Elite'), h('option', { value: 'mushoku' }, 'Mushoku Tensei'), h('option', { value: 'potter' }, 'Harry Potter'), h('option', { value: 'tensura' }, 'Tensura'), h('option', { value: 'scp' }, 'SCP-4666 (Weissnacht)'), h('option', { value: 'undertale' }, 'Undertale'), h('option', { value: 'darksouls' }, 'Dark Souls'), h('option', { value: 'skyrim' }, 'Skyrim'), h('option', { value: 'classic' }, 'A classic chat (no HUD)'));
         worldSel.value = state.tzWorld || info.world || 'rezero';
         const modeSel = h('select', { 'aria-label': 'Test mode', onchange: (e) => { state.tzMode = e.target.value; if (!info.none) send({ type: 'sandbox_mode', chatId: SANDBOX_ID, mode: e.target.value }); } },
             h('option', { value: 'demo' }, 'Demo — scripted turns, no tokens'), h('option', { value: 'live' }, 'Live — your model plays the world'));
@@ -335,6 +362,7 @@
                 !info.none ? h('button', { class: 'rpgc-btn danger', onclick: () => send({ type: 'sandbox_reset', chatId: SANDBOX_ID }) }, 'Clear') : null)];
         if (!info.none) {
             box.push(h('p', { class: 'rpgc-note' }, `${info.worldName || info.world} · ${info.mode === 'live' ? 'Live: replies cost tokens' : 'Demo: scripted, free'}${info.busy ? ' · writing…' : ''}`));
+            if (info.ended) box.push(h('p', { class: 'rpgc-note', role: 'status' }, TZ_ENDED));      // H2J-5
             box.push(h('div', { class: 'rpgc-tz-log', role: 'log' }, (info.messages || []).map(m => h('div', { class: 'msg ' + m.role },
                 h('span', { class: 'who' }, m.role === 'user' ? 'You' : 'Story'), m.hud ? h('span', { class: 'rpgc-chip', title: 'This reply carried a WORLD STATE HUD' }, 'HUD') : null, h('span', { class: 'txt' }, m.text || '…')))));
             const input = h('input', { type: 'text', placeholder: 'Act or speak', 'aria-label': 'Your turn in the test zone' });
@@ -342,7 +370,7 @@
             input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); say(); } });
             box.push(h('div', { class: 'rpgc-row' }, input, h('button', { class: 'rpgc-btn primary', disabled: info.busy ? true : null, onclick: say }, 'Send')));
             box.push(h('div', { class: 'rpgc-row' },
-                info.mode !== 'live' ? h('button', { class: 'rpgc-btn', disabled: info.busy ? true : null, onclick: () => send({ type: 'sandbox_say', chatId: SANDBOX_ID, text: 'Continue.' }) }, 'Next turn') : null,
+                info.mode !== 'live' ? h('button', { class: 'rpgc-btn', disabled: info.busy || info.ended ? true : null, onclick: () => send({ type: 'sandbox_say', chatId: SANDBOX_ID, text: 'Continue.' }) }, 'Next turn') : null,
                 h('button', { class: 'rpgc-btn', onclick: openFightChooser }, 'Test a fight'),
                 h('button', { class: 'rpgc-btn', onclick: () => {
                     for (const k of ['phone', 'people', 'party']) state.open[k] = true;
@@ -364,9 +392,10 @@
         if (info.none) return null;
         return h('div', { class: 'rpgc-hint rpgc-tzstrip', role: 'group', 'aria-label': 'Test zone' }, iconEl('test'), h('b', null, 'Test zone'),
             h('span', null, `${info.worldName || info.world} \u00B7 ${info.mode === 'live' ? 'Live' : 'Demo'}${info.busy ? ' \u00B7 writing\u2026' : ''}`),
+            info.ended ? h('span', { role: 'status' }, TZ_ENDED) : null,      // H2J-5
             // UI4-8: the buttons are one block, so a narrow window moves them below the label together
             h('span', { class: 'rpgc-tzacts' },
-                info.mode !== 'live' ? h('button', { class: 'rpgc-btn', disabled: info.busy ? true : null, onclick: () => send({ type: 'sandbox_say', chatId: SANDBOX_ID, text: 'Continue.' }) }, 'Next turn') : null,
+                info.mode !== 'live' ? h('button', { class: 'rpgc-btn', disabled: info.busy || info.ended ? true : null, onclick: () => send({ type: 'sandbox_say', chatId: SANDBOX_ID, text: 'Continue.' }) }, 'Next turn') : null,
                 h('button', { class: 'rpgc-btn', onclick: () => { state.view = 'sandbox'; render(); } }, 'Back to the test zone'),
                 h('button', { class: 'rpgc-btn', title: 'Back to your own chat', onclick: () => leaveSandbox() }, 'Leave')));
     }

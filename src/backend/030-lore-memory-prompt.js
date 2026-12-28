@@ -66,17 +66,46 @@ function loreEscapeRe(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// The names a lorebook text leaves open ({{user}}, {{char}}). Lumiverse fills them in where it writes the prompt itself; the cards
+// here and the extension's own model calls get the entry as it was written, so they are filled in when an entry is read, and again
+// when the chat's name for either becomes known or changes (loreRefill). The story's own prompt never waits for one.
+const loreChars = new Map();         // chatId -> {{char}}
+const loreOpen = (e) => [e.content, e.comment, e.name].some(t => t.includes('{{'));
+/** An entry as it stands in the book: for a reader that looks for the open names, or for a name as it is written. */
+const loreWritten = (e) => (e && e.written ? { ...e, ...e.written } : e);
+function loreFill(entry, chatId) {
+    const { written, ...e } = entry, own = written || { content: e.content, comment: e.comment, name: e.name };
+    if (!loreOpen(own)) return e;
+    return { ...e, content: loreNamed(own.content, chatId), comment: loreNamed(own.comment, chatId), name: loreNamed(own.name, chatId), written: own };
+}
+function loreRefill(chatId) {
+    const p = lorePool.get(chatId);
+    if (!p || !p.entries.some(e => e.written)) return;
+    const entries = p.entries.map(e => (e.written ? loreFill(e, chatId) : e));
+    if (entries.some((e, i) => e.content !== p.entries[i].content || e.comment !== p.entries[i].comment || e.name !== p.entries[i].name)) lorePool.set(chatId, { at: Math.max(Date.now(), p.at + 1), entries });
+}
+async function loreCharRead(chatId) {
+    const c = String(await resolveMacros('{{char}}', chatId) || '').trim();
+    if (!c || c.includes('{{') || c === loreChars.get(chatId)) return;
+    loreChars.set(chatId, c);
+    loreRefill(chatId);
+}
+function loreNamed(text, chatId, names = { user: userNameCache.get(chatId), char: loreChars.get(chatId) }) {
+    return text.includes('{{') ? text.replace(/\{\{\s*(user|char)\s*\}\}/gi, (as, k) => names[k.toLowerCase()] || as) : text;
+}
+
 /** Normalise one interceptor/API entry into the shape the matcher wants. */
-function loreNormEntry(e) {
+function loreNormEntry(e, chatId) {
     if (!isPlainObject(e)) return null;
     const content = String(e.content || '').trim();
     if (!content) return null;
     if (e.disabled === true) return null;
-    return {
+    return loreFill({
         id: String(e.id || ''),
         comment: String(e.comment || '').trim(),
         name: String(e.name || '').trim(),
         content,
+        ...(typeof e.written?.content === 'string' ? { written: e.written } : {}),
         key: Array.isArray(e.key) ? e.key.map(String).filter(Boolean) : [],
         keysecondary: Array.isArray(e.keysecondary) ? e.keysecondary.map(String).filter(Boolean) : [],
         constant: !!e.constant,
@@ -89,16 +118,26 @@ function loreNormEntry(e) {
         order: Number.isFinite(Number(e.order_value)) ? Number(e.order_value) : 100,
         priority: Number.isFinite(Number(e.priority)) ? Number(e.priority) : 10,
         book: String(e.world_book_id || e.bookId || ''),
-        scope: e.book_source || e.bookSource || null
-    };
+        scope: e.book_source || e.bookSource || null,
+        ...(e.forged || isPlainObject(e.extensions?.rpgc) ? { forged: true } : {})      // the Character Forge's own mark (215 forgeSave)
+    }, chatId);
 }
 
+/** Are these the entries the pool already holds? The host hands the whole list over at every reply. */
+const loreSame = (a, b) => a.length === b.length && a.every((e, i) => {
+    const o = b[i], keys = Object.keys(e);
+    return keys.length === Object.keys(o).length && keys.every(k => e[k] === o[k] || (typeof e[k] === 'object' && JSON.stringify(e[k]) === JSON.stringify(o[k])));
+});
+/** Returns a promise when a text names {{char}} and that is being read: a caller that uses the texts at once can wait for it. */
 function setLorePool(chatId, entries) {
     if (!chatId || !Array.isArray(entries)) return;
-    const keep = entries.map(loreNormEntry).filter(Boolean);
-    if (!keep.length && lorePool.has(chatId)) return;   // keep the last good pool
-    lorePool.set(chatId, { at: Date.now(), entries: keep });
+    const keep = entries.map(e => loreNormEntry(e, chatId)).filter(Boolean);
+    const old = lorePool.get(chatId);
+    if (!keep.length && old) return;   // keep the last good pool
+    lorePool.delete(chatId);
+    lorePool.set(chatId, old && loreSame(old.entries, keep) ? old : { at: Date.now(), entries: keep });
     trimOldest(lorePool, LORE_POOL_MAX_CHATS);
+    if (chatId !== SANDBOX_ID && keep.some(e => e.written && /\{\{\s*char\s*\}\}/i.test(`${e.written.content} ${e.written.comment} ${e.written.name}`))) return loreCharRead(chatId).catch(() => { /* it stays open */ });
 }
 
 function getLorePool(chatId) {
@@ -153,6 +192,7 @@ async function loreActivatedIds(chatId) {
         const books = [...new Set(arr.map(e => String(e?.bookId || e?.book_id || e?.world_book_id || '')).filter(Boolean))];
         loreActivated.set(chatId, { at: Date.now(), ids, books });
         trimOldest(loreActivated, LORE_POOL_MAX_CHATS);
+        forgeSeen(chatId, books);
         return ids;
     } catch (e) {
         const msg = String(e?.message || e);
@@ -204,22 +244,22 @@ async function loreBuildPoolFromApi(chatId) {
         const books = loreActivatedBooks(chatId);
         if (!books.length) return [];
         const out = [];
-        for (const id of books.slice(0, 12)) {
-            // The host gives at most 200 entries per request: page through until the book's total is read (CLN1-1)
-            for (let offset = 0, page = 0; page < 10; page++) {
+        for (const id of books) {
+            // The host gives at most 200 entries per request: page through until the book's total is read (CLN1-1). A world's location books
+            // can hold well over a thousand entries, so there is no other end; the interceptor's pool has none either.
+            for (let offset = 0; ;) {
                 const res = await spindle.world_books.entries.list(id, { limit: 200, offset, ...userOpt() });
                 const entries = Array.isArray(res?.data) ? res.data : [];
                 for (const e of entries) {
-                    const n = loreNormEntry({ ...e, world_book_id: e?.world_book_id || id });
+                    const n = loreNormEntry({ ...e, world_book_id: e?.world_book_id || id }, chatId);
                     if (n) out.push(n);
                 }
                 offset += entries.length;
-                if (!entries.length || offset >= (Number(res?.total) || 0) || out.length > 800) break;
+                if (!entries.length || offset >= (Number(res?.total) || 0)) break;
             }
-            if (out.length > 800) break;
         }
-        if (out.length) setLorePool(chatId, out.map(e => ({ ...e, selective_logic: e.selectiveLogic, case_sensitive: e.caseSensitive, match_whole_words: e.wholeWords, use_regex: e.useRegex, order_value: e.order, world_book_id: e.book })));
-        return out;
+        if (out.length) await setLorePool(chatId, out.map(e => ({ ...e, selective_logic: e.selectiveLogic, case_sensitive: e.caseSensitive, match_whole_words: e.wholeWords, use_regex: e.useRegex, order_value: e.order, world_book_id: e.book })));
+        return out.length ? getLorePool(chatId) : out;
     } catch (e) {
         const msg = String(e?.message || e);
         if (/^PERMISSION_DENIED/.test(msg)) loreBooksDenied = true;
@@ -229,7 +269,7 @@ async function loreBuildPoolFromApi(chatId) {
 }
 
 /** Recent chat text, used as the scan surface when the host cannot tell us what fired. */
-function loreHistoryText(chat, depth = 6) {
+function loreHistoryText(chat, depth = limitOf('lore.scanDepth')) {
     try {
         return visibleHistory(chat || []).slice(-depth).map(m => textOf(m.content)).join('\n');
     } catch { return ''; }
@@ -260,7 +300,7 @@ async function buildLoreBlock(chatId, { chat = null, sceneText = '', where = 'ca
             for (const id of ids) add(byId.get(id), 'active');
         } else {
             // No host answer: approximate it. Constants always, then history matches.
-            const hist = loreHistoryText(chat, 6);
+            const hist = loreHistoryText(chat);
             for (const e of pool) {
                 if (e.constant) add(e, 'constant');
                 else if (hist && loreEntryHits(e, hist)) add(e, 'history');
@@ -314,7 +354,7 @@ async function buildLoreBlock(chatId, { chat = null, sceneText = '', where = 'ca
  * System/Magic/Gate, Classes, Racial Lvl, Equipment, [AUTHORITY], [SPIRIT CONTRACT], Martial
  * Style, Blessings and the whole ◆ location path are all carriers. Feeding the HUD to the
  * matcher is therefore the same act the engine performs every turn — the fight loads exactly
- * the entries the bot itself would have loaded, instead of only what the last 8 messages said.
+ * the entries the bot itself would have loaded, instead of only what the last few messages said (Settings → Limits → Messages scanned for lorebook keys).
  */
 function loreSceneTextFromEncounter(enc, extra = '', hud = null) {
     const bits = [];
@@ -518,9 +558,10 @@ function memoryReportFor(chatId) {
 
 // ───────────────────────────── Prompt building (ported) ─────────────────────────────
 
-function buildUserStatsJSONInstruction() {
+function buildUserStatsJSONInstruction(young = false) {
     const cfg = settings.trackerConfig.userStats;
-    const enabledStats = (cfg.customStats || []).filter(s => s && s.enabled && s.name);
+    const asked = (cfg.customStats || []).filter(s => s && s.enabled && s.name);
+    const enabledStats = young ? relCalm(asked) : asked;      // nobody under 18 is asked how aroused they are
     const displayMode = cfg.statsDisplayMode || 'percentage';
 
     let s = '{\n  "stats": [\n';
@@ -575,7 +616,7 @@ function buildInfoBoxJSONInstruction() {
     return '{\n' + parts.join(',\n') + '\n}';
 }
 
-function buildCharactersJSONInstruction(hms = false) {
+function buildCharactersJSONInstruction(hms = false, young = false) {
     const pc = settings.trackerConfig.presentCharacters;
     const fields = (pc.customFields || []).filter(f => f && f.enabled && f.name);
     // In HMS chats People tracks how everyone feels, so the old relationship word would say it twice,
@@ -583,7 +624,8 @@ function buildCharactersJSONInstruction(hms = false) {
     // must never be asked of a child-appearing character.
     const relEnabled = pc.relationships?.enabled !== false && !(hms && relCfg().on);
     const thoughts = pc.thoughts;
-    const charStats = pc.characterStats?.enabled && !(hms && !(settings.hmsSystems && settings.hmsSystems.characterStats)) ? (pc.characterStats.customStats || []).filter(s => s && s.enabled && s.name) : [];
+    const listed = pc.characterStats?.enabled && !(hms && !(settings.hmsSystems && settings.hmsSystems.characterStats)) ? (pc.characterStats.customStats || []).filter(s => s && s.enabled && s.name) : [];
+    const charStats = young ? relCalm(listed) : listed;
 
     let s = '[\n  {\n    "name": "CharacterName",\n    "emoji": "Character Emoji"';
     if (fields.length) {
@@ -621,7 +663,6 @@ function indentNested(json) {
 
 const SHEET_ABILS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SHEET_SKILLS = ['acrobatics', 'animal', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight', 'stealth', 'survival'];
-let sheetChatNow = null;   // which chat the tracker prompt being built belongs to
 
 function dndSheetClean(raw) {
     const r = isPlainObject(raw) ? raw : {};
@@ -644,7 +685,7 @@ function dndSheetFor(chatId) {
     return dndSheetClean(st && st.dnd);
 }
 
-function buildAttributesString(chatId = sheetChatNow) {
+function buildAttributesString(chatId) {
     const cfg = settings.trackerConfig.userStats;
     const attrs = (cfg.rpgAttributes || []).filter(a => a && a.enabled && a.name && a.id);
     const sheet = dndSheetFor(chatId);
@@ -658,7 +699,7 @@ function shouldSendAttributes() {
     return !!(cfg.alwaysSendAttributes && cfg.showRPGAttributes !== false);
 }
 
-function diceLine(userName, withAttributes, chatId = sheetChatNow) {
+function diceLine(userName, withAttributes, chatId) {
     const roll = settings.lastDiceRoll;
     if (!roll) return '';
     if (settings.dnd && settings.dnd.enabled === false) return '';
@@ -717,8 +758,8 @@ function enabledTrackerKeys() {
     return keys;
 }
 
-/** `withDice` (RV-4): the roll line goes only into the main reply's request (the interceptor), never into the tracker-only calls that come after the attempt was narrated. */
-function generateTrackerInstructions(userName, includeContinuation, includeAttributes, locks = null, withDice = false) {
+/** For the chat `chatId` (its own D&D sheet and dice roll). `withDice` (RV-4): the roll line goes only into the main reply's request (the interceptor), never into the tracker-only calls that come after the attempt was narrated. */
+function generateTrackerInstructions(userName, includeContinuation, includeAttributes, locks = null, withDice = false, young = false, chatId = null) {
     const keys = enabledTrackerKeys();
     if (!keys.length) return '';
 
@@ -732,12 +773,13 @@ function generateTrackerInstructions(userName, includeContinuation, includeAttri
 
     s += '\n\nFORMAT:\n\nProvide EXACTLY ONE JSON code block with ALL tracker sections wrapped in a single object:\n\n```json\n{\n';
     const blocks = [];
-    if (settings.showUserStats) blocks.push('  "userStats": ' + indentNested(buildUserStatsJSONInstruction()));
+    if (settings.showUserStats) blocks.push('  "userStats": ' + indentNested(buildUserStatsJSONInstruction(young)));
     if (settings.showInfoBox) blocks.push('  "infoBox": ' + indentNested(buildInfoBoxJSONInstruction()));
-    if (isPresentCharactersEnabled()) blocks.push('  "characters": ' + indentNested(buildCharactersJSONInstruction()));
+    if (isPresentCharactersEnabled()) blocks.push('  "characters": ' + indentNested(buildCharactersJSONInstruction(false, young)));
     s += blocks.join(',\n');
     s += '\n}\n```\n\nDo NOT output multiple separate JSON objects. Everything must be in ONE unified object with the keys shown above.';
     if (hasAnyLock(locks)) s += LOCK_INSTRUCTION;
+    if (young) s += '\n\n' + relYoungLine(userName);
 
     if (includeContinuation) {
         if (settings.customTrackerContinuationPrompt) {
@@ -748,8 +790,8 @@ function generateTrackerInstructions(userName, includeContinuation, includeAttri
     }
 
     const withAttrs = includeAttributes && shouldSendAttributes();
-    if (withAttrs) s += `${userName}'s attributes: ${buildAttributesString()}\n`;
-    if (withDice) s += diceLine(userName, withAttrs);
+    if (withAttrs) s += `${userName}'s attributes: ${buildAttributesString(chatId)}\n`;
+    if (withDice) s += diceLine(userName, withAttrs, chatId);
     return s;
 }
 
@@ -887,14 +929,14 @@ function formatTrackerDataForContext(data, trackerType, userName) {
     return f;
 }
 
-function generateContextualSummary(committed, userName) {
+function generateContextualSummary(chatId, committed, userName) {
     let summary = '';
     if (settings.showUserStats && committed.userStats) summary += formatTrackerDataForContext(committed.userStats, 'userStats', userName) + '\n';
     if (settings.showInfoBox && committed.infoBox) summary += formatTrackerDataForContext(committed.infoBox, 'infoBox', userName) + '\n';
     if (isPresentCharactersEnabled() && committed.characters) summary += formatTrackerDataForContext(committed.characters, 'characters', userName) + '\n';
     const withAttrs = shouldSendAttributes();
-    if (withAttrs) summary += `${userName}'s attributes: ${buildAttributesString()}\n`;
-    summary += diceLine(userName, withAttrs);
+    if (withAttrs) summary += `${userName}'s attributes: ${buildAttributesString(chatId)}\n`;
+    summary += diceLine(userName, withAttrs, chatId);
     return summary.trim();
 }
 

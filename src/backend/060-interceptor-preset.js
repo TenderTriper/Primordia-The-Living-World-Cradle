@@ -30,59 +30,127 @@ const replyModes = new Map();
 function replyModeTake(chatId) { const m = replyModes.get(chatId); replyModes.delete(chatId); return m || genMode(chatId); }
 
 // ───────────────────────────── Preset handshake ─────────────────────────────
-// A preset can carry the extension's request for the reply in a slot of its own, where it fits the
-// preset's reply shape, instead of the extra system message added just before the player's turn:
-//     {{if::{{matches::{{rpgc_on}}::^1$}}}}{{rpgc_request}}{{/if}}
-// The guard matters: Lumiverse leaves an unknown macro as literal text, so without the extension
-// {{rpgc_on}} stays "{{rpgc_on}}" and the slot stays empty. When the slot delivered the request, the
-// interceptor sees its head line and does not add it again; any other preset gets today's message.
+// Prompt 1 (P2.2): what the extension adds to a reply is in two parts.
+// - The side-panel rules (the frame, every key's example and rule, the display extras) are the same every turn of a chat, an OOC turn
+//   included, so they go before the chat history, where a provider's prefix cache keeps them. A preset carries them in a slot of its
+//   own, before its world info and memory:
+//       {{if::{{matches::{{rpgc_on}}::^1$}}}}{{rpgc_rules}}{{/if}}
+//   They start with the head line "[RPG Companion — side-panel rules]" (the display extras, when on, come first as their own paragraph).
+//   Any other preset gets them from the interceptor, as a system message right after the first system message (index 0 without one). A
+//   classic chat's tracker instructions go that way with every preset: the slots are empty there.
+// - This reply's request (which keys, this reply's facts) and a dice result go after the chat, where the request went before:
+//       {{if::{{matches::{{rpgc_on}}::^1$}}}}{{rpgc_request}}{{/if}}
+//   or the interceptor's message just before the player's turn (the dice result in the context message).
+// The guard matters: Lumiverse leaves an unknown macro as literal text, so without the extension {{rpgc_on}} stays "{{rpgc_on}}" and the
+// slot stays empty. When a slot delivered its part, the interceptor sees its head line (or its text) and does not add it again. It looks
+// only outside the chat history: a head line echoed in a reply is not a slot.
 // {{rpgc_fight}} is "1" while a fight runs, for a preset's fight-craft block.
 
 const RPGC_SLOT_HEAD = '[RPG Companion \u2014 for this reply]';
 
-/** What an HMS reply is asked for besides the story: the side-panel block, a dice result, the optional extras. */
-async function hmsRequestParts(chatId, chat, gt, excludeId, userName, slot, committed = null) {
-    const parts = [];
-    if (oocTurnIn(chat, excludeId)) return parts;          // an OOC question: the guide answers, no side-panel block
-    if (excludeId) chat = chat.filter(m => m.id !== excludeId);      // a swipe is asked as the first try was: the reply it throws away is not read (PRM-5)
-    reqChatNow = chatId;
-    const cst = await getChatState(chatId);
-    const where = slot ? 'slot' : 'request';
-    if (genMode(chatId) === 'together' && gt !== 'continue' && companionWanted(cst, chat)) {
-        const data = committed || (await collectCommitted(chatId, chat, excludeId)).data;
-        const req = buildCompanionInstruction(data, userName, cst.locks, immStView(cst, excludeId), chat, slot ? 'slot' : false, { excludeId });
-        parts.push(req);
-        costPart(chatId, 'request', 'The side-panel request (what the panel asks for)', req, where);
-    } else costPart(chatId, 'request', '', '');
-    let dl = '';
-    if (gt !== 'continue') {
-        dl = diceRollStale(chatId, chat) ? '' : diceLine(userName, false, chatId).trim();
-        if (dl) parts.push(dl);
+/** The prompt message outside the chat history that holds `text` (a preset's slot, anywhere in its block), or null. */
+function slotMessage(messages, text) {
+    return (messages || []).find(m => !m.__isChatHistory && textOf(m.content).includes(text)) || null;
+}
+/** The {{rpgc_request}} slot's head as the slot writes it: the side-panel rules quote the head inside a sentence, never with a line break after it. */
+const RPGC_SLOT_LINE = RPGC_SLOT_HEAD + '\n';
+
+/**
+ * Puts what goes before the chat history into `out` (P2.2): right after the first system message (the preset's main prompt), else first;
+ * never between two chat messages, and before the world info and memory Lumiverse puts at the history marker. Not when the preset's slot
+ * carried it. `cost`: [rules, extras] for the cost list.
+ */
+function placeBeforeChat(chatId, out, injected, text, cost) {
+    if (!text) { if (cost) { costPart(chatId, 'rules', '', ''); costPart(chatId, 'extras', '', ''); } return; }
+    if (slotMessage(out, COMPANION_RULES_HEAD) || slotMessage(out, text)) return;
+    const at = out.length && out[0].role === 'system' && !out[0].__isChatHistory ? 1 : 0;
+    const msg = { role: 'system', content: text };
+    out.splice(at, 0, msg);
+    injected.push({ msg, name: `RPG Companion: side-panel rules (~${Math.round(text.length / 4)} tokens, before the chat)` });
+    if (cost) {
+        costPart(chatId, 'rules', 'Side-panel rules (before the chat)', cost[0], 'before');
+        costPart(chatId, 'extras', 'Display extras (letters, emoji, colours, HTML\u2026)', cost[1].join('\n'), 'before');
     }
-    costPart(chatId, 'dice', 'A dice result', dl, where);
-    const extras = extraFeaturePrompts(true, userName);
-    parts.push(...extras);
-    costPart(chatId, 'extras', 'Display extras (letters, emoji, colours, HTML\u2026)', extras.join('\n'), where);
-    return parts;
 }
 
-/** The {{rpgc_request}} macro: the same request, worded for a preset slot. Never writes anything. */
-async function rpgcSlotRequest(mctx) {
-    if (!settings.enabled) return '';
+/** The text that goes before the chat history: the display extras as their own paragraph, then the side-panel rules. */
+function rulesBlockText(extras, rules) {
+    return [(extras || []).join('\n'), rules || ''].filter(Boolean).join('\n\n');
+}
+
+/**
+ * What an HMS reply gets besides the story (Prompt 1): `rules` (the side-panel rules, same every turn: together mode only), `extras`
+ * (the display extras), `request` (this reply's request: not on an OOC turn or a Continue, nor when the block has nothing to carry) and
+ * `dice` (a dice result, plain). `study` is the spell the request names, or null. Writes nothing.
+ */
+async function hmsPromptParts(chatId, chat, gt, excludeId, userName, committed = null, slot = false) {
+    const out = { rules: '', extras: extraFeaturePrompts(true, userName), request: '', dice: '', study: null };
+    const ooc = oocTurnIn(chat, excludeId);                          // an OOC question: the guide answers, no side-panel block
+    if (excludeId) chat = chat.filter(m => m.id !== excludeId);      // a swipe is asked as the first try was: the reply it throws away is not read (PRM-5)
+    const cst = await getChatState(chatId);
+    const wanted = companionWanted(cst, chat);
+    if (genMode(chatId) === 'together' && (settings.hmsCompanion || wanted)) {
+        const data = committed || (await collectCommitted(chatId, chat, excludeId)).data;
+        const r = buildCompanionInstruction(data, userName, cst.locks, immStView(cst, excludeId), chat, slot ? 'slot' : false, { excludeId, split: true });
+        out.rules = r.rules;
+        if (!ooc && gt !== 'continue' && wanted) { out.request = r.turn; out.study = r.study; }
+    }
+    if (!ooc && gt !== 'continue') out.dice = diceRollStale(chatId, chat) ? '' : diceLine(userName, false, chatId).trim();
+    return out;
+}
+
+/**
+ * What a classic reply gets besides the story (Prompt 1): `rules` (the head line, then the tracker instructions and the extra keys, same
+ * every turn: together mode, not on a Continue), `extras`, `lines` (this reply's facts for the extra keys) and `dice`. Writes nothing.
+ */
+async function classicPromptParts(chatId, chat, gt, excludeId, userName, locks) {
+    const out = { rules: '', extras: extraFeaturePrompts(false, userName), lines: [], dice: '' };
+    if (genMode(chatId) !== 'together' || gt === 'continue') return out;
+    const lines = [];
+    const instr = generateTrackerInstructions(userName, true, true, locks, false, relKnow(chat, await getChatState(chatId), excludeId).you(), chatId) + classicExtrasRequest(immStView(await getChatState(chatId), excludeId), chat, userName, null, { lines });
+    if (instr.trim()) out.rules = `${COMPANION_RULES_HEAD}\n${instr.trim()}`;
+    out.lines = lines;
+    out.dice = diceLine(userName, shouldSendAttributes(), chatId).trim();      // RV-4: the roll goes with the main reply only
+    return out;
+}
+
+/** The chat, user name and generation type a preset macro runs for, or null when the extension adds nothing to it. */
+async function rpgcSlotContext(mctx) {
+    if (!settings.enabled) return null;
     const chatId = mctx && mctx.chatId;
-    if (!chatId || chatId === SANDBOX_ID) return '';
+    if (!chatId || chatId === SANDBOX_ID) return null;
     const env = (mctx && mctx.env) || {};
     const gt = (env.system && env.system.lastGenerationType) || 'normal';
-    if (gt === 'impersonate' || gt === 'quiet') return '';
+    if (gt === 'impersonate' || gt === 'quiet') return null;
     const chat = await genChat(chatId);
     const card = env.character ? `${env.character.personality || ''}\n${env.character.description || ''}` : '';
-    if (!isHmsChat(chatId, card ? [{ content: card }] : null, chat)) return '';      // classic chats keep their own tracker prompt
-    injNoteCore(chatId, card);                       // a bot that keeps its own wounds: no injuries asked
+    const hms = isHmsChat(chatId, card ? [{ content: card }] : null, chat);
+    if (hms) injNoteCore(chatId, card);                       // a bot that keeps its own wounds: no injuries asked
     const excludeId = redoneReplyId(gt, chat);
-    const userName = (env.names && String(env.names.user || '').trim()) || await getUserName(chatId);
-    const parts = await hmsRequestParts(chatId, chat, gt, excludeId, userName, true);
-    if (!parts.length) return '';
-    return `${RPGC_SLOT_HEAD}\n${parts.join('\n\n')}`;
+    const userName = await macroUserName(env, chatId);
+    return { chatId, gt, chat, hms, excludeId, userName };
+}
+
+/** The {{rpgc_request}} macro: this reply's request and a dice result, for a preset slot after the chat. Never writes anything. */
+async function rpgcSlotRequest(mctx) {
+    const c = await rpgcSlotContext(mctx);
+    if (!c || !c.hms) return '';                          // a classic chat's instructions come from the interceptor
+    const p = await hmsPromptParts(c.chatId, c.chat, c.gt, c.excludeId, c.userName, null, true);
+    costPart(c.chatId, 'request', 'The side-panel request (what the panel asks for)', p.request, 'slot');
+    costPart(c.chatId, 'dice', 'A dice result', p.dice, 'slot');
+    return [p.request, p.dice].filter(Boolean).join('\n\n');
+}
+
+/** The {{rpgc_rules}} macro: the side-panel rules with the display extras, for a preset slot before the chat. Never writes anything. */
+async function rpgcRulesSlot(mctx) {
+    const c = await rpgcSlotContext(mctx);
+    // this looks at the card and the stored chat, the interceptor at the whole prompt: where only the prompt shows an HMS bot (its first
+    // turn), a classic text in this slot would pass for the HMS rules, so a classic chat gets nothing here
+    if (!c || !c.hms) return '';
+    const { rules, extras } = await hmsPromptParts(c.chatId, c.chat, c.gt, c.excludeId, c.userName, null, true);
+    costPart(c.chatId, 'rules', 'Side-panel rules (before the chat)', rules, 'slot');
+    costPart(c.chatId, 'extras', 'Display extras (letters, emoji, colours, HTML\u2026)', extras.join('\n'), 'slot');
+    return rulesBlockText(extras, rules);
 }
 
 /** The {{rpgc_minds}} macro: the Minds state for a preset block, or empty. Never writes anything. */
@@ -98,7 +166,7 @@ async function rpgcMindsMacro(mctx) {
     const excludeId = redoneReplyId(gt, chat);
     if (oocTurnIn(chat, excludeId)) return '';
     const live = excludeId ? chat.filter(m => m.id !== excludeId) : chat;
-    const userName = (env.names && String(env.names.user || '').trim()) || await getUserName(chatId);
+    const userName = await macroUserName(env, chatId);
     const mst = await getChatState(chatId);
     return simStateText(simFold(chat, mst, { excludeId, userName }), live, userName, { chatId, st: mst });
 }
@@ -118,6 +186,8 @@ function registerHandshakeMacros() {
     def('rpgc_request', 'RPG Companion: what this reply is asked for besides the story (the side-panel block, a dice result, the optional extras), worded for a preset slot after the chat. Empty when nothing is needed. When a preset carries it, the extension does not add its own message.',
         // Lumiverse gives a macro 5 s and then prints a timeout notice into the prompt; give up first and leave it to the interceptor.
         async (mctx) => { try { return await withTimeout(rpgcSlotRequest(mctx), 4000); } catch (e) { logW(`[RPG Companion HMS] {{rpgc_request}} ${e?.message === 'TIMEOUT' ? 'took too long' : 'failed'}, the extension will add its own message${e?.message === 'TIMEOUT' ? '' : ': ' + (e?.message || e)}`); return ''; } });
+    def('rpgc_rules', 'RPG Companion: the side-panel rules, the same every turn of a chat (how to write the side-panel block and every key it can ask for), with the display extras first. For a preset slot before the chat history and its world info, where a prompt cache keeps it. When a preset carries it, the extension does not add its own.',
+        async (mctx) => { try { return await withTimeout(rpgcRulesSlot(mctx), 4000); } catch (e) { logW(`[RPG Companion HMS] {{rpgc_rules}} ${e?.message === 'TIMEOUT' ? 'took too long' : 'failed'}, the extension will add its own message${e?.message === 'TIMEOUT' ? '' : ': ' + (e?.message || e)}`); return ''; } });
     def('rpgc_marks', 'RPG Companion: "1" while replies are asked to mark dialogue as [D:Speaker:mood]"…"[/D] (the extension draws colours, emoji and names from them), else empty.',
         () => (dialogueMarksOn() ? '1' : ''));
     def('rpgc_emoji', 'RPG Companion: "1" while the extension draws emoji reading cues before dialogue, else empty. A preset\'s own emoji instruction should stand down then.',
@@ -154,7 +224,6 @@ registerInterceptorKeep(async (messages, context) => {
         if (!settings.enabled) return messages;
         const ctx = context || {};
         noteUser(ctx.userId);
-        sheetChatNow = ctx.chatId || null;
         const gt = ctx.generationType || 'normal';
         if (gt === 'impersonate' || gt === 'quiet') return messages;
         const chatId = ctx.chatId;
@@ -166,8 +235,20 @@ registerInterceptorKeep(async (messages, context) => {
         const excludeId = redoneReplyId(gt, chatFull);
         // a swipe or regenerate is asked as the first try was: the reply it throws away is read by no part of the prompt (PRM-1, 2, 5, 6)
         const chat = excludeId ? chatFull.filter(m => m.id !== excludeId) : chatFull;
-        // an OOC question is answered by the bot's guide: no HUD, no story, so nothing of ours goes in
-        if (oocTurnIn(chat, excludeId)) return messages;
+        // an OOC question is answered by the bot's guide: no HUD, no story, so no request, notes or dice. In an HMS chat the text before the
+        // chat stays as on every other turn (P2.2: the prefix cache keeps it; the rules ask nothing on their own), as a preset's slot has it
+        if (oocTurnIn(chat, excludeId)) {
+            if (!isHmsChat(chatId, messages, chatFull)) return messages;
+            for (const m of messages) injNoteCore(chatId, textOf(m.content));
+            const hp = await hmsPromptParts(chatId, chat, gt, excludeId, await getUserName(chatId));
+            if (aborted()) return messages;
+            const out = messages.map(m => ({ ...m })), injected = [];
+            placeBeforeChat(chatId, out, injected, rulesBlockText(hp.extras, hp.rules), [hp.rules, hp.extras]);
+            if (!injected.length) return messages;
+            const breakdown = injected.map(({ msg, name }) => ({ messageIndex: out.indexOf(msg), name }));
+            lastInjection.set(chatId, { at: new Date().toISOString(), parts: breakdown.map(b => b.name) });
+            return { messages: out, breakdown };
+        }
         // a dice roll belongs to the player's turn it was first sent with: a swipe or regenerate keeps it, the next player message ends it (PRM-3)
         if (gt !== 'continue' && !dry && settings.lastDiceRoll) {
             if (diceRollStale(chatId, chat)) { diceRollEnd(); await saveSettings(); }
@@ -199,19 +280,28 @@ registerInterceptorKeep(async (messages, context) => {
         const hmsOn = isHmsChat(chatId, messages, chatFull);
         for (const m of messages) injNoteCore(chatId, textOf(m.content));     // a bot that keeps its own wounds
         let contextName = 'RPG Companion: scene context';
-        const presetHas = (head) => out.some(m => textOf(m.content).includes(head));      // the preset already carries this block
+        const presetHas = (head) => !!slotMessage(out, head);      // the preset already carries this block
         // Adds a block to the context message: after what is there, or as the message's start (named for it).
         const addContext = (text, sep, suffix, freshName) => {
             if (contextMsg) { contextMsg.content = `${contextMsg.content}${sep}${text}`; contextName = `${contextName}${suffix}`; }
             else { contextMsg = { role: 'system', content: text }; contextName = freshName; }
         };
         const trailingName = hmsOn ? 'side-panel request' : 'tracker instructions';
-        // A preset with the {{rpgc_request}} slot (HMS Reporter) already carries this reply's request:
-        // then it is not added a second time.
-        const slotted = hmsOn && presetHas(RPGC_SLOT_HEAD);
+        // A preset with the {{rpgc_request}} slot (HMS Reporter) already carries this reply's request, and one with {{rpgc_rules}} the
+        // side-panel rules: then they are not added a second time (P2.2: the head line, or the very text, is the handshake).
+        const slotted = hmsOn && presetHas(RPGC_SLOT_LINE);
+        let beforeText = '';            // the side-panel rules and the display extras: before the chat history
+        let beforeCost = null;          // [rules, extras] for the cost list, when the interceptor places them
         if (hmsOn) {
             // HMS: the HUD is the tracker. Only ask for the companion block, and never touch the HUD.
-            if (!slotted) trailing.push(...await hmsRequestParts(chatId, chat, gt, excludeId, userName, false, committed));
+            const hp = await hmsPromptParts(chatId, chat, gt, excludeId, userName, committed);
+            beforeText = rulesBlockText(hp.extras, hp.rules);
+            beforeCost = [hp.rules, hp.extras];
+            if (!dry && hp.request) studyAsked.set(chatId, hp.study);          // the reading of this reply is filed under it
+            if (!slotted) {
+                if (hp.request) trailing.push(hp.request);
+                costPart(chatId, 'request', 'The side-panel request (what the panel asks for)', hp.request, 'request');
+            }
             const ctxParts = [], ctxNames = [];
             if (settings.hmsPinReminder) {
                 const rem = pinsReminder(await getChatState(chatId));
@@ -241,13 +331,22 @@ registerInterceptorKeep(async (messages, context) => {
             if (youCfg().on && youCfg().tell && gt !== 'continue') {
                 try { const tl = hmsTimeline(chat); const r = youReminder(hmsYouPanel(chat, await getChatState(chatId), null, tl.length ? hmsReadSystems(tl[tl.length - 1].hud) : null), userName); if (r) { ctxParts.push(r); ctxNames.push('level-up'); } } catch { /* optional */ }
             }
+            // the living world: what people know of you, money set by hand
+            if (gt !== 'continue') for (const n of livingNotes(livingCtx({ chatId, chat, st: await getChatState(chatId), userName, excludeId, mode: genMode(chatId), block: !!hp.request }))) { ctxParts.push(n.text); ctxNames.push(n.name); }
+            // a dice result goes in plain (PRM-13), as its own line of the context message, unless the preset's slot carried it
+            if (hp.dice && !presetHas(hp.dice)) { ctxParts.push(hp.dice); ctxNames.push('dice'); costPart(chatId, 'dice', 'A dice result', hp.dice, 'context'); }
+            else if (!hp.dice) costPart(chatId, 'dice', 'A dice result', '', 'context');
             if (ctxParts.length) { contextMsg = { role: 'system', content: ctxParts.join('\n\n') }; contextName = `RPG Companion: ${ctxNames.join(' + ')} (~${Math.round(ctxParts.join('').length / 4)} tokens)`; }
             costPart(chatId, 'notes', ctxNames.length ? `Short notes (${ctxNames.join(', ')})` : '', ctxParts.join('\n\n'));
         } else if (genMode(chatId) === 'together') {
+            const cp = await classicPromptParts(chatId, chat, gt, excludeId, userName, locks);
+            beforeText = rulesBlockText(cp.extras, cp.rules);
+            beforeCost = [cp.rules, cp.extras];
             if (gt !== 'continue') {
-                const instructions = generateTrackerInstructions(userName, true, true, locks, true) + classicExtrasRequest(immStView(await getChatState(chatId), excludeId), chat, userName);
-                if (instructions) trailing.push(instructions.trim());
-                costPart(chatId, 'request', 'Tracker instructions', instructions || '', 'request');
+                // this reply's facts for the extra keys and the dice result, plain, in the context message (the rules are before the chat)
+                const now = [...cp.lines, cp.dice].filter(Boolean).join('\n');
+                if (now) { contextMsg = { role: 'system', content: now }; contextName = `RPG Companion: ${trailingName} (~${Math.round(now.length / 4)} tokens)`; }
+                costPart(chatId, 'request', 'Tracker instructions', now, 'context');
                 const example = buildTrackerExample(applyLocksForPrompt(committed, locks));
                 if (example && lastAssistantHistoryIdx > 0) {
                     exampleMsg = { role: 'assistant', content: '```json\n' + example + '\n```' };
@@ -255,14 +354,15 @@ registerInterceptorKeep(async (messages, context) => {
                 costPart(chatId, 'example', 'The trackers from the last reply', exampleMsg ? exampleMsg.content : '', 'context');
             }
         } else {
-            const summary = generateContextualSummary(committed, userName);
+            beforeText = rulesBlockText(extraFeaturePrompts(false, userName), '');
+            beforeCost = ['', extraFeaturePrompts(false, userName)];
+            const summary = generateContextualSummary(chatId, committed, userName);
             if (summary) {
                 const instr = settings.customContextInstructionsPrompt || DEFAULT_CONTEXT_INSTRUCTIONS_PROMPT;
                 contextMsg = { role: 'system', content: `<context>\n${summary}\n${instr}\n</context>` };
                 costPart(chatId, 'scene', 'Scene context (Separate mode)', contextMsg.content);
             }
         }
-        if (!hmsOn) { const ex = extraFeaturePrompts(false, userName); trailing.push(...ex); costPart(chatId, 'extras', 'Display extras (letters, emoji, colours, HTML\u2026)', ex.join('\n'), 'request'); }      // HMS: part of hmsRequestParts
 
         if (gt !== 'continue' && chapCfg().inPrompt) {
             const chB = chaptersBlock(await getChatState(chatId), userName);
@@ -381,13 +481,12 @@ registerInterceptorKeep(async (messages, context) => {
 
         // depth 0: right after the last history message
         if (trailing.length) {
-            let block = trailing.join('\n\n');
+            const block = trailing.join('\n\n');
             const anchor = out[lastHistoryIdx];
             const approx = Math.round(block.length / 4);
             // Default: its own system message just before the player's turn, so the turn stays the last
-            // thing the model reads and the block reads as an extra rather than the task.
+            // thing the model reads; the request's own head says what it is (PRM-13: no wrapper)
             if (settings.injectPlacement !== 'append' && anchor && anchor.role === 'user' && anchor.__isChatHistory) {
-                block = `[RPG Companion — for after your reply] Write your full reply first, at its usual length and in its usual form, following all your own instructions. This is an extra, never a replacement for any of it:\n\n${block}`;
                 const msg = { role: 'system', content: block };
                 out.splice(lastHistoryIdx, 0, msg);
                 lastHistoryIdx++;
@@ -413,10 +512,11 @@ registerInterceptorKeep(async (messages, context) => {
             injected.push({ msg: exampleMsg, name: 'RPG Companion: previous trackers' });
         }
 
+        placeBeforeChat(chatId, out, injected, beforeText, beforeCost);
         if (aborted()) return messages;          // the host sent the prompt unmodified: record nothing as sent
         if (slotted) {
-            const sl = out.find(m => textOf(m.content).includes(RPGC_SLOT_HEAD));
-            const tok = sl ? Math.round(textOf(sl.content).slice(textOf(sl.content).indexOf(RPGC_SLOT_HEAD)).length / 4) : 0;
+            const sl = slotMessage(out, RPGC_SLOT_LINE);
+            const tok = sl ? Math.round(textOf(sl.content).slice(textOf(sl.content).indexOf(RPGC_SLOT_LINE)).length / 4) : 0;
             spindle.log.info(`[RPG Companion HMS] Side-panel request: in the preset's slot (~${tok} tokens), not added again.`);
             if (!injected.length) { lastInjection.set(chatId, { at: new Date().toISOString(), parts: [`side-panel request (~${tok} tokens, in the preset)`] }); return messages; }
         }

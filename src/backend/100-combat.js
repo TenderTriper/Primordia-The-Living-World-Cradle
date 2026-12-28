@@ -81,7 +81,7 @@ async function buildEncounterInitPrompt(chatId, chat, framing = '', system = nul
     // The world's own rules. A fight that does not know the setting's power ladder invents one.
     if (loreCfg().inCombat) sys += await buildLoreBlock(chatId, { chat, sceneText: loreSceneTextFromEncounter(null, framing, initHud), where: 'fight setup' });
     if (memCfg().inCombat) sys += await buildMemoryBlock(chatId, { queryText: `${framing || ''}\n${(initHud?.lines || []).map(l => l.text).join('\n')}`, where: 'fight setup' });
-    if (chapCfg().inFights) { const chB = chaptersBlock(await getChatState(chatId), userName, 3000); if (chB) sys += chB + '\n'; }
+    if (chapCfg().inFights) { const chB = chaptersBlock(await getChatState(chatId), userName, limitOf('chapters.fightBudget')); if (chB) sys += chB + '\n'; }
     const ci = initEngine ? '' : await encounterCharactersInfo(chatId);
     if (ci) sys += `Here is the information available to you about the characters participating in the fight:\n<characters>\n${ci}</characters>\n\n`;
     sys += `Here are details about the user's ${userName}:\n<persona>\n${(await personaText(chatId)) || 'No persona information available.'}\n</persona>\n\n`;
@@ -121,7 +121,7 @@ async function buildEncounterInitPrompt(chatId, chat, framing = '', system = nul
         const spl = '[{"name": "…", "level": 0, "attack": 5 or null, "save": "dex|con|wis|… or null", "dc": 13 or null, "damage": "3d6 or null", "heal": "1d8+3 or null", "aoe": false, "note": "…"}]';
         ins += `FORMAT (D&D 5e-style stat blocks):\n{\n  "party": [\n    {"name": "${userName}", "hp": X, "maxHp": X, "ac": X, "init": DEX modifier, "saves": {"str": 0, "dex": 0, "con": 0, "int": 0, "wis": 0, "cha": 0}, "attacks": ${atk}, "spells": ${spl}, "slots": {"1": [cur, max]}, "abilities": [{"name": "…", "note": "…"}], "items": ["Item x1"], "statuses": [], "isPlayer": true}\n    // each party member present, same fields, isPlayer false, from their own character entry\n  ],\n`;
         ins += `  "enemies": [\n    {"name": "…", "hp": X, "maxHp": X, "ac": X, "init": X, "saves": {…}, "attacks": ${atk}, "spells": ${spl}, "slots": {}, "abilities": [], "statuses": [], "threat": "how dangerous they LOOK: trivial|weaker|even|stronger|overwhelming", "description": "…", "sprite": "emoji", "intent": "their real plan (hidden)", "telegraph": "what shows of it", "plan": {"action": "attack|spell|ability|dodge", "use": "attack or spell name", "target": "name"}}\n  ],\n  "environment": "…",\n  "styleNotes": {"environmentType": "…", "atmosphere": "…", "timeOfDay": "…", "weather": "…"}\n}\n\n`;
-        ins += 'Use 5e numbers: AC around 10-20, toHit as the full attack bonus, damage as dice. Scale to the story\'s power so a real power gap stays true — a far stronger foe gets far higher AC, HP and bonuses. If a D&D character sheet is in the WORLD STATE, use its exact HP, AC, DC, proficiency and modifiers for the protagonist. Spells with a save use the caster\'s DC; attack spells use "attack". Include "slots" only for casters. The extension rolls every die and applies all damage.\n\n';
+        ins += 'Use 5e numbers: AC around 10-20, toHit as the full attack bonus. Write "damage" and "heal" as dice notation only ("1d8+3", "2d6", "3d6+2"): no words, no averages, no "per hit"; null when it does neither. Scale to the story\'s power so a real power gap stays true — a far stronger foe gets far higher AC, HP and bonuses. If a D&D character sheet is in the WORLD STATE, use its exact HP, AC, DC, proficiency and modifiers for the protagonist. Spells with a save use the caster\'s DC; attack spells use "attack". Include "slots" only for casters. The extension rolls every die and applies all damage.\n\n';
     } else {
     ins += 'FORMAT:\n{\n  "party": [\n    {\n';
     const powerFmt = ecfg.resolution === 'power' ? '      "feats": ["what they have demonstrably done, one short line each"],\n      "hax": ["abilities that bypass raw power, with their limits"],\n      "counters": ["what answers them, or what they answer"],\n' : '';
@@ -297,7 +297,8 @@ async function buildCombatSummaryPrompt(chatId, enc, result, committed, locks, h
         if (settings.showInfoBox && committed.infoBox) prev.infoBox = committed.infoBox;
         if (isPresentCharactersEnabled() && committed.characters) prev.characters = committed.characters;
         if (Object.keys(prev).length) s += `Pre-combat tracker state:\n<previous>\n${JSON.stringify(applyLocksForPrompt(prev, locks), null, 2)}\n</previous>\n\n`;
-        s += generateTrackerInstructions(userName, false, false, locks).replace('At the start of every reply, you must attach', 'After the summary, attach');
+        const young = relKnow(await chatApi.getMessages(chatId), await getChatState(chatId)).you();
+        s += generateTrackerInstructions(userName, false, false, locks, false, young, chatId).replace('At the start of every reply, you must attach', 'After the summary, attach');
     }
     msgs.push({ role: 'user', content: s });
     return msgs;
@@ -908,6 +909,13 @@ async function pushEncounter(chatId) {
     toFrontend({ type: 'encounter', chatId, encounter: encounterForWindow(st.encounter), busy: encounterBusy.has(chatId), logsCount: st.encounterLogs.length, notice });
 }
 
+/** After a status that says why no fight can start: the fight window covers the page and waits for an answer, so it is told the reason too (T146-5). */
+async function encounterRefused(chatId) {
+    encounterNotice.set(chatId, chatStatus.get(chatId).text);
+    await pushEncounter(chatId);
+    await pushState(chatId);
+}
+
 async function runEncounterTask(chatId, task) {
     if (encounterBusy.has(chatId)) return false;
     encounterBusy.add(chatId);
@@ -953,7 +961,7 @@ async function encounterStart(chatId, narrative, framing = '', system = null) {
     const imSt = await getChatState(chatId);
     if (immActive(imSt)) {
         setStatus(chatId, 'warning', 'An immersive fight is being tracked in this chat. End it before opening the turn-based window.');
-        await pushState(chatId);
+        await encounterRefused(chatId);
         return;
     }
     await runEncounterTask(chatId, async (st) => {
@@ -979,7 +987,7 @@ async function encounterStart(chatId, narrative, framing = '', system = null) {
             return;
         }
         if (!data || !Array.isArray(data.party) || !Array.isArray(data.enemies) || !data.enemies.length) {
-            logW(`[RPG Companion HMS] Bad encounter setup: ${text.slice(0, 300)}`);
+            logW(`[RPG Companion HMS] Bad encounter setup (the answer was ${text.length} characters)`, text);
             throw new Error('The game master did not return a usable fight setup. Try again.');
         }
         const enc = st.encounter;
@@ -1082,7 +1090,7 @@ async function encounterDndRound(chatId, act) {
         await pushEncounter(chatId);
         const text = await encounterQuiet(await buildDndNarratePrompt(chatId, chat, enc, act, round), encCfg().think, chatId);
         const result = parseEncounterJSON(text);
-        if (!result) { logW(`[RPG Companion HMS] Bad D&D narration: ${text.slice(0, 300)}`); throw new Error('The game master returned malformed data. Try again — the dice stay as rolled.'); }
+        if (!result) { logW(`[RPG Companion HMS] Bad D&D narration (the answer was ${text.length} characters)`, text); throw new Error('The game master returned malformed data. Try again — the dice stay as rolled.'); }
         const find = (n) => [...enc.combatStats.party, ...enc.combatStats.enemies].find(c => c && lockKey(c.name) === lockKey(n || ''));
         for (const u of Array.isArray(result.statuses) ? result.statuses : []) { const c = isPlainObject(u) && find(u.name); if (c && Array.isArray(u.statuses)) c.statuses = u.statuses.filter(isPlainObject).slice(0, 8); }
         for (const ef of Array.isArray(result.effects) ? result.effects : []) {
@@ -1108,7 +1116,7 @@ async function encounterDndRound(chatId, act) {
 
 async function encounterAction(chatId, payload) {
     const act = combatActText(payload);
-    if (!act.text) return;
+    if (!act.text) return pushEncounter(chatId);
     const stNow = await getChatState(chatId);
     if (stNow.encounter && stNow.encounter.system === 'dnd') return encounterDndRound(chatId, act);
     const key = JSON.stringify(act);
@@ -1134,7 +1142,7 @@ async function encounterAction(chatId, payload) {
         const text = await encounterQuiet(await buildCombatActionPrompt(chatId, chat, enc, act, rolls), cfgE.think, chatId);
         const result = parseEncounterJSON(text);
         if (!result || !isPlainObject(result.combatStats)) {
-            logW(`[RPG Companion HMS] Bad combat turn: ${text.slice(0, 300)}`);
+            logW(`[RPG Companion HMS] Bad combat turn (the answer was ${text.length} characters)`, text);
             throw new Error('The game master returned malformed combat data. Try again.');
         }
         enc.pendingAction = null;
@@ -1213,10 +1221,12 @@ async function encounterEnd(chatId, result) {
         if (hmsOn) {
             const r = hmsRes = await hmsProcessContent(chatId, summary, prevHud, 'normal', committed);
             summary = r.content;
+            // the living world's last word on the block, as on any reply (Q95-2)
+            livingAfter(r.comp, livingCtx({ chatId, chat, st, userName: await getUserName(chatId), mode: genMode(chatId), hud: r.hud || null }));
             // the same readings a reply keeps, so the Chronicle, the plot and the phone see the aftermath too
             metadata = { [META_KEY]: { swipes: { '0': { userStats: null, infoBox: r.infoBox, characters: r.comp.characters || committed.characters || null, hudGuard: r.guard, survival: r.comp.you || null, party: r.comp.party || null, relations: r.comp.relations || null, contacts: r.comp.contacts || null, quests: r.comp.quests || null,
                 plot: r.comp.plot || null, objectives: r.comp.objectives || null, moments: Array.isArray(r.comp.moments) ? r.comp.moments : null, inbox: Array.isArray(r.comp.inbox) ? r.comp.inbox : null,
-                ...simStoreKeys(r.comp, {}, chat, st, '__end__') } } } };
+                ...simStoreKeys(r.comp, {}, chat, st, '__end__'), ...livingStoreKeys(r.comp, {}) } } } };
             if (r.guard.noHud) logW('[RPG Companion HMS] Fight aftermath came back without a HUD');
         } else if (genMode(chatId) === 'together') {
             const parsed = parseResponse(summary);
@@ -1251,11 +1261,12 @@ async function encounterEnd(chatId, result) {
 async function encounterRetry(chatId) {
     const st = await getChatState(chatId);
     const enc = st.encounter;
-    if (!enc) return;
+    if (!enc) return pushEncounter(chatId);          // the fight is gone meanwhile: the window that waits is told so
     const req = enc.lastRequest || {};
     if (req.type === 'start' || enc.phase === 'starting') await encounterStart(chatId, null, enc.framing, enc.system);
     else if (req.type === 'action' && enc.pendingAction) await encounterAction(chatId, enc.pendingAction);   // same key → same dice
     else if (req.type === 'end' || enc.phase === 'ending') await encounterEnd(chatId, enc.result);
+    else await pushEncounter(chatId);
 }
 
 
@@ -1275,7 +1286,7 @@ const LOC_MARK_RE = /^[◆◇⌖►▶•]/;
 const LOC_ARROW_RE = /\s*(?:→|⟶|➜|›|»)\s*/;
 const COMPANION_RE = /<rpg_companion>\s*([\s\S]*?)\s*<\/rpg_companion>/i;
 const WEATHER_WORDS = 'clear, sunny, cloud, overcast, rain, drizzle, storm, thunder, snow, blizzard, mist, fog, wind, indoor';
-// Not marked OOC: an OOC message is answered out of character with no HUD, and this is a story turn.
+// Not marked OOC: an OOC message is answered out of character and moves nothing, and this is a story turn.
 const DEFAULT_WORLD_MOVES_PROMPT = '[RPG Companion: the world moves] This turn the player takes no new action and lets the world move for a beat. Advance one off-screen thread, agenda or scheduled event by a single step, consistent with the current arc and everything already established. Nothing surfaces before its time, the protagonist learns only what they could plausibly perceive, and nobody is pulled toward canon. This is not the protagonist avoiding or ignoring anything, and it sets no status flag of its own. It is an ordinary story turn, not an out-of-character message: write it as every turn is written.';
 
 function hudLinesEqual(a, b) {
@@ -1538,6 +1549,13 @@ function parseHud(text) {
     return { lines, find: f, time, location: loc ? loc.segments : null, arc: arcText, quests };
 }
 
+const HUD_DAY_RE = /\bDay[:\s]+(\d{1,3}(?:,\d{3})+(?!\d)|\d+)/i;
+/** The day number in a text, as digits: "12" of "Day 12", "2202" of "Day: 2,202"; or null. `re`: another way it may be written. */
+function hudDay(text, re = HUD_DAY_RE) {
+    const m = text.match(re);
+    return m ? m[1].replace(/,/g, '') : null;
+}
+
 /**
  * True when the HUD was replaced wholesale rather than edited — a sanctioned
  * template swap (Re:Zero's WHDAAA theater) or a Start Handler rebuild. Restoring
@@ -1797,8 +1815,10 @@ function immNewCombatant(raw, { isPlayer = false, side = 'enemy' } = {}) {
 function immHudPools(hud) {
     const out = {};
     if (!hud) return out;
-    const MP_WORDS = /^(mp|mana|magic points?|fp|focus points?|magicka|od)\b/;
-    const MP_EXACT = /^(mp|mana|magic points?|fp|focus points?|magicka|od)$/;
+    // T89-1: the shared magic pool words (130), plus Od, which a fight reads as the magic pool wherever a HUD prints one by that name
+    const MP_NAMES = [...HMS_MAGIC_POOL_SURE, 'od'].join('|');
+    const MP_WORDS = new RegExp('^(' + MP_NAMES + ')\\b');
+    const MP_EXACT = new RegExp('^(' + MP_NAMES + ')$');
     const take = (label, cur, max) => {
         if (/^(hp|health|vitality|integrity)\b/.test(label)) { if (!out.hp) out.hp = { cur, max }; }
         else if (MP_WORDS.test(label)) { if (!out.mp) out.mp = { cur, max }; }
@@ -1811,7 +1831,7 @@ function immHudPools(hud) {
             if (!label || !Number.isFinite(row.cur) || !row.max) continue;
             take(label, row.cur, row.max);
         }
-        // The vitals card only lists the labels in its settings (no Magicka, no FP); the fight reads the magic pool by its own name.
+        // The vitals settings decide the other pools (Od among them); the fight reads the magic pool by its own name too.
         if (!out.mp) {
             for (const l of hud.lines || []) {
                 if (l.block === 'fence') continue;
@@ -1961,37 +1981,33 @@ function immReminder(imm, userName, { dice = null, manual = null } = {}) {
     return s;
 }
 
-/** The read-back request, mirroring partyRequest()'s shape. */
-function immRequest(st, userName) {
-    if (!immActive(st)) return null;
-    const imm = st.immersive;
+/**
+ * The read-back request, mirroring partyRequest()'s shape (Prompt 1, P2): `json` and `rules` are the side-panel rules (the same every
+ * turn; "learned" and MERCY in them whenever they can apply), `lines` this reply's fight. Not asked now: null, or with `opt.keep` (the
+ * chat fought before, option C) the rules alone; `opt.world` is the chat's world when no fight runs.
+ */
+function immRequest(st, userName, opt = {}) {
+    const imm = immActive(st) ? st.immersive : null;
     const cfg = immCfg();
-    const names = (imm.combatants || []).filter(c => !c.left).map(c => c.name);
-    if (!names.length) return null;
-    const pend = isPlainObject(imm.pending) ? imm.pending : {};
+    const undertale = (imm && imm.world === 'undertale') || opt.world === 'undertale';
     const extra = [];
     if (cfg.statuses) extra.push('"status": ["short effect name"]');
     if (cfg.moves) extra.push('"did": "what they did in this reply, one short line, or null"', '"tell": "enemies only: what shows of their next move"');
     if (cfg.plans) extra.push('"plan": "enemies only: what they really mean to do next — never shown to the player"');
-    if (pend.study) extra.push('"learned": [{"kind": "intent|weakness|resist|power|tell|note", "text": "one short line"}]');
-    if (imm.world === 'undertale') extra.push('"spareable": false', '"spared": false');
+    extra.push('"learned": [{"kind": "intent|weakness|resist|power|tell|note", "text": "one short line"}]');
+    if (undertale) extra.push('"spareable": false', '"spared": false');
     const json = `"fight": [{"name": "exact combatant name", "hp": 0, "mp": 0, "stamina": 0, "down": false, "left": false${extra.length ? ', ' + extra.join(', ') : ''}}]`;
-    let rules = `Fight: ${names.join(', ')}. In "fight", give one entry per combatant, with each pool's CURRENT value at the end of this reply — a plain number, not a fraction, on the same scale the panel is tracking. `;
-    rules += 'Omit a pool a combatant does not have. Set "down" true when they are unconscious, dying or otherwise out of it, and "left" true only if they fled or were removed from the scene entirely. ';
-    rules += 'Move a pool only by what your own prose just did: a clean exchange costs stamina, a landed blow costs HP, a cast costs MP, and a real rest or a heal gives some back. Unchanged is a valid answer — repeat the number. ';
-    rules += 'Never raise a pool above its maximum, and never quietly restore someone the story did not heal.';
-    if (cfg.statuses) rules += ' "status" lists the effects actually on them at the end of this reply (bleeding, stunned, pinned, burning, inside a barrier…), a word or two each; leave out an effect that ended, and use [] for none.';
-    if (cfg.moves) rules += ' "did" is what they actually did in this reply. For each enemy still fighting, "tell" is what an observant fighter could see of their next move.';
-    if (cfg.plans) rules += ' "plan" is that enemy\'s real intent for the next exchange; keep it consistent with what they want and know.';
-    if (imm.world === 'undertale') rules += ` MERCY: for each monster, "spareable" is true when sparing it would work now (its name would turn yellow), and "spared" is true when ${userName} spared it this reply \u2014 it leaves the fight unharmed.`;
-    if (pend.study) rules += ` ${userName} studied ${pend.study} this reply: in ${pend.study}'s entry, "learned" holds only what that observation honestly revealed (it may be nothing).`;
+    const rules = `"fight": one entry per combatant the request names, with each pool's current value at the end of the reply as a plain number on the panel's scale; leave out a pool they do not have. "down": unconscious, dying or otherwise out of it; "left": fled or removed from the scene. A pool moves only by what your prose did: an exchange costs stamina, a landed blow HP, a cast MP; a real rest or a heal gives some back; unchanged repeats the number. Never above its maximum; never restore anyone the story did not heal.${cfg.statuses ? ' "status": the effects on them at the end of the reply (bleeding, stunned, pinned, burning\u2026), a word or two each; [] for none.' : ''}${cfg.moves ? ' "did": what they did in this reply; "tell": for each enemy still fighting, what an observant fighter could see of their next move.' : ''}${cfg.plans ? ' "plan": that enemy\'s real intent for the next exchange, true to what they want and know.' : ''} "learned": only for a combatant the request says ${userName} studied: what that observation honestly revealed (it may be nothing).${undertale ? ` MERCY: "spareable" is true when sparing the monster would work now; "spared" is true when ${userName} spared it this reply (it leaves unharmed).` : ''}`;
+    const names = imm ? (imm.combatants || []).filter(c => !c.left).map(c => c.name) : [];
+    if (!names.length) return opt.keep ? { json, rules, lines: [], asked: false } : null;
+    const pend = isPlainObject(imm.pending) ? imm.pending : {};
     const prev = (imm.combatants || []).filter(c => !c.left).map(c => {
         const bits = IMM_POOLS.map(p => { const pool = c.pools[p.id]; return pool ? `${p.label} ${Math.round(pool.cur)}/${pool.max}` : null; }).filter(Boolean);
         const fx = cfg.statuses && c.statuses && c.statuses.length ? ` [${c.statuses.map(s => s.name).join(', ')}]` : '';
         return bits.length || fx ? `${c.name}: ${bits.join(', ')}${c.down ? ' (down)' : ''}${fx}` : null;
     }).filter(Boolean);
-    if (prev.length) rules += `\nWhere they stand now — ${prev.join('. ')}.`;
-    return { json, rules };
+    const line = `Fight: ${names.join(', ')}.${prev.length ? ` Where they stand now — ${prev.join('. ')}.` : ''}${pend.study ? ` ${userName} studied ${pend.study} this reply.` : ''}`;
+    return { json, rules, lines: [line], asked: true };
 }
 
 /** Normalise the engine's report against the roster. Unknown names are dropped. */
@@ -2079,7 +2095,10 @@ function immApplyReport(imm, report, at = Date.now()) {
             if (e.tell !== undefined) c.tell = e.tell;
             if (e.plan !== undefined) c.plan = e.plan;
         }
-        if (Array.isArray(e.learned) && e.learned.length) {
+        // Q90-1: "learned" is in the fight's example every reply now, but intel still comes only through a Study: it is taken only for
+        // the combatant studied this reply (the pending study, cleared once the reply is read)
+        const studied = isPlainObject(imm.pending) && imm.pending.study ? immKey(imm.pending.study) : null;
+        if (Array.isArray(e.learned) && e.learned.length && studied === c.key) {
             c.intel = Array.isArray(c.intel) ? c.intel : [];
             let n = 0;
             for (const f of e.learned) {
@@ -2101,41 +2120,6 @@ function immApplyReport(imm, report, at = Date.now()) {
     const keep = Math.max(3, Math.min(50, Number(cfg.logSize) || 12));
     if (imm.log.length > keep) imm.log = imm.log.slice(-keep);
     return { changes, lines };
-}
-
-// ── swipes ──
-// Every reply is applied on top of the state from BEFORE that reply, never on top of a swipe the
-// player rejected. The first time a message is seen, the pre-reply state is snapshotted under its
-// id; a swipe, regenerate, continue or edit of that same message restores the snapshot first. The
-// engine reports absolute values, so a restored-then-reapplied reply lands exactly once — pools,
-// effects, the reply count and the log alike.
-
-const IMM_SNAPS_MAX = 12;
-const IMM_SNAP_FIELDS = ['combatants', 'round', 'log', 'lastChanges', 'lastLines', 'pending'];
-
-function immCapture(imm) {
-    const out = {};
-    for (const k of IMM_SNAP_FIELDS) out[k] = imm[k] === undefined ? null : JSON.parse(JSON.stringify(imm[k]));
-    return out;
-}
-
-function immRestore(imm, snap) {
-    if (!snap) return;
-    const legacy = Array.isArray(snap);               // 1.11 snapshots held only pools
-    if (legacy) {
-        for (const s of snap) {
-            const c = (imm.combatants || []).find(x => x.key === s.key);
-            if (!c) continue;
-            c.pools = JSON.parse(JSON.stringify(s.pools));
-            c.down = s.down; c.left = s.left;
-        }
-        return;
-    }
-    const pendingNow = imm.pending;
-    for (const k of IMM_SNAP_FIELDS) imm[k] = snap[k] === null ? undefined : JSON.parse(JSON.stringify(snap[k]));
-    // A study or exploit set after this reply was written is meant for the next reply — which a
-    // swipe of this one now is. Keep it.
-    if (!imm.pending && pendingNow) imm.pending = pendingNow;
 }
 
 /**
@@ -2166,6 +2150,19 @@ function fightRefold(chatId, st) {
 }
 const fightKey = (msgId, swipeId) => `${msgId}:${swipeId ?? 0}`;
 const immClone = (v) => (v === null || v === undefined ? null : JSON.parse(JSON.stringify(v)));
+/**
+ * FC-1: a fight begun from its setup (the setup call's result) keeps that setup in `setup`, so every reply read during the fight
+ * can keep it in its record (immAfterReply) and the fight can be rebuilt from a later reply when the one that started it goes.
+ */
+function immBegin(setup) {
+    const bare = immClone(setup);
+    delete bare.setup; delete bare.before;
+    const imm = immClone(bare);
+    imm.setup = bare;
+    return imm;
+}
+/** The fight a hand op starts (its setup), or null. */
+const immOpStart = (o) => (isPlainObject(o) && o.op === 'start' && isPlainObject(o.setup) ? o.setup : null);
 
 /**
  * One reply applied to a live fight: the HUD first (STATE IS GOD), its report, the HUD again, then the outcome.
@@ -2203,7 +2200,7 @@ function immHandOp(imm, op) {
     if (!isPlainObject(op)) return imm;
     const live = !!(imm && imm.active);
     const kind = op.op;
-    if (kind === 'start') return live || !isPlainObject(op.setup) ? imm : immClone(op.setup);
+    if (kind === 'start') return live || !isPlainObject(op.setup) ? imm : immBegin(op.setup);
     if (kind === 'end') return live ? null : imm;
     if (kind === 'dismiss') return imm && !imm.active ? null : imm;
     if (!live) return imm;
@@ -2244,25 +2241,69 @@ function immBasePos(chain, b) {
     return Math.min(Number(b.n) || 0, chain.length) - 1;       // that reply was deleted: the replies after it still follow it
 }
 
-/** The fight over the chain, from the legacy base (or none). Pure. -> { imm, before } (before: the fight before the newest reply). */
-function immFoldChain(chain, legacy, hmsOn, cfg) {
+/**
+ * FC-1: every fight's setup the kept replies hold, by fight id (its startedAt): the fight a reply started by itself, one started
+ * by hand after a reply, the setup a reply that continued it carries; the legacy base's starts for an old chat. Pure.
+ */
+function immSetups(chain, legacy = null) {
+    const out = new Map();
+    const put = (s) => { if (isPlainObject(s) && s.startedAt !== undefined && s.startedAt !== null && !out.has(s.startedAt)) out.set(s.startedAt, s); };
+    for (const e of chain) {
+        const rec = isPlainObject(e.rec) ? e.rec : {};
+        if (isPlainObject(rec.fightStart)) put(rec.fightStart.setup);
+        for (const o of Array.isArray(rec.fightOps) ? rec.fightOps : []) put(immOpStart(o));
+        if (isPlainObject(rec.fight) && isPlainObject(rec.fight.setup) && rec.fight.setup.startedAt === rec.fight.fightId) put(rec.fight.setup);
+    }
+    if (legacy && isPlainObject(legacy.starts)) for (const s of Object.values(legacy.starts)) put(s);
+    return out;
+}
+
+/**
+ * The fight over the chain, from the legacy base (or none). Pure. -> { imm, before } (before: the fight before the newest reply).
+ * FC-1 (decisions.md 2026-11-22 "Fight continuation"): the chain decides which fight is live, not which fight was made first. A
+ * report applies only to its own fight (its `fightId`; a report with none, from before fight ids, to the fight that is live). A
+ * kept reply whose report is of another fight continues that fight: from where it was put aside, or, the first time, from its
+ * setup (taken from any kept reply that holds it), so every kept report of it counts, old records without a setup too. A fight
+ * that ended in this fold (by hand, an outcome, a rewind) is never brought back by a later report. `stopAt`: stop at that reply,
+ * once the fight its record names is live and before its report is applied (immLateReport): the fight the full fold has there.
+ */
+function immFoldChain(chain, legacy, hmsOn, cfg, stopAt = -1) {
+    const setups = immSetups(chain, legacy);
     let imm = legacy ? immClone(legacy.fight) : null;
     let before;
+    const idOf = (f) => (f && f.startedAt !== undefined && f.startedAt !== null ? f.startedAt : null);
+    const liveId = () => (imm && imm.active ? idOf(imm) : null);
+    const held = new Map();             // fights put aside because a later kept reply continued another: id -> the fight then
+    const over = new Set();             // fights that ended in this fold
+    const ended = (was) => { if (was !== null && liveId() !== was && !held.has(was)) over.add(was); };
     for (let i = immBasePos(chain, legacy) + 1; i < chain.length; i++) {
         const e = chain[i];
         if (i === chain.length - 1) before = immClone(imm);
         const { rep, start, ops } = immInputsOf(e, legacy);
-        if (imm && imm.active) {
-            const at = rep && Number.isFinite(rep.at) ? rep.at : 0;
-            if (immStep(imm, hmsOn ? e.hud : null, rep ? rep.report : null, at, cfg) === 'rewind') imm = null;
+        const id = rep && rep.fightId !== undefined && rep.fightId !== null ? rep.fightId : null;
+        if (id !== null && liveId() !== id && !over.has(id)) {
+            const back = held.get(id) || (setups.has(id) ? immBegin(setups.get(id)) : null);
+            if (back) {
+                if (liveId() !== null) held.set(liveId(), imm);
+                held.delete(id);
+                imm = back;
+            }
         }
-        if (start && isPlainObject(start.setup) && !(imm && imm.active)) imm = immClone(start.setup);
+        if (i === stopAt) return { imm, before: undefined };
+        if (imm && imm.active) {
+            const was = liveId();
+            const own = id === null || was === null || id === was;
+            const at = rep && Number.isFinite(rep.at) ? rep.at : 0;
+            if (immStep(imm, hmsOn ? e.hud : null, rep && own ? rep.report : null, at, cfg) === 'rewind') imm = null;
+            ended(was);
+        }
+        if (start && isPlainObject(start.setup) && !(imm && imm.active)) imm = immBegin(start.setup);
         if (i === chain.length - 1 && !(before && before.active)) {
             // a fight this reply started (by itself, or by hand right after it) is what a read again of the same swipe starts from
-            const s = start && isPlainObject(start.setup) ? start.setup : (ops.find(o => isPlainObject(o) && o.op === 'start' && isPlainObject(o.setup)) || {}).setup;
-            if (s) before = immClone(s);
+            const s = start && isPlainObject(start.setup) ? start.setup : (ops.map(immOpStart).find(Boolean) || null);
+            if (s) before = immBegin(s);
         }
-        for (const op of ops) imm = immHandOp(imm, op);
+        for (const op of ops) { const was = liveId(); imm = immHandOp(imm, op); ended(was); }
     }
     return { imm, before };
 }
@@ -2288,6 +2329,7 @@ function immComparable(imm) {
     if (!isPlainObject(imm)) return null;
     const out = immClone(imm);
     for (const k of ['snaps', 'startedBy', 'startedSwipe', 'endedBy', 'endedAt', 'dice', 'before']) delete out[k];
+    delete out.setup;                  // FC-1: the fight's setup (immBegin), which an old chat's saved fight does not have
     if (out.outcome === null || out.outcome === undefined) delete out.outcome;
     for (const l of Array.isArray(out.log) ? out.log : []) delete l.at;
     return JSON.stringify(out);
@@ -2368,6 +2410,32 @@ async function fightOpAdd(chatId, op, anchor = null) {
 }
 
 /**
+ * FC-1: a reply read again after newer replies came in (a tracker call in Separate mode, 090, that ends late). Its report is then
+ * kept with the fight the full fold has at that reply (immFoldChain `stopAt`), never with the fight live now, so a later fight is never
+ * pulled back to start at an older reply; the fight itself is left to the ledger's fold. A reply read for the first time (no
+ * record yet) is the newest, and so is the newest reply the fold has seen: neither reads the chat here.
+ * -> true when `msg` is such an older reply (handled here).
+ */
+async function immLateReport(chatId, st, msg, fight, cfg) {
+    if (!getSwipeData(msg)) return false;
+    if (!fight && !immActive(st)) return false;          // no report and no fight: nothing would be kept with any fight
+    if (isPlainObject(st.immersive) && isPlainObject(st.immersive.before) && st.immersive.before.msgId === msg.id) return false;
+    const chat = await chatApi.getMessages(chatId);
+    const chain = storyChain(chat);
+    const i = chain.findIndex(e => e.msgId === msg.id);
+    if (i < 0 || i === chain.length - 1) return false;
+    const base = isPlainObject(st.ledger) && isPlainObject(st.ledger.base) && st.ledger.base.immersive && isPlainObject(st.ledger.base.immersive.value) ? st.ledger.base.immersive.value : null;
+    // a reply older than an old chat's saved starting point: the fight before it is not known, so its report is not kept
+    const then = immBasePos(chain, base) < i ? immFoldChain(chain, base, isHmsChat(chatId, null, chat), cfg, i).imm : null;
+    if (fight && isPlainObject(then) && then.active) {
+        await writeRecord(chatId, msg, { fight: { report: immClone(fight), at: Date.now(), fightId: then.startedAt ?? null, setup: immClone(then.setup) } });
+    }
+    fightRefold(chatId, st);
+    await saveChatState(chatId, st);
+    return true;
+}
+
+/**
  * After a reply: keep its fight report in its swipe record (the ledger folds it, 225), say what it did, and, when no fight is
  * running, decide whether this reply just started one. The fight is moved here too, as the fold will have it, so what runs
  * before the reply's sync reads it right. Shared by HMS and classic chats. Never throws.
@@ -2376,12 +2444,21 @@ async function immAfterReply(chatId, msg, generationType, { hud = null, fight = 
     try {
         const st = await getChatState(chatId);
         const cfg = immCfg();
+        if (await immLateReport(chatId, st, msg, fight, cfg)) return;
         const view = immViewFor(st.immersive, msg.id);            // the fight as it stood before this reply
         if (isPlainObject(view) && view.active) {
             const at = Date.now();
-            // fightId: the fight this report belongs to (its startedAt), for the continuation follow-up (decisions 2026-11-22)
-            if (fight) await writeRecord(chatId, msg, { fight: { report: immClone(fight), at, fightId: view.startedAt ?? null } });
-            const own = fight ? null : (getSwipeData(msg) || {}).fight;            // a continue with no report keeps the reply's own
+            const fightId = view.startedAt ?? null;
+            // a continue with no report keeps the reply's own (when it is of this fight)
+            const had = (getSwipeData(msg) || {}).fight;
+            const own = !fight && isPlainObject(had) && (had.fightId === undefined || had.fightId === null || had.fightId === fightId) ? had : null;
+            if (!own) {
+                // FC-1 (decisions.md 2026-11-22 "Fight continuation"): every reply read while the fight is live keeps the fight it
+                // belongs to (fightId, its startedAt) and its setup (the fight carries it: immBegin; none for an old chat's fight),
+                // so the fight stays while this reply is kept, even when the reply that started it goes. Its report, or none (the
+                // HUD alone moved it)
+                await writeRecord(chatId, msg, { fight: { report: fight ? immClone(fight) : null, at, fightId, setup: immClone(view.setup) } });
+            }
             const next = immClone(view);
             delete next.before;
             const ev = immStep(next, hud, fight || (isPlainObject(own) ? own.report : null), isPlainObject(own) && Number.isFinite(own.at) ? own.at : at, cfg);
@@ -2411,7 +2488,7 @@ async function immAfterReply(chatId, msg, generationType, { hud = null, fight = 
         }
         await immAutoEngage(chatId, st, msg, generationType, cfg);
     } catch (e) {
-        spindle.log.warn(`[RPG Companion HMS] Immersive fight update failed: ${String(e?.message || e)}`);
+        spindle.log.warn(jsonErrSafe(`[RPG Companion HMS] Immersive fight update failed: ${String(e?.message || e)}`));
     }
 }
 
@@ -2640,7 +2717,7 @@ async function immBuildSeedPrompt(chatId, chat, framing) {
     const scene = loreSceneTextFromEncounter(null, framing, hud);
     if (loreCfg().inCombat) sys += await buildLoreBlock(chatId, { chat, sceneText: scene, where: 'immersive fight' });
     if (memCfg().inCombat) sys += await buildMemoryBlock(chatId, { queryText: scene, where: 'immersive fight' });
-    if (chapCfg().inFights) { const chB = chaptersBlock(await getChatState(chatId), userName, 3000); if (chB) sys += chB + '\n'; }
+    if (chapCfg().inFights) { const chB = chaptersBlock(await getChatState(chatId), userName, limitOf('chapters.fightBudget')); if (chB) sys += chB + '\n'; }
     if (!engine) {
         const ci = await encounterCharactersInfo(chatId);
         if (ci) sys += `<characters>\n${ci}</characters>\n\n`;
@@ -2661,7 +2738,7 @@ async function immBuildSeedPrompt(chatId, chat, framing) {
     ins += `{\n  "environment": "one short line on where this is happening",\n  "allies": [\n    {"name": "${userName}", "hp": {"cur": X, "max": X}, "mp": {"cur": X, "max": X}, "stamina": {"cur": X, "max": X}${cfg.statuses ? ', "status": []' : ''}, "note": "one short line"}\n  ],\n  "enemies": [\n    {"name": "…", "hp": {"cur": X, "max": X}, "mp": {"cur": X, "max": X}, "stamina": {"cur": X, "max": X}${enemyExtra ? ', ' + enemyExtra : ''}, "note": "one short line on what they look like and how dangerous they seem"}\n  ]\n}\n\n`;
     ins += 'RULES:\n';
     ins += `- Scale every pool to this world's own rules and to the power gap between these fighters. A far stronger combatant gets far larger pools; the numbers are how the gap becomes real.\n`;
-    if (hud && worldOf(worldLines(hud)) === 'overlord') ins += `- This world runs on levels, and the level gap is physics. Give every combatant "level": their overall level on the 1\u2013100 scale; copy ${userName}'s from Overall Lvl in the WORLD STATE.\n`;
+    if (hud && hudWorld(hud) === 'overlord') ins += `- This world runs on levels, and the level gap is physics. Give every combatant "level": their overall level on the 1\u2013100 scale; copy ${userName}'s from Overall Lvl in the WORLD STATE.\n`;
     ins += `- If the WORLD STATE above gives ${userName} an HP or MP value, copy it EXACTLY — do not rescale it, do not invent a different maximum.\n`;
     ins += `- Give everyone who tires a stamina pool, scaled to their condition and training; if the WORLD STATE prints ${userName}'s Stamina, copy it exactly. Omit it for anyone who never tires (the undead, constructs).\n`;
     ins += '- Omit a pool a combatant genuinely does not have (no MP for someone who cannot cast). Omit the key entirely; do not write 0.\n';
@@ -2713,7 +2790,7 @@ async function immStart(chatId, framing = '', owner = null) {
 
     const imm = { active: true, startedAt: Date.now(), round: 0, environment: immText(obj.environment, 200), combatants, lastChanges: [], lastLines: [], log: [], pending: null, dice: null };
     const hud = isHmsChat(chatId, null, chat) ? parseHud(textOf(latestHudMessage(chat)?.content)) : null;
-    imm.world = hud ? worldOf(worldLines(hud)) : null;   // some worlds fight their own way (Undertale's MERCY)
+    imm.world = hud ? hudWorld(hud) : null;   // some worlds fight their own way (Undertale's MERCY)
     if (imm.world === 'overlord') {                // the HUD's own level wins
         const ov = worldOverlord(chatId, worldLines(hud));
         const me = combatants.find(c => c.isPlayer);
@@ -2809,6 +2886,12 @@ function sandboxImmSeed(world, userName) {
             environment: 'Bleak Falls Barrow, the burial hall',
             allies: [me({ hp: { cur: 270, max: 270 }, mp: { cur: 110, max: 110 }, stamina: { cur: 230, max: 230 }, note: 'Dragonborn, steel sword' }), { name: 'Lydia', hp: { cur: 300, max: 300 }, stamina: { cur: 250, max: 250 }, note: 'Housecarl, shield raised' }],
             enemies: [{ name: 'Draugr Wight', hp: { cur: 180, max: 180 }, stamina: { cur: 150, max: 150 }, tell: 'Blue light flares in its eyes', plan: 'Shout you off your feet', note: 'An ancient Nord corpse in iron armour' }]
+        };
+        case 'tensura': return {
+            environment: 'The palisade of the goblin village, torches burning low',
+            allies: [me({ hp: { cur: 140, max: 140 }, mp: { cur: 90, max: 90 }, stamina: { cur: 110, max: 110 }, note: 'Hobgoblin, D Rank, a short spear' }), { name: 'Rigurd', hp: { cur: 180, max: 180 }, stamina: { cur: 130, max: 130 }, note: 'Village chief, a club in both hands' }],
+            enemies: [{ name: 'Direwolf Leader', hp: { cur: 220, max: 220 }, stamina: { cur: 160, max: 160 }, tell: 'It looks past you, at the gap in the wall', plan: 'Send the pack round and take the gate', note: 'C Rank, a star-shaped mark on its brow' },
+                { name: 'Direwolf', hp: { cur: 90, max: 90 }, stamina: { cur: 110, max: 110 }, tell: 'It circles just outside the light', plan: 'Go for the torchbearer', note: 'D Rank, thin and quick' }]
         };
         default: return {
             environment: 'The forest edge below Roswaal Manor, dusk',

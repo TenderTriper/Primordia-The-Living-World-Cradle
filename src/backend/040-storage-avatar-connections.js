@@ -11,7 +11,9 @@ function swipeView(msg, swipeId) {
     const shown = msg.swipe_id ?? 0;
     const swipes = Array.isArray(msg.swipes) ? msg.swipes : [];
     if (!Number.isInteger(swipeId) || swipeId === shown || swipeId < 0 || swipeId >= swipes.length) return msg;
-    return { ...msg, swipe_id: swipeId, content: swipes[swipeId] };
+    const view = { ...msg, swipe_id: swipeId, content: swipes[swipeId] };
+    if (msgChat.has(msg)) msgChat.set(view, msgChat.get(msg));
+    return view;
 }
 
 /**
@@ -63,6 +65,7 @@ async function swipeRecordWrite(chatId, msg, make, extraPatch = {}) {
         patch.swipes = list;
     }
     await chatApi.updateMessage(chatId, msg.id, patch);
+    relTouched();
     if (shown) {          // the caches stand for the swipe showing
         statesNote(chatId, msg.id, rec);
         const tc = thoughtsCache.get(chatId);
@@ -84,10 +87,6 @@ async function writeRecord(chatId, msg, patch, extraPatch = {}) {
     return swipeRecordWrite(chatId, msg, (old) => ({ ...(old || {}), ...patch }), extraPatch);
 }
 
-/** Replaces the record of swipe `msg.swipe_id` with `data` (the keys it does not name are dropped), rev + 1. -> false when the reply is gone. */
-async function setSwipeData(chatId, msg, data, extraPatch = {}) {
-    return swipeRecordWrite(chatId, msg, () => ({ ...data }), extraPatch);
-}
 
 /** H2B-6: a text change to swipe `msg.swipe_id` (content, and the reasoning that goes with it when that swipe shows). false: the message is gone. */
 async function writeSwipeText(chatId, msg, patch) {
@@ -132,15 +131,16 @@ async function getChatSeed(chatId) {
 async function collectCommitted(chatId, chat, excludeId = null) {
     const out = { userStats: null, infoBox: null, characters: null };
     let source = null;
+    const at = {};        // the replies your stats and the characters came from (the guard: your age at them)
     for (let i = chat.length - 1; i >= 0; i--) {
         const msg = chat[i];
         if (msg.role !== 'assistant' || msg.id === excludeId) continue;
         const d = getSwipeData(msg);
         if (!d) continue;
         if (!source) source = { messageId: msg.id, swipeId: msg.swipe_id ?? 0 };
-        if (!out.userStats && d.userStats) out.userStats = d.userStats;
+        if (!out.userStats && d.userStats) { out.userStats = d.userStats; at.userStats = msg.id; }
         if (!out.infoBox && d.infoBox) out.infoBox = d.infoBox;
-        if (!out.characters && d.characters) out.characters = d.characters;
+        if (!out.characters && d.characters) { out.characters = d.characters; at.characters = msg.id; }
         if (out.userStats && out.infoBox && out.characters) break;
     }
     if (!out.userStats || !out.infoBox || !out.characters) {
@@ -151,7 +151,7 @@ async function collectCommitted(chatId, chat, excludeId = null) {
             if (!out.characters && seed.characters) out.characters = seed.characters;
         }
     }
-    return { data: out, source };
+    return { data: relCast(chat, await getChatState(chatId), out, at), source };
 }
 
 function lastAssistant(chat, excludeId = null) {
@@ -216,7 +216,7 @@ async function generateAvatar(chatId, name) {
         const character = (data.characters || []).find(c => avatarKey(plainValue(c?.name)) === key) || { name };
         const prompt = await buildAvatarPrompt(chatId, character);
         if (!prompt) throw new Error('The prompt for this portrait came back empty. Try again.');
-        spindle.log.info(`[RPG Companion HMS] Generating portrait for ${name}`);
+        spindle.log.info('[RPG Companion HMS] Generating a portrait');
         const result = await spindle.imageGen.generate({ prompt, includeDataUrl: false, ...userOpt() });
         const url = result?.imageUrl || result?.imageDataUrl;
         if (!url) throw new Error('The image service returned nothing.');
@@ -339,10 +339,12 @@ async function sideConnectionId(chatId) {
     return (def || list[0]).id;
 }
 
+const quietLines = new WeakMap();       // a line of quietCall's waiting -> the line that stood there before it
 /**
  * The extension's own model calls. Some plans allow one request at a time: a call that lands while your
  * reply (or Lumiverse's own after-reply work) is still running comes back 429. Then it waits and tries
- * again — twice at most, and never while a reply of yours is being written in that chat.
+ * again — twice at most, and never while a reply of yours is being written in that chat. The wait ends when `request.signal` is
+ * aborted, and the line that tells of it gives way to the one before when the call is over (Q99-10).
  */
 async function quietCall(request, timeoutMs, chatId = null) {
     if (!request.connection_id) {
@@ -350,21 +352,42 @@ async function quietCall(request, timeoutMs, chatId = null) {
         try { cid = await sideConnectionId(chatId); } catch { /* leave it to Lumiverse */ }
         if (cid) request = { ...request, connection_id: cid };
     }
-    const waits = PROVIDER_WAITS;
-    for (let attempt = 0; ; attempt++) {
-        try { return await withTimeout(spindle.generate.quiet(request), timeoutMs); }
-        catch (e) {
-            const msg = String(e?.message || e);
-            if (!providerBusyRe.test(msg) || attempt >= waits.length || isGenerating(chatId)) {
-                if (providerBusyRe.test(msg)) throw new Error(`PROVIDER_BUSY: ${msg}`);
-                throw e;
+    const waits = PROVIDER_WAITS, signal = request.signal;
+    let line = null, before;                  // what this call said of its waiting, and what stood there then
+    try {
+        for (let attempt = 0; ; attempt++) {
+            try { return await withTimeout(spindle.generate.quiet(request), timeoutMs); }
+            catch (e) {
+                const msg = String(e?.message || e);
+                if (signal?.aborted) throw e;
+                if (!providerBusyRe.test(msg) || attempt >= waits.length || isGenerating(chatId)) {
+                    if (providerBusyRe.test(msg)) throw new Error(`PROVIDER_BUSY: ${msg}`);
+                    throw e;
+                }
+                logW(`[RPG Companion HMS] The provider is busy (one request at a time?); trying again in ${waits[attempt] / 1000}s.`);
+                const was = chatStatus.get(chatId);
+                if (!line || was !== line) before = quietLines.has(was) ? quietLines.get(was) : was;      // never the line of another call that waits
+                if (chatId) { setStatus(chatId, 'busy', `Your provider is still busy with another request; trying again in ${waits[attempt] / 1000}s\u2026`); quietLines.set(line = chatStatus.get(chatId), before); try { await pushState(chatId); } catch { /* panel closed */ } }
+                await waitOr(waits[attempt], signal);
+                if (signal?.aborted) throw e;
+                if (isGenerating(chatId)) throw new Error(`PROVIDER_BUSY: ${msg}`);
             }
-            logW(`[RPG Companion HMS] The provider is busy (one request at a time?); trying again in ${waits[attempt] / 1000}s.`);
-            if (chatId) { setStatus(chatId, 'busy', `Your provider is still busy with another request; trying again in ${waits[attempt] / 1000}s\u2026`); try { await pushState(chatId); } catch { /* panel closed */ } }
-            await new Promise(r => setTimeout(r, waits[attempt]));
-            if (isGenerating(chatId)) throw new Error(`PROVIDER_BUSY: ${msg}`);
+        }
+    } finally {
+        if (line && chatStatus.get(chatId) === line) {
+            if (before) chatStatus.set(chatId, before); else chatStatus.delete(chatId);
+            try { await pushState(chatId); } catch { /* panel closed */ }
         }
     }
+}
+/** Waits `ms`, or until `signal` is aborted. */
+function waitOr(ms, signal) {
+    return new Promise(done => {
+        if (signal?.aborted) return done();
+        const end = () => { clearTimeout(timer); signal?.removeEventListener('abort', end); done(); };
+        const timer = setTimeout(end, ms);
+        signal?.addEventListener('abort', end);
+    });
 }
 /** Processes any recent reply that still carries a raw side-panel block (the handler never ran for it). */
 async function healRecent(chatId, chat) {
@@ -386,7 +409,7 @@ async function healRecent(chatId, chat) {
 
 /** Keep the per-chat caches bounded: the oldest chats drop out and are simply re-read when opened again. */
 function trimChatCaches(keep) {
-    const maps = [chatStateCache, hmsCache, userNameCache, lorePool, loreActivated, lastInjection, thoughtsCache, statesCache];
+    const maps = [chatStateCache, hmsCache, userNameCache, lorePool, loreChars, loreActivated, lastInjection, thoughtsCache, statesCache];
     for (const m of maps) {
         if (!m || typeof m.size !== 'number' || m.size <= 80) continue;
         for (const k of [...m.keys()]) {
@@ -418,7 +441,7 @@ function newGamePanel(chat) {
 async function pushState(chatId) {
     trimChatCaches(chatId);
     if (!chatId) {
-        toFrontend({ type: 'state', chatId: null, settings, paletteDefault: DIALOGUE_PALETTE_DEFAULT });
+        toFrontend({ type: 'state', chatId: null, settings, paletteDefault: DIALOGUE_PALETTE_DEFAULT, perch: perchView() });
         return;
     }
     try {
@@ -443,7 +466,7 @@ async function pushState(chatId) {
             encounterActive: !!(cs.encounter && cs.encounter.active),
             dnd: dndSheetClean(cs.dnd),
             chapters: { ...chaptersPanel(cs, chat), busy: chapterBusy.has(chatId) },
-            chronicle: chronCfg().enabled ? { version: chronVersion(chat, cs), mode: chronCfg().cortex } : null,
+            chronicle: chronCfg().enabled ? { version: chronVersion(chat, cs, chatId), mode: chronCfg().cortex } : null,
             // a chat still on the bot's greeting: the catalog, for the New game builder
             newGame: newGamePanel(chat),
             ooc: (() => { try { return oocPanel(chatId, cs); } catch { return null; } })(),
@@ -474,7 +497,7 @@ async function pushState(chatId) {
             })() : null,
             avatars: settings.npcAvatars || {},
             cost: (() => { try { return costView(chatId, cs); } catch { return null; } })(),
-            sandbox: chatId === SANDBOX_ID ? (sandbox ? { world: sandbox.world, worldName: (SANDBOX_WORLDS[sandbox.world] || {}).name, mode: sandbox.mode, busy: !!sandbox.busy,
+            sandbox: chatId === SANDBOX_ID ? (sandbox ? { world: sandbox.world, worldName: (SANDBOX_WORLDS[sandbox.world] || {}).name, mode: sandbox.mode, busy: !!sandbox.busy, ended: sandboxEnded(cs),
                 messages: sandbox.messages.slice(-14).map(m => ({ id: m.id, role: m.role, text: sandboxMessageText(m), hud: !!findHud(textOf(m.content)) })) } : { none: true }) : null,
             hms: isHmsChat(chatId, null, chat) ? hmsPanelState(chatId, chat, cs) : null,
             // Classic chats: the same people, party and phone panels, read from the tracker JSON.
@@ -485,7 +508,8 @@ async function pushState(chatId) {
                 try { x.comms = hmsCommsPanel(chat, cs); } catch { x.comms = null; }
                 return x;
             })(),
-            settings
+            settings,
+            perch: perchView()
         });
     } catch (e) {
         logW(`[RPG Companion HMS] pushState failed: ${e?.message || e}`);

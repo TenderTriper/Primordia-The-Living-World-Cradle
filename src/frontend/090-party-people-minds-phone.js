@@ -125,6 +125,7 @@
                 h('span', { class: 'meta' }, personMeta(p)))),
             p.alerts.length ? h('ul', { class: 'rpgc-palerts' }, p.alerts.map(a => h('li', { class: a.sev }, a.text))) : null,
             p.mood ? h('div', { class: 'rpgc-relmood' }, h('span', { class: 'lbl' }, 'Mood'), h('b', null, p.mood)) : null,
+            opinionRow(p.name, p.minor),
             p.bars.length ? h('div', { class: 'rpgc-relgrid' }, p.bars.map(relBar)) : null,
             dossier.length ? h('div', { class: 'rpgc-dossier' }, dossier.map(([k, v]) => h('div', { class: 'row' + (/secret/i.test(k) ? ' secret' : '') }, h('span', { class: 'k' }, k), h('span', { class: 'v' }, String(v))))) : null,
             p.why ? h('div', { class: 'rpgc-pconcern' }, p.why) : null,
@@ -152,6 +153,21 @@
             avatarImg(p.name) || h('span', { class: 'glyph', 'aria-hidden': 'true' }, (p.name || '?').charAt(0)),
             h('span', { class: 'name' }, p.name), h('span', { class: 'st' }, p.standing || '?'))));
         return h('div', { class: 'rpgc-cards' }, list.map(p => personCard(p)));
+    }
+
+    // Design 3 (Wave 4C, C1; task 88): people the story keeps a profile of, seen in two or more replies, with no lorebook entry. One note at info level, folded and
+    // closed, at the top of the People card; inside it a Dismiss for each person (hms.warn.people, the dismissed left out by the backend). Returns [] or [the note].
+    function renderPeopleNote() {
+        const W = (state.hms && state.hms.warn && state.hms.warn.people) || [];
+        if (!W.length) return [];
+        const t = document.createElement('template');
+        t.innerHTML = warnFoldHtml({ key: 'people', open: state.open['people-note'] === true, summary: W.length === 1 ? '1 person has no lorebook entry' : `${W.length} people have no lorebook entry`,
+            body: 'The story keeps a profile of them in this chat. A lorebook entry keeps them the same in every chat.', people: W.map(w => ({ key: w.key, name: w.name, seen: w.seen })) });
+        const el = t.content.firstElementChild;
+        el.dataset.openKey = 'people-note';
+        el.addEventListener('toggle', () => { state.open['people-note'] = el.open; });
+        el.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-t4act]'); if (b) trustAct('people', b); });
+        return [el];
     }
 
     // ─────────── Minds (from FrankenSIM): what goes on inside the people of the story ───────────
@@ -277,7 +293,7 @@
         return h('div', { class: 'rpgc-person neutral' },
             h('div', { class: 'head' }, avatarImg(mp.name), h('span', { class: 'rpgc-headline' }, h('span', { class: 'name' }, mp.name), mp.minor ? h('span', { class: 'rpgc-chip minor' }, 'minor') : null,
                 h('span', { class: 'meta' }, mp.present ? 'here' : mp.away ? 'elsewhere' : mp.ago ? `last seen ${mp.ago} repl${mp.ago === 1 ? 'y' : 'ies'} ago` : ''))),
-            mindBlock(mp));
+            opinionRow(mp.name, mp.minor), mindBlock(mp));
     }
 
     // Characters: what their card says (read from the lorebook), or the profile the story wrote for someone without one.
@@ -388,16 +404,18 @@
         if (!g) return null;
         const edit = (p) => send({ type: 'gate_edit', chatId: state.chatId, ...p });
         const cur = g.cur, block = gateTitle(g.block);
+        // a phase the guard keeps to its number and state has no name (Q97-16)
+        const phase = (p, name = p.name) => (name ? `Phase ${p.id} \u2014 ${gateTitle(name)}` : `Phase ${p.id}`);
         const top = [h('span', { class: 'gt', title: `Gated progression: ${block}` }, '\uD83D\uDDDD\uFE0F'),
-            h('span', { class: 'rpgc-chip gnow', title: `${block}: the phase ${g.name.split(/\s+/)[0]} is in${cur.with ? `, with ${cur.with}` : ''}${cur.why ? ` \u2014 ${cur.why}` : ''}` }, `Phase ${cur.id} \u00B7 ${gateTitle(cur.name)}`)];
+            h('span', { class: 'rpgc-chip gnow', title: `${block}: the phase ${g.name.split(/\s+/)[0]} is in${cur.with ? `, with ${cur.with}` : ''}${cur.why ? ` \u2014 ${cur.why}` : ''}` }, cur.name ? `Phase ${cur.id} \u00B7 ${gateTitle(cur.name)}` : `Phase ${cur.id}`)];
         for (const nx of (g.next || []).slice(0, 2)) top.push(h('span', { class: 'rpgc-chip gopen', title: `Open: this gate can fire next${nx.kindText ? ` (${nx.kindText})` : ''}` }, `\uD83D\uDD13 ${nx.id} ${gateTitle(nx.name)}`));
         if (g.pending.length) top.push(h('span', { class: 'rpgc-chip hot', title: 'A reported move is waiting for your yes' }, `\u23F3 ${g.pending.length} waiting`));
         const side = (p) => /optional|always open/.test(p.kindText || '');
-        const map = h('div', { class: 'rpgc-gatemap', role: 'img', 'aria-label': `${block}: phase ${cur.id} of ${g.phases[g.phases.length - 1].id}, ${gateTitle(cur.name)}` },
+        const map = h('div', { class: 'rpgc-gatemap', role: 'img', 'aria-label': `${block}: phase ${cur.id} of ${g.phases[g.phases.length - 1].id}${cur.name ? `, ${gateTitle(cur.name)}` : ''}` },
             g.phases.map((p, i) => [i ? h('span', { class: 'arrow', 'aria-hidden': 'true' }, '\u203A') : null,
-                h('span', { class: 'st ' + p.state + (side(p) ? ' side' : ''), title: `Phase ${p.id} \u2014 ${gateTitle(p.name)}: ${GATE_WORD[p.state] || p.state}${p.kindText ? ` (${p.kindText})` : ''}` }, p.id)]));
+                h('span', { class: 'st ' + p.state + (side(p) ? ' side' : ''), title: `${phase(p)}: ${GATE_WORD[p.state] || p.state}${p.kindText ? ` (${p.kindText})` : ''}` }, p.id)]));
         const pend = g.pending.map(p => h('div', { class: 'rpgc-gatepend' },
-            h('span', null, p.type === 'drop' ? `The story reported a fall back to Phase ${p.to} (${gateTitle(p.toName)}).` : `The story reported Phase ${p.to} (${gateTitle(p.toName)}).`, p.why ? h('i', null, ` \u201C${p.why}\u201D`) : null),
+            h('span', null, p.type === 'drop' ? `The story reported a fall back to Phase ${p.to}${p.toName ? ` (${gateTitle(p.toName)})` : ''}.` : `The story reported Phase ${p.to}${p.toName ? ` (${gateTitle(p.toName)})` : ''}.`, p.why ? h('i', null, ` \u201C${p.why}\u201D`) : null),
             h('span', { class: 'rpgc-note' }, `Not taken: ${p.reason}.`),
             h('div', { class: 'rpgc-row tight' },
                 h('button', { class: 'rpgc-btn primary', 'aria-label': `Accept: ${g.name} to phase ${p.to}`, onclick: () => edit({ op: 'accept', ref: p.ref }) }, 'Accept'),
@@ -406,12 +424,12 @@
             ? [p.state === 'now' ? 'now' : 'lived', p.id === '0' ? null : p.byYou ? 'set by you' : p.auto ? 'followed by itself' : null, gateWhen(p.ago) || null].filter(Boolean).join(' \u00B7 ')
             : GATE_WORD[p.state] || p.state);
         const road = h('ul', { class: 'rpgc-gateroad' }, g.phases.map(p => h('li', { class: p.state },
-            h('span', { class: 'ph' }, h('span', { 'aria-hidden': 'true' }, GATE_MARK[p.state] || ''), h('b', null, `Phase ${p.id} \u2014 ${gateTitle(p.name)}`), p.kindText ? h('span', { class: 'rpgc-chip' }, p.kindText) : null, h('span', { class: 'rpgc-note' }, said(p))),
+            h('span', { class: 'ph' }, h('span', { 'aria-hidden': 'true' }, GATE_MARK[p.state] || ''), h('b', null, phase(p)), p.kindText ? h('span', { class: 'rpgc-chip' }, p.kindText) : null, h('span', { class: 'rpgc-note' }, said(p))),
             p.trigger && p.id !== '0' ? h('span', { class: 'trig' }, h('span', { class: 'gt' }, 'Trigger '), p.trigger) : null,
             p.scope ? h('span', { class: 'trig' }, h('span', { class: 'gt' }, 'Scope '), p.scope) : null,
             p.state === 'locked' && p.needs ? h('span', { class: 'rpgc-note' }, `Needs Phase ${p.needs} first.`) : null,
             p.why || p.with ? h('span', { class: 'rpgc-note' }, [p.with ? `With ${p.with}` : null, p.why].filter(Boolean).join(': ')) : null)));
-        const sel = h('select', { 'aria-label': `Set the phase ${g.name} is in` }, g.phases.filter(p => !/always open/.test(p.kindText || '')).map(p => h('option', { value: p.id }, `Phase ${p.id} \u2014 ${gateTitle(p.name)}`)));
+        const sel = h('select', { 'aria-label': `Set the phase ${g.name} is in` }, g.phases.filter(p => !/always open/.test(p.kindText || '')).map(p => h('option', { value: p.id }, phase(p))));
         sel.value = cur.id;
         const setRow = h('div', { class: 'rpgc-row tight' }, h('span', { class: 'rpgc-note' }, 'Wrong? Set it yourself:'), sel,
             h('button', { class: 'rpgc-btn', onclick: () => { if (sel.value !== cur.id) edit({ op: 'set', who: g.key, to: sel.value }); } }, 'Set'),
@@ -453,17 +471,39 @@
         const m = mindsOf();
         const c = m && m.chekhov;
         if (!c || ((sysCfg().minds || {}).chekhov === false)) return [];
-        if (!c.chamber.length && !c.locked.length && !c.fired.length && !(c.byYou || []).length) return [];
-        const out = [h('h4', null, '🔫 Planted details')];
+        const planted = c.chamber.length || c.locked.length || c.fired.length || (c.byYou || []).length;
+        if (!planted && !m.hidden) return [];
+        const out = planted ? [h('h4', null, '🔫 Planted details')] : [];
+        // a detail that was hidden from the player (Wave 4D): shown once it is revealed or has happened
+        const wasHidden = (b) => (b.revealed ? h('span', { class: 'rpgc-chip', title: 'You looked at this one' }, 'was hidden') : null);
         const drop = (b) => h('button', { class: 'rpgc-mini', title: 'This does not fit: stop reminding the story of it', 'aria-label': `Drop: ${b.what}`, onclick: () => send({ type: 'sim_edit', chatId: state.chatId, op: 'drop', what: b.what }) }, '✕');
         const row = (b, cls, lead) => h('li', { class: cls },
             h('span', { class: 'mark' }, lead), h('span', { class: 'grow' }, b.what),
-            h('span', { class: 'rpgc-chip', title: 'How much it matters, 1-3' }, '★'.repeat(b.w)),
-            b.locked ? h('span', { class: 'rpgc-chip', title: b.lock || '' }, '🔒 ', b.lockText) : b.ripe ? h('span', { class: 'rpgc-chip warm', title: 'Planted a while ago and free to pay off' }, 'ripe') : h('span', { class: 'rpgc-chip' }, `${b.age} repl${b.age === 1 ? 'y' : 'ies'}`),
-            b.status === 'live' ? drop(b) : null);
+            b.status === 'live' ? drop(b) : null,
+            h('span', { class: 'rpgc-chips' },
+                h('span', { class: 'rpgc-chip', title: 'How much it matters, 1-3' }, '★'.repeat(b.w)),
+                wasHidden(b),
+                b.due ? h('span', { class: 'rpgc-chip' + (b.now ? ' warm' : ''), title: 'The story means it to happen by then' }, `by ${b.due}`) : null,
+                b.locked ? h('span', { class: 'rpgc-chip', title: b.lock || '' }, '🔒 ', b.lockText) : b.ripe ? h('span', { class: 'rpgc-chip warm', title: 'Planted a while ago and free to pay off' }, 'ripe') : h('span', { class: 'rpgc-chip' }, `${b.age} repl${b.age === 1 ? 'y' : 'ies'}`)));
         if (c.chamber.length || c.locked.length) out.push(h('ul', { class: 'rpgc-list rpgc-chekhov' }, ...c.chamber.map(b => row(b, b.ripe ? 'ripe' : '', '▸')), ...c.locked.map(b => row(b, 'locked', '▸'))));
-        if (c.fired.length) out.push(simSubdet('chekhov-fired', `Paid off (${c.fired.length})`, h('ul', { class: 'rpgc-list rpgc-chekhov' }, c.fired.map(b => h('li', { class: 'fired' }, h('span', { class: 'mark' }, '💥'), h('span', { class: 'grow' }, b.what), h('span', { class: 'rpgc-note' }, b.ago === 0 ? 'this reply' : `${b.ago} repl${b.ago === 1 ? 'y' : 'ies'} ago`))))));
+        if (c.fired.length) out.push(simSubdet('chekhov-fired', `Paid off (${c.fired.length})`, h('ul', { class: 'rpgc-list rpgc-chekhov' }, c.fired.map(b => h('li', { class: 'fired' }, h('span', { class: 'mark' }, '💥'), h('span', { class: 'grow' }, b.what), h('span', { class: 'rpgc-note' }, b.ago === 0 ? 'this reply' : `${b.ago} repl${b.ago === 1 ? 'y' : 'ies'} ago`), b.revealed ? h('span', { class: 'rpgc-chips' }, wasHidden(b)) : null)))));
         if ((c.byYou || []).length) out.push(simSubdet('chekhov-mine', `Taken out by you (${c.byYou.length})`, h('ul', { class: 'rpgc-list' }, c.byYou.map(t => h('li', null, h('span', { class: 'grow' }, t), h('button', { class: 'rpgc-btn', onclick: () => send({ type: 'sim_edit', chatId: state.chatId, op: 'undrop', what: t }) }, 'Put back'))))));
+        // how many events are on their way unseen: a number and one button; no text of theirs is in the panel before Reveal
+        if (m.hidden) {
+            const n = m.hidden.n, asking = n > 0 && state.hiddenAsk === state.chatId;
+            const ask = (chat) => { state.hiddenAsk = chat; render(); };
+            out.push(h('h4', null, '🌒 Hidden from you'));
+            if (!n) out.push(h('p', { class: 'rpgc-note' }, 'Nothing is hidden right now.'));
+            else out.push(h('div', { class: 'rpgc-status rpgc-moved' },
+                h('span', null, n === 1 ? 'Something is on its way that you do not know about.' : `${n} things are on their way that you do not know about.`),
+                asking ? null : h('button', { class: 'rpgc-btn', onclick: () => ask(state.chatId) }, 'Reveal one')));
+            if (asking) out.push(h('div', { class: 'rpgc-status warning rpgc-warnrow', role: 'alertdialog', 'aria-label': 'Reveal one hidden event?' },
+                h('p', { class: 'head' }, 'Reveal one hidden event?'),
+                h('p', { class: 'why' }, 'You will read what the story is keeping from you: the oldest one first. It cannot be hidden again. The story goes on as planned.'),
+                h('div', { class: 'acts' },
+                    h('button', { class: 'rpgc-btn primary', onclick: () => { send({ type: 'living_edit', chatId: state.chatId, part: 'hidden', op: 'reveal', n }); ask(null); } }, 'Reveal it'),
+                    h('button', { class: 'rpgc-btn', onclick: () => ask(null) }, 'Keep it hidden'))));
+        }
         out.push(h('p', { class: 'rpgc-note' }, 'Planted by the story, kept by the extension (Chekhov’s gun, from FrankenSIM). The story is reminded of them and decides itself when one pays off.'));
         return out;
     }
@@ -482,7 +522,6 @@
             tog('Minds: feelings inside and toward others', 'enabled', 'TFDY (tenderness, fury, dread, yearning), how warm they show themselves, their mask, and twelve feelings toward you.'),
             selectRow('Feelings toward you', M().matrix === 'bars' ? 'bars' : 'aether', [['aether', 'Twelve feelings (FrankenSIM)'], ['bars', 'Classic bars (Affection, Trust…)']], v => { M().matrix = v; saveSettings(); }),
             selectRow('Also between the others', M().pairs === 'you' ? 'you' : 'all', [['all', 'Yes, between the people present'], ['you', 'No, only toward you']], v => { M().pairs = v; saveSettings(); }),
-            num('Most a feeling moves in one reply', 'maxStep', 1, 4, 2, 'FrankenSIM: 2.'),
             num('Replies before an unfed feeling eases', 'decay', 2, 8, 3, 'One step back every this many replies.'),
             tog('Hand the state back to the model', 'tell', 'Before each reply. Off saves tokens, but the story forgets between replies.'),
             h('h4', null, 'More from FrankenSIM'),

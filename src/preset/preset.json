@@ -1,0 +1,139 @@
+{
+  "version": "1.9.0-beta",
+  "name": "HMS Reporter beta",
+  "files": [
+    {
+      "file": "HMS_Reporter_Ultimate.json",
+      "add": " (Ultimate)",
+      "parts": [
+        "ultimate",
+        "radiant",
+        "ryan"
+      ],
+      "on": [
+        "Bolder people (Vexa)",
+        "Stricter knowledge (Vexa)",
+        "Living places (Radiant, short)"
+      ]
+    },
+    {
+      "file": "HMS_Reporter_HMS_only.json",
+      "add": " (HMS only)",
+      "parts": []
+    },
+    {
+      "file": "HMS_Reporter_HMS_Radiant.json",
+      "add": " (HMS + Radiant)",
+      "parts": [
+        "radiant"
+      ],
+      "on": [
+        "Living places (Radiant, short)"
+      ]
+    },
+    {
+      "file": "HMS_Reporter_HMS_Vexa.json",
+      "add": " (HMS + Vexa)",
+      "parts": [
+        "ryan"
+      ],
+      "on": [
+        "Bolder people (Vexa)",
+        "Stricter knowledge (Vexa)"
+      ]
+    }
+  ],
+  "metadata": {
+    "hms_reporter": {
+      "version": "1.9.0-beta",
+      "companion": "Primordia — The Living World Cradle 3.0.0",
+      "modes": [
+        "potato",
+        "light",
+        "medium",
+        "heavy",
+        "max"
+      ],
+      "styles": [
+        "ultimate",
+        "hms",
+        "radiant",
+        "ryan"
+      ],
+      "exams": true,
+      "contracts": true,
+      "seals": true,
+      "statusSlot": true,
+      "studySlot": true,
+      "writtenThings": true,
+      "healthSlot": true,
+      "characterDepth": true,
+      "sidePanelSlot": true,
+      "mindsSlot": true,
+      "gatesSlot": true,
+      "dialogueMarks": true,
+      "emojiOwner": "extension",
+      "oocTurns": true,
+      "oocHud": true,
+      "credits": "Radiant's R. Prompt (Core Engine and planning pass 3.2.9, Writing Style 3.2.9; made for Megumin Suite), with Radiant's permission. Ryan's Vexa 1.5, with Ryan's permission. Minds: FrankenSIM 4 Mini by Wireless (Ryah), with permission; TFDY by Pyropia. Fitted to the HMS bots."
+    }
+  },
+  "preset": {
+    "coverUrl": null,
+    "lumihubMeta": null,
+    "schemaVersion": 1,
+    "createdAt": 1792281600,
+    "updatedAt": 1794916800,
+    "source": null,
+    "isDefault": false,
+    "samplerOverrides": {
+      "enabled": true,
+      "maxTokens": 16000,
+      "contextSize": null,
+      "temperature": null,
+      "topP": null,
+      "minP": null,
+      "topK": null,
+      "frequencyPenalty": null,
+      "presencePenalty": null,
+      "repetitionPenalty": null,
+      "streaming": true
+    },
+    "customBody": {
+      "enabled": false,
+      "rawJson": "{}"
+    },
+    "promptBehavior": {
+      "continueNudge": "[Continue your last message without repeating its original content.]",
+      "emptySendNudge": "[Continue the story. The player adds nothing this turn. Their character takes no new action, unless an active Narrative Mode of the bot (such as Co-Pilot) writes them.]",
+      "impersonationPrompt": "[Write the next message as {{user}}, in their voice and in the style of their earlier messages. Write only {{user}}'s own words and actions; no HUD.]",
+      "groupNudge": "[Write the next reply only as {{char}}.]",
+      "newChatPrompt": "[Start a new Chat]",
+      "newGroupChatPrompt": "[Start a new group chat. Group members: {{group}}]",
+      "sendIfEmpty": ""
+    },
+    "completionSettings": {
+      "assistantPrefill": "{{if::{{var::think_aloud}}}}{{if::{{matches::{{var::think}}{{var::mode}}::^(off|followpotato)}}}}{{switch::{{var::hud_opening}}}}{{case::never}}{{/case}}{{case::always}}{{if::{{matches::{{lastUserMessage}}::^\\s*[(\\[]*\\s*OOC\\b::i}}}}{{else}}{{if::{{or::{{matches::{{lastCharMessage}}::### WORLD STATE ###}}::{{matches::{{personality}}{{description}}::### WORLD STATE ###}}}}}}### WORLD STATE ###\n{{/if}}{{/if}}{{/case}}{{default}}{{if::{{matches::{{model}}::kimi|moonshot|deepseek::i}}}}{{if::{{matches::{{lastUserMessage}}::^\\s*[(\\[]*\\s*OOC\\b::i}}}}{{else}}{{if::{{or::{{matches::{{lastCharMessage}}::### WORLD STATE ###}}::{{matches::{{personality}}{{description}}::### WORLD STATE ###}}}}}}### WORLD STATE ###\n{{/if}}{{/if}}{{/if}}{{/default}}{{/switch}}{{/if}}{{else}}{{switch::{{var::hud_opening}}}}{{case::never}}{{/case}}{{case::always}}{{if::{{matches::{{lastUserMessage}}::^\\s*[(\\[]*\\s*OOC\\b::i}}}}{{else}}{{if::{{or::{{matches::{{lastCharMessage}}::### WORLD STATE ###}}::{{matches::{{personality}}{{description}}::### WORLD STATE ###}}}}}}### WORLD STATE ###\n{{/if}}{{/if}}{{/case}}{{default}}{{if::{{matches::{{model}}::kimi|moonshot|deepseek::i}}}}{{if::{{matches::{{lastUserMessage}}::^\\s*[(\\[]*\\s*OOC\\b::i}}}}{{else}}{{if::{{or::{{matches::{{lastCharMessage}}::### WORLD STATE ###}}::{{matches::{{personality}}{{description}}::### WORLD STATE ###}}}}}}### WORLD STATE ###\n{{/if}}{{/if}}{{/if}}{{/default}}{{/switch}}{{/if}}",
+      "reasoningPrefill": "",
+      "assistantImpersonation": "",
+      "continuePrefill": false,
+      "continuePostfix": " ",
+      "namesBehavior": 0,
+      "squashSystemMessages": false,
+      "useSystemPrompt": true,
+      "enableWebSearch": false,
+      "sendInlineMedia": true,
+      "enableFunctionCalling": true,
+      "includeUsage": false
+    },
+    "advancedSettings": {
+      "seed": -1,
+      "customStopStrings": [],
+      "collapseMessages": false,
+      "trimIncompleteWords": false
+    },
+    "modelProfiles": {},
+    "lastProfileKey": null,
+    "promptVariables": {}
+  }
+}

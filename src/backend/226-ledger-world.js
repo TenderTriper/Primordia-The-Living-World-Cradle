@@ -214,7 +214,7 @@ ledgerStore({
     fold: (chain, st) => {
         const old = isPlainObject(st.world) && Array.isArray(st.world.standings) ? st.world.standings : undefined;
         const top = [...chain].reverse().find(e => e.hud);
-        if (!top || worldOf(worldLines(top.hud)) !== 'cote') return old;          // only the Court of the Elite keeps a standings history
+        if (!top || hudWorld(top.hud) !== 'cote') return old;          // only the Court of the Elite keeps a standings history
         const runs = [];                                                           // newest first: of consecutive readings of one date the newest holds
         for (let i = chain.length - 1; i >= 0 && runs.length < 12; i--) {
             if (!chain[i].hud) continue;
@@ -237,8 +237,8 @@ ledgerStore({
     fold: (chain, st) => {
         const old = Array.isArray(st.spellbook) ? st.spellbook : [];
         if (!magicCfg().on) return old;
-        const count = new Map(), first = new Map();
-        for (const e of chain) {
+        const count = new Map(), first = new Map(), firstAt = new Map();
+        for (const [ci, e] of chain.entries()) {
             const sp = e.d && e.d.survival && e.d.survival.spells;
             if (!Array.isArray(sp)) continue;
             const named = new Set();
@@ -248,17 +248,33 @@ ledgerStore({
                 if (!name || named.has(k)) continue;
                 named.add(k);
                 count.set(k, (count.get(k) || 0) + 1);
-                if (!first.has(k)) first.set(k, name);
+                if (!first.has(k)) { first.set(k, name); firstAt.set(k, ci); }
             }
         }
+        // L6-1: the book reads in the order things came up on the chain, not in the order of the saved list (which follows swipe
+        // history). A story spell sits at the reply that first named it; a fight's entry at the reply the fight was made after
+        // (`after`, set by spellbookAdd). An entry with no such reply (saved before the field, a spell of yours, or its reply is gone)
+        // was added after everything saved before it: it takes the largest place seen so far in the saved order. Entries at the same
+        // place keep the saved order; a story spell not saved yet goes after them.
+        const at = new Map(chain.map((e, i) => [e.msgId, i]));
         const out = [], used = new Set();
+        let top = -1;
         for (const x of old) {                                   // fights and your own stay as saved; a spell only a discarded swipe named goes
             const k = lockKey(x && x.name);
-            if (x && x.from === 'story') { if (count.has(k)) { out.push({ ...x, seen: count.get(k) }); used.add(k); } }
-            else { out.push(x); used.add(k); }
+            if (x && x.from === 'story') {
+                if (!count.has(k)) continue;
+                top = Math.max(top, firstAt.get(k));
+                out.push({ item: { ...x, seen: count.get(k) }, pos: firstAt.get(k) });
+            } else {
+                const i = x && x.after !== undefined ? at.get(x.after) : undefined;
+                if (i !== undefined) top = Math.max(top, i + 0.5);
+                out.push({ item: x, pos: i !== undefined ? i + 0.5 : top });
+            }
+            used.add(k);
         }
-        for (const [k, name] of first) if (!used.has(k)) out.push({ name, cost: null, note: null, from: 'story', seen: count.get(k) });
-        return out.slice(-120);
+        for (const [k, name] of first) if (!used.has(k)) out.push({ item: { name, cost: null, note: null, from: 'story', seen: count.get(k) }, pos: firstAt.get(k) });
+        // the cap drops the oldest in the saved order, as it always did (the same entries stay on an unchanged chain); only then are they put in chain order
+        return out.slice(-120).map((o, i) => ({ ...o, i })).sort((a, b) => a.pos - b.pos || a.i - b.i).map(o => o.item);
     }
 });
 

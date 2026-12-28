@@ -5,8 +5,10 @@
 const ACTIVE_ACTIONS = new Set([
     'refresh', 'world_moves', 'plot', 'generate_avatar', 'comms',
     'encounter_start', 'encounter_action', 'encounter_conclude', 'encounter_retry', 'immersive_start', 'chapter_summarize',
-    'newgame_start', 'ooc_ask', 'ooc_chat'
+    'newgame_start', 'ooc_ask', 'ooc_chat', 'forge_start', 'power_forge_start', 'perch_ask'
 ]);
+/** What the fight window sends and then waits for: each of these is answered with an `encounter` message, also when nothing comes of it (T146-5). */
+const FIGHT_WAITS = /^encounter_(?:start|action|conclude|retry)$/;
 
 // Each `fm…` handler below serves one message type (or a pair that shares a body). A bare
 // `return` ends the request early, as it did when these were the bodies of the switch cases.
@@ -51,6 +53,7 @@ async function swipeDataDeleted(chatId, msg, idx) {
         const metadata = { ...msg.metadata, [META_KEY]: { ...msg.metadata[META_KEY], swipes: swipeKeysShift(store, idx) } };
         await chatApi.updateMessage(chatId, msg.id, { metadata });
         msg.metadata = metadata;
+        relTouched();
         thoughtsCache.delete(chatId);
         statesDrop(chatId);
         return true;
@@ -82,7 +85,7 @@ async function fmSaveTrackers(payload) {
         infoBox: data.infoBox || null,
         characters: Array.isArray(data.characters) ? data.characters : null
     };
-    if (target) await setSwipeData(chatId, target, clean);
+    if (target) await writeRecord(chatId, target, clean);      // T77-1: merged, so the rest of the reply's record (a fight, wounds, song) stays
     else {
         const st = await getChatState(chatId);
         st.seed = clean;
@@ -150,6 +153,7 @@ async function fmClearChatTrackers(payload) {
             const metadata = { ...m.metadata };
             delete metadata[META_KEY];
             await chatApi.updateMessage(chatId, m.id, { metadata });
+            relTouched();
         }
     }
     const st = await getChatState(chatId);
@@ -243,6 +247,14 @@ async function fmHudRestore(payload) {
     await pushState(payload.chatId);
 }
 
+async function fmHudEdit(payload) {
+    if (!payload.chatId) return;
+    const why = await hmsEditHud(payload.chatId, payload);
+    toFrontend({ type: 'hud_edited', chatId: payload.chatId, messageId: payload.messageId, why });
+    setStatus(payload.chatId, why ? 'warning' : 'ok', why || 'The HUD in the newest reply was changed. The story and every card read it from now on.');
+    if (!(await ledgerSync(payload.chatId, 'hand'))) await pushState(payload.chatId);
+}
+
 async function fmHudInsert(payload) {
     if (!payload.chatId) return;
     await hmsInsertLastHud(payload.chatId);
@@ -250,7 +262,7 @@ async function fmHudInsert(payload) {
 }
 
 async function fmDiagnostics(payload) {
-    toFrontend({ type: 'diagnostics', chatId: payload.chatId || null, report: await hmsDiagnostics(payload.chatId || null, !!payload.includeReply) });
+    toFrontend({ type: 'diagnostics', chatId: payload.chatId || null, report: await hmsDiagnostics(payload.chatId || null, !!payload.includeReply, payload.asked) });
 }
 
 async function fmQuestFocus(payload) {
@@ -288,6 +300,7 @@ async function fmSandboxSay(payload) {
         await pushState(SANDBOX_ID);
         return;
     }
+    // H2J-5, TZ-1: once a Demo has played its script, the test zone's appendMessage refuses the turn and shows the notice
     await chatApi.appendMessage(SANDBOX_ID, { role: 'user', content: payload.text.slice(0, 2000) }, { triggerGeneration: true });
 }
 
@@ -359,7 +372,7 @@ async function fmHealthCare(payload, hst) {
     return true;
 }
 
-/** Your height, weight and measurements, typed in (per form when one is named). */
+/** Your height, weight, measurements and hair, typed in (per form when one is named). */
 async function fmHealthMeasure(payload, hst) {
     if (!isPlainObject(hst.health.measure)) hst.health.measure = {};
     // in another shape, its own numbers
@@ -372,15 +385,15 @@ async function fmHealthMeasure(payload, hst) {
     const imp = hlCfg().units === 'imperial';
     // a character under 18 keeps a height and a weight only
     let minor = false;
-    try {
-        const mtl = hmsTimeline(await chatApi.getMessages(payload.chatId));
-        const age = hlAgeOf(mtl.length ? mtl[mtl.length - 1].hud : null);
-        minor = age != null && age < 18;
-    } catch { minor = false; }
+    try { minor = relKnow(await chatApi.getMessages(payload.chatId), hst).you(); } catch { minor = false; }
     if (minor) for (const k of ['bust', 'waist', 'hips']) delete mtarget[k];
     for (const k of (minor ? ['height', 'weight'] : ['height', 'weight', 'bust', 'waist', 'hips'])) if (k in (payload.values || {})) {
         const v = hlMeasureParse(k, payload.values[k], imp);
         if (v == null) delete mtarget[k]; else mtarget[k] = v;
+    }
+    if ('hair' in (payload.values || {})) {              // words, drawn on the figure (task 106)
+        const hair = String(payload.values.hair ?? '').replace(/[<>\r\n]/g, ' ').trim().slice(0, 60);
+        if (hair) mtarget.hair = hair; else delete mtarget.hair;
     }
 }
 
@@ -560,7 +573,8 @@ async function fmHudDismiss(payload) {
     if (!payload.chatId) return;
     const chat = await chatApi.getMessages(payload.chatId);
     const msg = latestHudMessage(chat);
-    if (msg) await updateGuard(payload.chatId, msg, g => { g.missing = []; g.noHud = false; g.swapped = false; });
+    // T85-1: every line and notice the row shows is kept as dismissed, so a measure again (a swipe or delete of the reply before) leaves them out
+    if (msg) await updateGuard(payload.chatId, chat, msg, g => guardDismiss(g, (g.missing || []).map(x => x.key), true));
     await pushState(payload.chatId);
 }
 
@@ -581,6 +595,77 @@ async function fmClearAvatar(payload) {
         await saveSettings();
         await pushState(payload.chatId || null);
     }
+}
+
+// ── Design 3 (4C): a move by hand and a warning dismissed (Q84-1; 228 holds the store and the readers) ──
+
+/** What a move may go to: an item's category (INV_KINDS or other), a room's floor (its z), a wound's body part (a zone id). */
+function fmMoveTo(kind, v) {
+    if (kind === 'item') return INV_KINDS.some(([k]) => k === v) || v === 'other' ? v : null;
+    // a floor: an integer, or one written in plain digits ("0x10", "1e2" and " 3 " are not floors)
+    if (kind === 'room') return Number.isInteger(v) ? v : typeof v === 'string' && /^-?\d+$/.test(v) ? Number(v) : null;
+    return typeof v === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(v) ? v : null;
+}
+
+/** C3: `set` moves a thing (an op on the newest story reply); `undo` takes back the newest move of that thing on the shown chain. */
+async function fmMove(payload) {
+    if (!payload.chatId || !MOVE_KINDS.includes(payload.kind) || typeof payload.key !== 'string' || !payload.key.trim()) return;
+    const key = payload.key.trim().slice(0, 160);
+    const chat = await chatApi.getMessages(payload.chatId);
+    const st = await getChatState(payload.chatId);
+    if (!isPlainObject(st.moves)) st.moves = {};
+    if (!Array.isArray(st.moves.ops)) st.moves.ops = [];
+    if (payload.op === 'set') {
+        const to = fmMoveTo(payload.kind, payload.to), a = ledgerAnchor(chat);
+        if (to === null || !a) return;
+        const from = typeof payload.from === 'string' ? payload.from.slice(0, 60) : Number.isFinite(payload.from) ? payload.from : null;
+        st.moves.ops = [...st.moves.ops, { msgId: a.msgId, swipeId: a.swipeId, kind: payload.kind, key, to, from, at: Date.now() }].slice(-120);
+    } else if (payload.op === 'undo') {
+        const shown = new Map(storyChain(chat).map(e => [e.msgId, e.swipeId]));
+        const i = st.moves.ops.map(op => isPlainObject(op) && op.kind === payload.kind && op.key === key && moveOnChain(op, shown)).lastIndexOf(true);
+        if (i < 0) return;
+        st.moves.ops.splice(i, 1);
+    } else return;
+    await saveChatState(payload.chatId, st);
+    if (!(await ledgerSync(payload.chatId, 'hand'))) await pushState(payload.chatId);
+}
+
+/** A hand change on a card of the living world (4D): the part it names writes it into the chat state. */
+async function fmLivingEdit(payload) {
+    const p = payload.chatId ? livingOn().find(q => q.id === payload.part) : null;
+    if (!p || !p.edit) return;
+    const chat = await chatApi.getMessages(payload.chatId);
+    const st = await getChatState(payload.chatId);
+    const x = livingCtx({ chatId: payload.chatId, chat, st, userName: await getUserName(payload.chatId) });
+    if (!livingTry(p, () => p.edit(payload, x), false)) return;
+    await saveChatState(payload.chatId, st);
+    if (!(await ledgerSync(payload.chatId, 'hand'))) await pushState(payload.chatId);
+}
+
+/**
+ * C1: Dismiss on a warning. A magic line leaves the latest HUD reply's hudGuard.missing and is kept in its hudGuard.dismissed (it
+ * ended in the story: the guard row drops it too, T85-1 also after a measure again); a room, wound or person goes into the newest
+ * story reply's swipe record, hudWarn.dismissed, and comes back with a swipe or a delete of that reply.
+ */
+async function fmWarnDismiss(payload) {
+    if (!payload.chatId || !['magic', 'room', 'wound', 'person'].includes(payload.kind) || typeof payload.key !== 'string' || !payload.key) return;
+    const key = payload.key.slice(0, 200);
+    const chat = await chatApi.getMessages(payload.chatId);
+    if (payload.kind === 'magic') {
+        const msg = latestHudMessage(chat);
+        if (!msg) return;
+        await updateGuard(payload.chatId, chat, msg, g => guardDismiss(g, [key]));
+    } else {
+        const a = ledgerAnchor(chat);
+        if (!a) return;
+        const k = `${payload.kind}:${key}`;
+        await swipeRecordWrite(payload.chatId, a.msg, (old) => {
+            const w = old && isPlainObject(old.hudWarn) ? old.hudWarn : {};
+            const list = Array.isArray(w.dismissed) ? w.dismissed : [];
+            return { ...(old || {}), hudWarn: { ...w, dismissed: list.includes(k) ? list : [...list, k].slice(-200) } };
+        });
+    }
+    if (!(await ledgerSync(payload.chatId, 'hand'))) await pushState(payload.chatId);
 }
 
 async function fmDismissSong(payload) {
@@ -798,30 +883,14 @@ async function fmBuildingGet(payload) {
     toFrontend({ type: 'building', chatId: payload.chatId, key: String(payload.key || ''), building: hmsBuildingsPanel(payload.chatId, chat, st, fold, String(payload.key || '')) });
 }
 
-/** The atlas places the map bank has a drawing of, as { atlas index: bank key }. */
-function fmAtlasMaps(atlas, hud) {
-    const maps = {};
-    try {
-        if (hud && mapBank) for (const r of mapBankList(hud)) {
-            const e = mapBank.rooms[r.key];
-            const at = e && Array.isArray(e.path) ? atlasLocate(atlas, e.path) : null;
-            if (at && !at.past.length && at.transit === undefined) maps[atlas.ix.get(at.id)] = r.key;
-        }
-    } catch { return {}; }
-    return maps;
-}
-
 async function fmAtlasGet(payload) {
     if (!payload.chatId) return;
-    let atlas = atlasFor(payload.chatId);
-    if (!atlas) { await loreBuildPoolFromApi(payload.chatId); atlas = atlasFor(payload.chatId); }
+    if (!atlasFor(payload.chatId)) await loreBuildPoolFromApi(payload.chatId);
+    const chat = await chatApi.getMessages(payload.chatId), atlas = mapBook(mapGround(payload.chatId, chat));
     if (!atlas) { toFrontend({ type: 'atlas', chatId: payload.chatId, atlas: null }); return; }
-    const chat = await chatApi.getMessages(payload.chatId);
     const m = latestHudMessage(chat);
     const hud = m ? parseHud(textOf(m.content)) : null;
-    const ap = atlasPayload(atlas, hud && hud.location ? atlasLocate(atlas, hud.location) : null);
-    ap.maps = fmAtlasMaps(atlas, hud);
-    toFrontend({ type: 'atlas', chatId: payload.chatId, atlas: ap });
+    toFrontend({ type: 'atlas', chatId: payload.chatId, atlas: atlasPayload(atlas, hud && hud.location ? atlasLocate(atlas, hud.location) : null) });
 }
 
 async function fmCatalogGet(payload) {
@@ -852,7 +921,7 @@ async function fmNewgameStart(payload) {
         try { await chatApi.updateMessage(payload.chatId, g.id, { swipe_id: cat.canvas }); }
         catch (e) { logW(`[RPG Companion HMS] Could not turn to the Canvas page: ${e?.message || e}`); }
     }
-    await chatApi.appendMessage(payload.chatId, { role: 'user', content: text }, { triggerGeneration: true });
+    if (await chatApi.appendMessage(payload.chatId, { role: 'user', content: text }, { triggerGeneration: true }) === null) return;   // TZ-1: not added; the test zone said why
     setStatus(payload.chatId, 'ok', /_Start_Continuer\b/i.test(text) ? 'Your old campaign is in. The bot rebuilds it from your HUD now.' : 'Your start command is in. The bot builds the opening now.');
     await pushState(payload.chatId);
 }
@@ -877,7 +946,7 @@ async function fmOocChat(payload) {
     if (!payload.chatId) return;
     const q = String(payload.question || '').trim();
     if (!q) return;
-    await chatApi.appendMessage(payload.chatId, { role: 'user', content: oocChatText(oocGuide(payload.chatId), q) }, { triggerGeneration: true });
+    if (await chatApi.appendMessage(payload.chatId, { role: 'user', content: oocChatText(oocGuide(payload.chatId), q) }, { triggerGeneration: true }) === null) return;   // TZ-1: not added; the test zone said why
     setStatus(payload.chatId, 'ok', 'Your OOC question is in the chat. That turn gets no HUD and no side-panel block.');
     await pushState(payload.chatId);
 }
@@ -947,6 +1016,38 @@ async function fmMapbankClear(payload) {
     setStatus(payload.chatId, 'ok', `${n} room${n === 1 ? '' : 's'} removed from the map bank.`);
 }
 
+/**
+ * Edit layout (C4), for the world the HUD names: `layout` keeps one room's fields in the Map bank (`added`: a room only the bank has)
+ * and drops this chat's move of that room, as the editor said before Save (Q84-4c); `layoutReset` gives a room (or, with no room, the
+ * whole map) back to the story's layout. True when done; for a refused one, the sentence that says why; false when nothing changed.
+ */
+async function fmMapbankLayout(payload, st) {
+    const chat = await chatApi.getMessages(payload.chatId);
+    const m = latestHudMessage(chat);
+    const world = mapBankWorld(m ? parseHud(textOf(m.content)) : null);
+    // one map key for the plan, the Map bank and this chat's moves: planFold's (a plan id, '_' for rooms with no map)
+    const map = payload.map === '_' ? '_' : typeof payload.map === 'string' ? planId(payload.map) : '';
+    if (!map) return false;
+    if (!world) return payload.op === 'layout' ? 'The layout was not saved: the HUD names no place, so there is no world to keep it for.' : false;
+    // only a message with no room at all is about the whole map
+    if (payload.room !== undefined && (typeof payload.room !== 'string' || !planId(payload.room))) return false;
+    const room = payload.room === undefined ? null : planId(payload.room);
+    if (payload.op === 'layoutReset') return mapBankLayoutReset(payload.chatId, world, map, room) > 0;
+    if (!room) return false;
+    // a room the plan does not have and the world never kept is only saved as one added
+    if (payload.added !== true && !mapBankPlanGet(payload.chatId, world, map)?.[room]) {
+        let P = null;
+        try { P = planFold(payload.chatId, chat, st); } catch { P = null; }
+        if (!P || !P.rooms.has(`${map}|${room}`)) return 'The layout was not saved: that room is not on the floor plan.';
+    }
+    if (!mapBankLayoutSet(payload.chatId, world, map, room, payload.set, payload.added === true)) return 'The layout was not saved: nothing in it could be kept (a room needs a name and a size above 0).';
+    if (movesDrop(st, 'room', `${map}|${room}`)) {
+        await saveChatState(payload.chatId, st);
+        await ledgerSync(payload.chatId, 'hand');
+    }
+    return true;
+}
+
 async function fmMapbankEdit(payload) {
     if (!payload.chatId) return;
     await mapBankLoad();
@@ -954,8 +1055,33 @@ async function fmMapbankEdit(payload) {
     if (payload.op === 'forget' && typeof payload.key === 'string') await fmMapbankForget(payload, st);
     else if (payload.op === 'save') await fmMapbankSave(payload, st);
     else if (payload.op === 'clear') await fmMapbankClear(payload);
+    else if (payload.op === 'layout' || payload.op === 'layoutReset') {
+        // true: saved; a sentence: why a Save was refused (the status line says it, and the panel keeps the draft); false: nothing to do
+        const r = await fmMapbankLayout(payload, st);
+        if (typeof r === 'string') setStatus(payload.chatId, 'error', r);
+        else if (!r) return;
+    }
     else return;
     await pushState(payload.chatId);
+}
+
+/** A change by hand to the drawn map: a stage, a later place, a moved place, the own picture and its pins (081). */
+async function fmMapEdit(payload) {
+    if (!payload.chatId) return;
+    await mapBankLoad();
+    const r = await mapEdit(payload.chatId, await chatApi.getMessages(payload.chatId), await getChatState(payload.chatId), payload);
+    if (typeof r === 'string') setStatus(payload.chatId, 'error', r);
+    await pushState(payload.chatId);
+}
+
+/** The own picture of a map, sent when the panel asks for it: it is too big for every state. */
+async function fmMapPicture(payload) {
+    if (!payload.chatId) return;
+    await mapBankLoad();
+    const g = mapGround(payload.chatId, await chatApi.getMessages(payload.chatId));
+    const at = g && g.places.version === payload.version ? [...g.places.ix].find(([, i]) => i === payload.map) : null;        // [the place, its number for the panel]
+    const pic = at ? await mapPictureRead(payload.chatId, g, at[0]) : null;
+    toFrontend({ type: 'map_picture', chatId: payload.chatId, map: payload.map ?? null, at: pic ? pic.at : null, data: pic ? pic.data : null });
 }
 
 // ── the chronicle ──
@@ -1019,6 +1145,7 @@ async function fmChronicleSync(payload) {
 
 async function fmPocket(payload) {
     if (!payload.chatId) return;
+    const chat = await chatApi.getMessages(payload.chatId);            // read before the state, so a save that lands in between is never overwritten
     const st = await getChatState(payload.chatId);
     if (!isPlainObject(st.pockets)) st.pockets = { added: [], removed: [] };
     const pk = st.pockets;
@@ -1026,10 +1153,18 @@ async function fmPocket(payload) {
     const name = String(payload.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
     const key = lockKey(payload.key || name);
     const keyOf = (x) => (typeof x === 'string' ? x : x && x.key);
-    if (payload.op === 'add' && name) { pk.removed = pk.removed.filter(x => keyOf(x) !== key); if (!pk.added.some(n => lockKey(n) === key)) pk.added.push(name); }
+    const addedKey = (x) => lockKey(typeof x === 'string' ? x : x && x.name);          // an add is its name (before 4C) or { name, after, swipeId }
+    if (payload.op === 'add' && name) {
+        pk.removed = pk.removed.filter(x => keyOf(x) !== key);
+        // 4C (Q87-1b): an item you add belongs to the reply and swipe it was added after, as a removal does (H2S-14): a swipe of that reply takes it
+        // away, a delete too. Kept per anchor: adding it again on another swipe is another add; the same item on the same swipe is not added twice.
+        const a = ledgerAnchor(chat);
+        const here = (x) => typeof x === 'string' || (!!a && isPlainObject(x) && x.after === a.msgId && x.swipeId === a.swipeId);
+        if (!pk.added.some(x => addedKey(x) === key && here(x))) pk.added.push(a ? { name, after: a.msgId, swipeId: a.swipeId } : name);
+    }
     else if (payload.op === 'remove' && key) {
-        const rs = youReadings(await chatApi.getMessages(payload.chatId));
-        pk.added = pk.added.filter(n => lockKey(n) !== key);
+        const rs = youReadings(chat);
+        pk.added = pk.added.filter(n => addedKey(n) !== key);
         pk.removed = pk.removed.filter(x => keyOf(x) !== key);
         // H2S-14: the removal belongs to the swipe of the reply it was made after, like every hand mark
         pk.removed.push({ key, after: rs.length ? rs[rs.length - 1].msgId : null, ...(rs.length ? { swipeId: rs[rs.length - 1].swipeId } : {}) });
@@ -1112,7 +1247,7 @@ async function fmDndSet(payload) {
 async function fmEncounterStart(payload) {
     if (payload.chatId && payload.system !== 'narrative' && settings.dnd && settings.dnd.enabled === false) {
         setStatus(payload.chatId, 'info', 'Turn-based fights run D&D rules, and D&D is switched off. Turn it on in Settings \u2192 D&D.');
-        await pushState(payload.chatId);
+        await encounterRefused(payload.chatId);
         return;
     }
     if (payload.chatId) await encounterStart(payload.chatId, payload.narrative, payload.framing, payload.system);
@@ -1145,7 +1280,7 @@ spindle.onFrontendMessage(async (payload, userId) => {
     if (!settings.enabled && ACTIVE_ACTIONS.has(payload.type)) {
         if (payload.chatId) {
             setStatus(payload.chatId, 'info', 'RPG Companion is switched off. Turn it back on in Settings → General.');
-            await pushState(payload.chatId);
+            await (FIGHT_WAITS.test(payload.type) ? encounterRefused : pushState)(payload.chatId);
         }
         return;
     }
@@ -1170,6 +1305,7 @@ spindle.onFrontendMessage(async (payload, userId) => {
             case 'encounter_history': await fmEncounterHistory(payload); break;
             case 'hud_pin': await fmHudPin(payload); break;
             case 'hud_restore': await fmHudRestore(payload); break;
+            case 'hud_edit': await fmHudEdit(payload); break;
             case 'hud_insert': await fmHudInsert(payload); break;
             case 'diagnostics': await fmDiagnostics(payload); break;
             case 'quest_focus': await fmQuestFocus(payload); break;
@@ -1202,6 +1338,8 @@ spindle.onFrontendMessage(async (payload, userId) => {
                 break;
             case 'clear_avatar': await fmClearAvatar(payload); break;
             case 'dismiss_song': await fmDismissSong(payload); break;
+            case 'move': await fmMove(payload); break;
+            case 'warn_dismiss': await fmWarnDismiss(payload); break;
             case 'encounter_get':
                 if (payload.chatId) await pushEncounter(payload.chatId);
                 break;
@@ -1234,6 +1372,8 @@ spindle.onFrontendMessage(async (payload, userId) => {
             case 'arc_fix': await fmArcFix(payload); break;
             case 'mapbank_view': await fmMapbankView(payload); break;
             case 'mapbank_edit': await fmMapbankEdit(payload); break;
+            case 'map_edit': await fmMapEdit(payload); break;
+            case 'map_picture': await fmMapPicture(payload); break;
             case 'chronicle_get': await fmChronicleGet(payload); break;
             case 'chronicle_edit': await fmChronicleEdit(payload); break;
             case 'chronicle_sync': await fmChronicleSync(payload); break;
@@ -1243,6 +1383,12 @@ spindle.onFrontendMessage(async (payload, userId) => {
             case 'hitogami_mark': await fmHitogamiMark(payload); break;
             case 'knowledge_edit': await fmKnowledgeEdit(payload); break;
             case 'dnd_set': await fmDndSet(payload); break;
+            case 'living_edit': await fmLivingEdit(payload); break;
+            case 'forge_start': await fmForgeStart(payload); break;
+            case 'forge_edit': await fmForgeEdit(payload); break;
+            case 'power_forge_start': await fmPowerForgeStart(payload); break;
+            case 'power_forge_edit': await fmPowerForgeEdit(payload); break;
+            case 'perch_ask': await fmPerchAsk(payload); break;
 
             case 'encounter_start': await fmEncounterStart(payload); break;
             case 'encounter_action':
@@ -1268,6 +1414,8 @@ spindle.onFrontendMessage(async (payload, userId) => {
         }
         // A failed save was already toasted; refresh the panel so it shows what is really stored (STA-7)
         if (e && e.rpgcStorage && payload.chatId) { try { await pushState(payload.chatId); } catch { /* the panel keeps what it has */ } }
+        // whatever went wrong before the fight itself took over: the window that waits hears of it
+        if (payload.chatId && FIGHT_WAITS.test(payload.type)) { try { await pushEncounter(payload.chatId); } catch { /* the chat is gone */ } }
     }
 });
 

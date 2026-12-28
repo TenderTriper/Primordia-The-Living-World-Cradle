@@ -8,7 +8,9 @@
 const CHAR_STATE_HEAD = '[RPG Companion — people]';
 const CHAR_FIELDS = { role: 80, look: 220, voice: 160, persona: 140, secret: 140 };
 const CHAR_FACT_RE = /^[ \t>*-]*\**(Age|Gender|Sex|Pronouns|Occupation|Role|Class|Year|Race|Species|Height|Affiliation|House|Title|Rank|Birthday|Nationality|Status)\**[ \t]*:[ \t]*\**[ \t]*(.+)$/i;
+const CHAR_RACE_RE = /^[ \t>*-]*\**(?:Species[ \t]*\/[ \t]*Race|Race[ \t]*\/[ \t]*Species|Race|Species)\**[ \t]*:[ \t]*\**[ \t]*(.+)$/i;
 const CHAR_SECTIONS = ['SEALED KNOWLEDGE', 'DAY ONE GATE', 'ARC EVOLUTION', 'LEARNED WORDS', 'GROWING UP', 'DEFAULT PATH', 'SIGNATURE TELL', 'SPEECH STYLE', 'ABILITIES', 'SPELLBOOK', 'VESSEL'];
+const CHAR_BASIC_RE = /^[ \t>*#-]*\[BASIC INFO\]/im;
 const charCardCache = new Map();      // chatId -> { sig, cards }
 
 function charCfg(cfg) {
@@ -19,17 +21,17 @@ function charCfg(cfg) {
 /** One lorebook entry as a character card: its name, its aliases, the facts and sections it carries. */
 function charParseCard(entry) {
     const content = String((entry && entry.content) || '');
-    const bi = content.search(/^[ \t>*#-]*\[BASIC INFO\]/im);
+    const bi = content.search(CHAR_BASIC_RE);
     const gated = /gated progression/i.test(content);
     if (bi < 0 && !gated) return null;
     const head = content.slice(Math.max(0, bi), Math.max(0, bi) + 1800);
-    const nm = (bi >= 0 ? head : content.slice(0, 1800)).match(/^[ \t]*Name[ \t]*:[ \t]*([^\n]+)$/m);
+    const own = String(loreWritten(entry).content), nm = own.slice(Math.max(0, own.search(CHAR_BASIC_RE))).slice(0, 1800).match(/^[ \t]*Name[ \t]*:[ \t]*([^\n]+)$/m);
     const tidy = (s) => String(s || '').replace(/\([^)]*\)/g, ' ').replace(/[*_`"“”]+/g, '').replace(/\s+/g, ' ').trim();
-    let name = tidy(nm ? nm[1] : '');
-    if (!name || name.length > 60) name = tidy(entry.name || entry.comment || (entry.key || [])[0] || '');
+    const { name, raw } = loreCardName(entry, nm ? nm[1] : '', tidy);      // the name alone, as on a gated card (task 75)
     const key = gateKey(name);
     if (!name || !key) return null;
     const facts = [];
+    let race = null;
     const headLines = bi >= 0 ? head.split('\n').slice(1, 40) : [];
     for (let li = 0; li < headLines.length; li++) {
         let raw = headLines[li];
@@ -39,6 +41,9 @@ function charParseCard(entry) {
             const below = headLines.slice(li + 1, li + 5).map(x => x.match(/^[ \t]*[-*•]\s*[^\n]*?\b(?:chronological|physical|actual|real|true|body)\b[^\n\d]*?(\d{1,3})\b/i)).find(Boolean);
             if (below) raw = `Age: ${below[1]} (${raw.replace(/^[^:]*:\s*/, '').replace(/[.*]+$/, '').trim() || 'see the card'})`;
         }
+        // H2B-31: the race, kept on the card apart from the facts shown (a Race, Species, Species/Race or Race/Species line; the first one stands)
+        const rm = race === null ? raw.match(CHAR_RACE_RE) : null;
+        if (rm) race = gateClip(rm[1].replace(/[*_`]+/g, ''), 60) || null;
         const m = raw.match(CHAR_FACT_RE);
         if (m && facts.length < 5 && !facts.some(f => f.label.toLowerCase() === m[1].toLowerCase())) facts.push({ label: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), value: gateClip(m[2].replace(/[*_`]+/g, ''), 60) });
     }
@@ -46,17 +51,20 @@ function charParseCard(entry) {
     // the opening gate goes by other names too: [YEAR ONE GATE — …] (Arisu), [APRIL GATE — …] (Tsubasa)
     for (const m of content.matchAll(/^[ \t>*#-]*\[([A-Z][A-Z /'’—–-]{2,60})\]/gm)) { const s = CHAR_SECTIONS.find(k => m[1].startsWith(k)) || (/^[A-Z ]{0,30}\bGATE\b/.test(m[1]) && !/PROGRESSION|GATED/.test(m[1]) ? 'DAY ONE GATE' : null); if (s && !sections.includes(s)) sections.push(s); }
     const block = gated ? (content.match(GATE_HEAD_RE) || [])[1] || null : null;
-    return { key, name, aliases: [...new Set([name, ...(Array.isArray(entry.key) ? entry.key : [])].map(gateKey).filter(k => k && k.length <= 48 && !/[\\/^$|]/.test(k)))], entryId: String(entry.id || ''),
-        facts, sections, tags: gatePhaseTags(content), gated, block: block ? block.trim() : null };
+    const written = (list) => [...new Set(list.map(gateKey).filter(k => k && k.length <= 48 && !/[\\/^$|]/.test(k)))];
+    // `names`: what the card calls them; `aliases` adds the entry's trigger keys, which the family takes as hints only
+    return { key, name, names: written([name, raw]), aliases: written([name, raw, ...(Array.isArray(entry.key) ? entry.key : [])]), entryId: String(entry.id || ''),
+        facts, race, sections, tags: gatePhaseTags(content), gated, block: block ? block.trim() : null };
 }
 
 /** The chat's lorebook pool with a signature (entry count and total size) that changes when a lorebook does; null when it is empty. */
+const lorePoolHashes = new WeakMap();   // a pool -> a hash of all its entries say (an edit of the same length counts too)
 function lorePoolView(chatId) {
     const p = chatId ? lorePool.get(chatId) : null;
     if (!p || !Array.isArray(p.entries) || !p.entries.length) return null;
-    let size = 0;
-    for (const e of p.entries) size += (e.content || '').length;
-    return { p, sig: `${p.entries.length}:${size}` };
+    let h = lorePoolHashes.get(p);
+    if (h === undefined) lorePoolHashes.set(p, h = relHash(JSON.stringify(p.entries.map(e => [e.id, e.comment, e.name, e.key, e.content]))));
+    return { p, sig: `${p.entries.length}:${h}` };
 }
 
 /** Every character card in the chat's lorebooks. */
@@ -71,7 +79,10 @@ function charCards(chatId) {
         if (!e || typeof e.content !== 'string' || e.content.length < 200 || !/\[BASIC INFO\]|gated progression/i.test(e.content)) continue;
         let card = null;
         try { card = charParseCard(e); } catch (err) { logW(`[RPG Companion HMS] Could not read a character card: ${err?.message || err}`); }
-        if (card && !cards.some(x => x.key === card.key)) cards.push(card);
+        const had = card && cards.find(x => x.key === card.key);
+        // a second entry of the same person adds only its age lines: an age it alone gives is still theirs (the guard reads them)
+        if (had) had.moreAges = [...(had.moreAges || []), ...card.facts.filter(f => f.label === 'Age')];
+        else if (card) cards.push(card);
     }
     charCardCache.set(chatId, { sig, cards });
     while (charCardCache.size > LORE_POOL_MAX_CHATS) charCardCache.delete(charCardCache.keys().next().value);
@@ -89,7 +100,7 @@ function charProfilesNormalize(list) {
         for (const [f, max] of Object.entries(CHAR_FIELDS)) r[f] = partyText(e[f], max);
         if (!r.look && !r.voice && !r.persona && !r.role) continue;
         out.push(r);
-        if (out.length >= 4) break;
+        if (out.length >= Math.max(4, limitOf('hmsSystems.characters.askMax'))) break;      // the reader keeps at least what was asked, and never fewer than 4
     }
     return out;
 }
@@ -99,7 +110,7 @@ function charProfilesNormalize(list) {
  * a later report only fills what was left empty, and the player's own edits come last.
  */
 function charFold(chatId, chat, st, opt = {}) {
-    const cards = charCards(chatId);
+    const cards = opt.cards || charCards(chatId);
     const you = simYouKeys(opt.userName || null);
     const profiles = new Map();
     const rep = opt.rep || simReplies(chat, opt.excludeId || null);
@@ -141,18 +152,18 @@ function charAround(fold, chat) {
 
 /** Who has neither a card nor a profile yet. */
 function charNeed(fold, chat) {
-    return charAround(fold, chat).filter(n => !gateCardFor(fold.cards, n) && !fold.profiles.has(gateKey(n))).slice(0, 3);
+    return charAround(fold, chat).filter(n => !gateCardFor(fold.cards, n) && !fold.profiles.has(gateKey(n))).slice(0, limitOf('hmsSystems.characters.askMax'));
 }
 
-function charRequest(fold, chat, userName) {
+/** Prompt 1 (P2): `json` and `rules` are the side-panel rules, `lines` who needs a profile now; with `opt.keep` (asked before: option C) the rules stay when nobody does. */
+function charRequest(fold, chat, userName, opt = {}) {
     if (!charCfg().profiles || !fold) return null;
-    const need = charNeed(fold, chat);
-    if (!need.length) return null;            // asked only while someone around has neither a card nor a profile
-    const known = [...fold.profiles.values()].map(p => p.name).slice(-20);
     const json = '"profiles": [{"name": "…", "role": "who they are here", "look": "face | hair | eyes | build | marks | one worn thing", "voice": "how they talk, and one phrase of theirs", "persona": "lead trait | counter trait | in company | what annoys them", "secret": "one small true thing they keep to themselves"}]';
-    let rules = `"profiles": a short, lasting profile for a person of this story who has no character card and no profile yet: now ${need.join(', ')}, and anyone else new in this reply who will matter again. Write it once, from what the story showed and in keeping with the world; it is kept and handed back so they stay the same person. Never for ${userName || 'the player'}, never for someone who has a character card (the card is their profile), never twice. [] when nobody needs one.`;
-    if (known.length) rules += ` Already kept: ${known.join(', ')}.`;
-    return { json, rules };
+    const rules = `"profiles": a short, lasting profile for each person the request names, and for anyone new in this reply who will matter again and has no character card and no profile. Write it once, from what the story showed; it is handed back so they stay the same person. Never for ${userName || 'the player'}, never for someone with a card, never twice.`;
+    const need = charNeed(fold, chat);
+    if (!need.length) return opt.keep ? { json, rules, lines: [], asked: false } : null;            // asked only while someone around has neither a card nor a profile
+    const known = [...fold.profiles.values()].map(p => p.name).slice(-20);
+    return { json, rules, lines: [`Profiles wanted now: ${need.join(', ')}.${known.length ? ` Already kept: ${known.join(', ')}.` : ''}`], asked: true };
 }
 
 /** Handed back before a reply: the people around who have no card, as the story first drew them. */
@@ -160,10 +171,43 @@ function charStateText(fold, chat, userName) {
     if (!fold || !fold.profiles.size || !charCfg().tell) return '';
     const around = new Set(charAround(fold, chat).map(gateKey));
     const recent = ` ${String((chat || []).slice(-3).map(m => textOf(m.content)).join('\n')).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}'’]+/gu, ' ')} `;
-    const pick = [...fold.profiles.values()].filter(p => around.has(p.key) || recent.includes(` ${p.key} `) || gateWords(p.key).some(w => w.length >= 4 && recent.includes(` ${w} `))).slice(0, 6);
+    const pick = [...fold.profiles.values()].filter(p => around.has(p.key) || recent.includes(` ${p.key} `) || gateWords(p.key).some(w => w.length >= 4 && recent.includes(` ${w} `))).slice(0, limitOf('hmsSystems.characters.tellMax'));
     if (!pick.length) return '';
     const line = (p) => `• ${p.name}${p.role ? ` (${p.role})` : ''} — ${[p.look ? `looks: ${p.look}` : null, p.voice ? `voice: ${p.voice}` : null, p.persona ? `manner: ${p.persona}` : null, p.secret ? `keeps to themselves: ${p.secret}` : null].filter(Boolean).join('; ')}.`;
     return `${CHAR_STATE_HEAD}\nPeople of this story who have no character card, as the story first drew them, kept by the extension. Keep each the same person: same look, voice and manner. It is memory, not a rule; what they keep to themselves is for you, never for the page unless they choose to say it.\n${pick.map(line).join('\n')}`;
+}
+
+/**
+ * Design 3 (C1): in how many story replies each person appeared: named in the reply's characters, relations, minds or profiles (the lists
+ * charAround reads), by the same name key. `names`: the person's name keys. Counted over every reply the player saw (rep.all), not only the live line.
+ */
+function charSeen(fold, names) {
+    const mine = new Set(names);
+    let n = 0;
+    for (const e of fold.rep.all) {
+        const hit = ['characters', 'relations', 'minds', 'profiles'].some(k => (Array.isArray(e.d[k]) ? e.d[k] : []).some(x => x && x.name && mine.has(gateKey(x.name))));
+        if (hit) n++;
+    }
+    return n;
+}
+/**
+ * Design 3 (C1): does any lorebook entry of the chat's books name this person? Its title, comment or a keyword, by name key, or when every
+ * word of the person's name is in it ("Rem" in "Rem", "Captain Rex" only in an entry that has both words: an entry "Captain" names no one else).
+ * null when the books are not read yet. The book the Character Forge wrote for this chat does not count: those entries are its own cards.
+ */
+function charLoreEntry(chatId, name) { return lorePoolView(chatId) ? !!charLoreFind(chatId, name) : null; }
+/** The entry charLoreEntry speaks of, or null. */
+function charLoreFind(chatId, name) {
+    const k = gateKey(name);
+    if (!k) return null;
+    const mine = gateWords(k), forged = forgeBookId(chatId);
+    return getLorePool(chatId).find(e => !(forged && e.book === forged) && [e.name, e.comment, ...(e.key || [])].some(t => {
+        const a = gateKey(t);
+        if (!a) return false;
+        if (a === k) return true;
+        const w = gateWords(a);
+        return mine.length > 0 && mine.every(x => w.includes(x));
+    })) || null;
 }
 
 /** The panel: every card in the books and every profile the story wrote. */
@@ -172,11 +216,19 @@ function charPanel(chatId, chat, st, userName = null, rep = null) {
     if (!fold.cards.length && !fold.profiles.size) return null;
     const around = new Set(charAround(fold, chat).map(gateKey));
     const people = [];
-    for (const c of fold.cards) people.push({ key: c.key, name: c.name, names: c.aliases, carded: true, facts: c.facts, sections: c.sections, tags: c.tags, gated: c.gated, block: c.block, profile: null });
-    for (const p of fold.profiles.values()) people.push({ key: p.key, name: p.name, names: [p.key], carded: false, present: around.has(p.key),
+    for (const c of fold.cards) people.push({ key: c.key, name: c.name, names: c.aliases, carded: true, facts: c.facts, sections: c.sections, tags: c.tags, gated: c.gated, block: c.block, profile: null, seen: charSeen(fold, c.aliases) });
+    for (const p of fold.profiles.values()) people.push({ key: p.key, name: p.name, names: [p.key], carded: false, present: around.has(p.key), seen: charSeen(fold, [p.key]),
         profile: { role: p.role || null, look: p.look || null, voice: p.voice || null, persona: p.persona || null, secret: p.secret || null, byYou: !!p.byYou } });
     return { cards: fold.cards.length, profiles: fold.profiles.size, need: charCfg().profiles ? charNeed(fold, chat) : [], people, cfg: charCfg() };
 }
+
+// Design 3 (4C/C, C1): people the story keeps a profile of, seen in two or more replies, with no lorebook entry of any kind: one folded info note in the
+// People card, a Dismiss each (hms.warn.people). A person seen once may be a passer-by; the note waits for the second reply.
+warnList('people', ({ chatId, hms }) => {
+    const C = hms && hms.chars;
+    if (!C || !Array.isArray(C.people)) return [];
+    return C.people.filter(p => !p.carded && p.seen >= 2 && charLoreEntry(chatId, p.name) === false).map(p => ({ key: p.key, name: p.name, seen: p.seen }));
+});
 
 /** The player's hand on a profile: change a field, forget it (the story writes a new one), undo. */
 async function charEdit(chatId, p) {
@@ -382,7 +434,7 @@ const SPELL_SCALES = ['Base', 'El', 'Ul', 'Al'];
 const SPELL_GATE_CAP = { F: 0, E: 0, D: 1, C: 1, B: 2, A: 2, S: 3, SS: 3 };       // only when the Gate table itself names no scale
 const SPELL_PROGRESS = ['none', 'some', 'close', 'learned'];
 const SPELL_MAX = 1600;                        // Overlord's traditions alone list well over a thousand
-const SPELL_LABEL_RE = /^[ \t>*-]*\**(School|Element|Affinity|Type|Branch|System|Rank|Tier|Scale|Class|Grade|Level|Effect|Description|What it does|Chant|Incantation|Aria|Cost|Mana|Requires|Parts|Components|Melded from|Combines|Combination|Status|Category|Notes?)\**[ \t]*:[ \t]*\**[ \t]*(.*)$/i;
+const SPELL_LABEL_RE = /^[ \t>*-]*\**(School|Tradition|Element|Affinity|Type|Branch|System|Rank|Tier|Scale|Class|Grade|Level|Effect|Description|What it does|Chant|Incantation|Aria|Cost|Mana|Requires|Parts|Components|Melded from|Combines|Combination|Status|Category|Notes?)\**[ \t]*:[ \t]*\**[ \t]*(.*)$/i;
 const spellCatCache = new Map();      // chatId -> { sig, cat }
 
 function spellCfg(cfg) {
@@ -395,6 +447,8 @@ function spellRank(text) {
     const s = String(text || '');
     let m = s.match(/\b(Elementary|Beginner|Intermediate|Advanced|Saint|King|Emperor|God)\b/i);
     if (m) { const step = MT_ABBR[m[1].toLowerCase()]; return { label: MT_MAGIC[step], ladder: 'mt', step }; }
+    m = s.match(/^\s*(Life|Tactical|Strategic|Innermost)(?:\s+Rank)?\s*$/i);       // Tensura's ranks that no other ladder has
+    if (m) { const step = tsStep(m[1]); return { label: TS_MAGIC[step] === 'Forbidden' ? 'Innermost' : TS_MAGIC[step], ladder: 'ts', step }; }
     m = s.match(/\b(Base|El|Ul|Al)\b/);                         // case matters: these are words elsewhere
     if (m) return { label: m[1], ladder: 'rz', step: SPELL_SCALES.indexOf(m[1]) };
     if (/\bSuper[- ]?Tier\b/i.test(s)) return { label: 'Super-Tier', ladder: 'tier', step: 11 };
@@ -405,6 +459,13 @@ function spellRank(text) {
     const label = s.replace(/[*_`]+/g, '').replace(/[\s.]+$/, '').trim().slice(0, 30);
     return { label: label || null, ladder: null, step: null };
 }
+/** Where a rank stands on Tensura's ladder (Life to Forbidden, or Innermost), or null. */
+function tsStep(rank) {
+    const w = (String(rank || '').match(/\b(Life|Elementary|Intermediate|Advanced|Tactical|Strategic|Forbidden|Innermost)\b/i) || [])[1];
+    return !w ? null : /^innermost$/i.test(w) ? 6 : TS_MAGIC.findIndex(x => x.toLowerCase() === w.toLowerCase());
+}
+/** A Tensura school by family and name: Aspectual (Earth) and Elemental (Earth) are two schools. */
+const tsSchoolKey = (family, school) => lockKey(`${family || ''} ${school || ''}`.replace(/\s+/g, ' ').trim());
 /** Unique, forbidden, lost: outside the ladder, whatever your rank. */
 function spellSpecial(text) {
     const m = String(text || '').match(/\b(unique|inherent|forbidden|lost|ancient|sealed|secret art|original|special)\b/i);
@@ -453,7 +514,7 @@ function spellFields(body) {
 function spellMake(name, f, src) {
     const rkText = f.rank || f.tier || f.scale || f.class || f.grade || f.level || '';
     const rk = spellRank(rkText);
-    const school = f.school || f.element || f.affinity || f.branch || f.system || f.type || null;
+    const school = f.school || f.element || f.affinity || f.branch || f.system || f.tradition || f.type || null;
     const partsText = f['melded from'] || f.parts || f.components || f.combines || f.combination || null;
     const melded = /\b(meld|combin|fusion|compound|weav)/i.test(`${school || ''} ${f.type || ''} ${f.category || ''}`);
     const parts = partsText || (melded && f.requires && /[+&]|\band\b/i.test(f.requires) ? f.requires : null);
@@ -490,11 +551,11 @@ function spellParseEntry(e, put) {
     if (tm && tm.index < 60) {
         const after = text.slice(tm.index + tm[0].length);
         const head = after.split('\n').slice(0, 8).join('\n');
-        if (/^[ \t*]*(School|Element)\**[ \t]*:/im.test(head) && /^[ \t*]*(Tier|Rank|Class|Grade|Level)\**[ \t]*:/im.test(head)) {
+        if (/^[ \t*]*(School|Tradition|Element)\**[ \t]*:/im.test(head) && /^[ \t*]*(Tier|Rank|Class|Grade|Level)\**[ \t]*:/im.test(head)) {
             const f = spellFields(after);
             const name = tm[1].replace(/\s*\[[^\]]*\]\s*$/g, '').replace(/\*+/g, '').trim();
             const sp = spellMake(name, f, 'entry');
-            const sf = spellSchoolFrom(f.school || f.element || '');
+            const sf = spellSchoolFrom(f.school || f.element || f.tradition || '');
             if (sf.school) { sp.school = sf.school; sp.system = sf.system; }
             if (/\b(forbidden|\bOl\b)/i.test(`${f.school || ''} ${f.tier || ''}`)) sp.special = 'forbidden'; // a Forbidden school wins over a stray "special" in the tier note
             const art = `${f.status || ''} ${f.type || ''}`.match(/spirit art(?:\s*\(([^)]+)\))?/i);
@@ -542,9 +603,9 @@ function spellParseEntry(e, put) {
             if ((m = l.match(/^#{1,4}\s*\**\s*(.+?)\s*\**\s*$/))) {
                 const hd = m[1].replace(/\s*\((?:fan-extension|level|lvl)[^)]*\)/gi, '').trim();
                 const parts = hd.split(/\s+[—–]\s+/);
-                const r = spellRank(parts[parts.length - 1]);
+                const ts = parts.length === 2 && TS_SCHOOL_RE.test(parts[0]) && tsStep(parts[1]) !== null, r = spellRank(parts[parts.length - 1]);
                 fan = /fan-extension/i.test(m[1]);
-                if (parts.length >= 2 && r.ladder && parts[parts.length - 1].length <= 24) { const sf = spellSchoolFrom(parts.slice(0, -1).join(' — ')); school = sf.school; system = sf.system || system; rk = r; continue; }
+                if (parts.length >= 2 && (ts || (r.ladder && r.ladder !== 'ts')) && parts[parts.length - 1].length <= 24) { const sf = spellSchoolFrom(parts.slice(0, -1).join(' — ')); school = sf.school; system = sf.system || system; rk = r; continue; }
                 if (parts.length === 1 && r.ladder && /\b(tier|rank|circle)\b/i.test(hd) && hd.length <= 24) { rk = r; continue; }
                 if (parts.length >= 2 && /spell list|\bspells$/i.test(parts[parts.length - 1])) { if (!school) { const sf = spellSchoolFrom(parts[0]); school = sf.school; system = sf.system || system; } rk = null; continue; }
                 rk = null;
@@ -626,7 +687,7 @@ function spellCatalog(chatId) {
         if (!have.parts.length && clean.parts.length) { have.parts = clean.parts; have.melded = true; }
     };
     for (const e of p.entries) {
-        if (!e || typeof e.content !== 'string' || !/\[SPELL\b|Core Definition|\][ \t]*:|spell|grimoire|^[ \t]*#{1,4}[^\n]*\b(?:Tier|Rank|Circle)\b|^[ \t]*\**System:|^[ \t]*\**(?:Tier|School)\**[ \t]*:/im.test(e.content)) continue;
+        if (!e || typeof e.content !== 'string' || !/\[SPELL\b|Core Definition|\][ \t]*:|spell|grimoire|^[ \t]*#{1,4}[^\n]*\b(?:Tier|Rank|Circle)\b|^[ \t]*#{1,4}[^\n]*[—–][ \t]*(?:Life|Elementary|Intermediate|Advanced|Tactical|Strategic|Forbidden|Innermost)[ \t]*$|^[ \t]*\**System:|^[ \t]*\**(?:Tier|School|Tradition)\**[ \t]*:/im.test(e.content)) continue;
         try { spellParseEntry(e, put); } catch (err) { logW(`[RPG Companion HMS] Could not read a spell entry: ${err?.message || err}`); }
     }
     // the older Master Spell Index: names by school and rank

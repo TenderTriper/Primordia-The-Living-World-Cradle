@@ -40,7 +40,26 @@ function gateKey(v) {
     return String(v ?? '').normalize('NFD').replace(/\p{M}+/gu, '').replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}'’ -]+/gu, ' ')
         .replace(/\s+/g, ' ').trim().toLowerCase().replace(/^(the|a|an)\s+/, '');
 }
-const gateWords = (k) => String(k || '').split(/[\s-]+/).filter(w => w.length >= 3);
+const gateWords = (k) => String(k || '').split(/[\s-]+/).filter(nameWord);
+
+/**
+ * The name a lorebook card gives a person (gated cards and character cards alike): from its "Name:" line (`line`), else the
+ * entry's title, else its first keyword; `tidy` is the reader's own clean-up. Only the name is kept, not a [book tag] ("[rezero
+ * Characters 8] Eva", the title of an entry with no Name: line), a note after a spaced dash ("Beatrice — Betty in her own
+ * mouth, always") or a {{macro}} ("Satella — Tella to {{user}}."): the panel showed those as the person's name and a mention of
+ * "characters" counted as a mention of Eva (task 75). `raw` is the name as it was read before: replies written since then and
+ * the player's saved gate choices carry it, so the card keeps it as one of its names. Both are read from the entry as it is written (loreWritten).
+ */
+function loreCardName(entry, line, tidy) {
+    const e = loreWritten(entry) || {};
+    const clean = (s) => tidy(s).replace(/\{\{[^{}]*\}\}/g, ' ').replace(/\[[^\]\n]*\]/g, ' ').replace(/\s+/g, ' ').trim()
+        .split(/\s+(?:[—–]+|-{1,2})\s+/)[0].replace(/[\s.,;:!?]+$/, '').trim();
+    let raw = tidy(line);
+    if (!raw || raw.length > 60) raw = tidy(e.name || e.comment || (e.key || [])[0] || '');
+    const own = clean(line);
+    const name = (own.length <= 60 ? own : '') || clean(e.name || e.comment || '') || clean((Array.isArray(e.key) ? e.key : [])[0] || '');
+    return { name, raw };
+}
 function gateClip(s, n) {
     const t = String(s ?? '').replace(/\s+/g, ' ').trim();
     if (t.length <= n) return t;
@@ -250,15 +269,16 @@ function gateParseCard(entry) {
     if (!/gated progression/i.test(content)) return null;
     const b = gateParseBlock(content);
     if (!b) return null;
-    const nm = content.match(/^[ \t]*Name[ \t]*:[ \t]*([^\n]+)$/m);
+    const nm = loreWritten(entry).content.match(/^[ \t]*Name[ \t]*:[ \t]*([^\n]+)$/m);
     const tidy = (s) => String(s || '').replace(/\([^)]*\)/g, ' ').replace(/[*_`"“”]+/g, '').replace(/\s*[—–-]+\s*(gated progression|arc evolution).*$/i, '').replace(/\s+/g, ' ').trim();
-    let name = tidy(nm ? nm[1] : '');
-    if (!name || name.length > 60) name = tidy(entry.name || entry.comment || (entry.key || [])[0] || '');
+    const { name, raw } = loreCardName(entry, nm ? nm[1] : '', tidy);
     if (!name) return null;
     const key = gateKey(name);
     if (!key) return null;
-    const aliases = [...new Set([name, ...(Array.isArray(entry.key) ? entry.key : [])].map(gateKey).filter(k => k && k.length <= 48 && !/[\\/^$|]/.test(k)))];
-    return { key, name, aliases, entryId: String(entry.id || ''), tags: gatePhaseTags(content), ...b };
+    const aliases = [...new Set([name, raw, ...(Array.isArray(entry.key) ? entry.key : [])].map(gateKey).filter(k => k && k.length <= 48 && !/[\\/^$|]/.test(k)))];
+    // `was`: the key the card had before task 75, which the player's saved Accept and Dismiss choices name
+    const was = gateKey(raw);
+    return { key, name, aliases, was: was && was !== key ? was : null, entryId: String(entry.id || ''), tags: gatePhaseTags(content), ...b };
 }
 
 /** Every gated card the chat's lorebooks hold. Read once per entry, then kept. */
@@ -426,9 +446,10 @@ function gateApplyReport(res, r, e, turn, o) {
     const ph = gatePhaseOf(card, r.to);
     if (!ph) return;
     const t = res.tracks.get(card.key);
-    const ref = `${e.msg.id}:${e.msg.swipe_id ?? 0}:${card.key}:${ph.id}`;
-    if (o.dismiss.has(ref)) return;
-    const yes = o.accept.has(ref);
+    const refFor = (key) => `${e.msg.id}:${e.msg.swipe_id ?? 0}:${key}:${ph.id}`;
+    const ref = refFor(card.key), old = card.was ? refFor(card.was) : null;     // old: a choice saved under the card's earlier name
+    if (o.dismiss.has(ref) || (old && o.dismiss.has(old))) return;
+    const yes = o.accept.has(ref) || !!(old && o.accept.has(old));
     const ix = (id) => card.order.get(id) ?? -1;
     const wk = r.with ? ((o.you.has(lockKey(r.with)) || o.you.has(gateKey(r.with))) ? SIM_YOU : r.with) : null;
     const base = { ref, msgId: e.msg.id, turn, clock: e.clock, with: wk, why: r.why || null };
@@ -458,6 +479,7 @@ function gateFold(chatId, chat, st, opt = {}) {
     for (const c of cards) tracks.set(c.key, { card: c, fired: new Map(), cur: '0', log: [], pending: [], lastFireMsg: null });
     const res = { cards, tracks, turn: -1, undone: 0, rep: null, cfg };
     if (!cards.length) return res;
+    res.know = () => (res.K = res.K || relKnow(chat, st || {}, opt.excludeId || null));      // who is guarded, asked when it is shown or told
     const rep = opt.rep || simReplies(chat, opt.excludeId || null);
     res.rep = rep;
     res.undone = rep.undone.length;
@@ -487,19 +509,31 @@ function gateFold(chatId, chat, st, opt = {}) {
 const gateWith = (w, u) => (w === SIM_YOU ? (u ? `you (${u})` : 'you') : w || null);
 const gateAgo = (n) => (n <= 0 ? 'this reply' : `${n} repl${n === 1 ? 'y' : 'ies'} ago`);
 
-/** The gated characters the next reply is likely to include: in the latest reply, or named in the newest messages. */
-function gatePresent(res, chat) {
+/**
+ * The gated characters the latest reply reports, from its `lists`. By default the ones it has in the scene (its characters,
+ * minds and relations, less anyone it reports from somewhere else): the panel's "here". A name in the newest messages is a
+ * mention, not presence: it marked a card "here" on the panel (task 75), and only `gatePresent` counts it.
+ */
+const GATE_SCENE_LISTS = ['characters', 'minds', 'relations'];
+function gateInScene(res, chat, lists = GATE_SCENE_LISTS) {
     const out = new Set();
     if (!res || !res.cards.length) return out;
     const latest = res.rep && res.rep.live.length ? res.rep.live[res.rep.live.length - 1] : null;
     // a mind, relation or present line for someone the reply never shows does not put them in the scene
     let gone = new Map();
     try { gone = sceneAway(chat); } catch { gone = new Map(); }
-    if (latest) for (const k of ['characters', 'minds', 'relations', 'party', 'gates']) for (const x of (Array.isArray(latest.d[k]) ? latest.d[k] : [])) {
+    if (latest) for (const k of lists) for (const x of (Array.isArray(latest.d[k]) ? latest.d[k] : [])) {
         if (x && x.name && k !== 'party' && k !== 'gates' && gone.has(lockKey(x.name))) continue;
         const c = x && (x.name || x.who) ? gateCardFor(res.cards, x.name || x.who) : null;
         if (c) out.add(c.key);
     }
+    return out;
+}
+
+/** The gated characters the next reply is likely to include: in the latest reply, or named in the newest messages. */
+function gatePresent(res, chat) {
+    const out = gateInScene(res, chat, [...GATE_SCENE_LISTS, 'party', 'gates']);
+    if (!res || !res.cards.length) return out;
     const recent = ` ${String((chat || []).slice(-4).map(m => textOf(m.content)).join('\n')).normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^\p{L}\p{N}'’]+/gu, ' ')} `;
     const seen = new Map();          // a name word only counts when one card alone carries it
     for (const c of res.cards) for (const w of new Set(gateWords(c.key))) seen.set(w, (seen.get(w) || 0) + 1);
@@ -511,29 +545,54 @@ function gatePresent(res, chat) {
     return out;
 }
 
+/**
+ * What of a gate may be shown or told (Q97-16). Guarded: the card's person or you as relKnow has it, or the card's person and the one
+ * the phase fired `with`. Then a phase that reads romantic keeps its number and state only (`hot`), and a romantic `why` goes on any
+ * phase. The record and which phase fires are as they are.
+ */
+function gateVeil(K, who, ph, w = null, msgId = undefined) {
+    const guarded = !!K && (K.minor(who) || K.family(who) || K.you(msgId) || (!!w && K.pair(who, w === SIM_YOU ? 'you' : w, false, msgId)));
+    const hot = guarded && !!ph && [ph.name, ph.trigger, ph.scope].some(relHotText);
+    return { guarded, hot, why: (text) => (text && !(guarded && (hot || relHotText(text))) ? text : null) };
+}
+
 function gateTrackView(res, t, present, userName) {
-    const card = t.card;
+    const card = t.card, K = res.know();
+    const phaseOf = (id) => card.phases.find(p => p.id === id);
+    const veil = (ph, info) => gateVeil(K, card.name, ph, info && info.with, (info && info.msgId) || undefined);
+    const hot = new Set();               // the phases shown by number and state alone
     const phases = card.phases.map(p => {
         const f = t.fired.get(p.id) || null;
         const n = gateNeeds(t, p);
         const closed = !f && (card.forks || []).some(fk => fk.includes(p.id) && fk.some(id => id !== p.id && t.fired.has(id)));
         const state = p.id === t.cur ? 'now' : (f || p.id === '0') ? 'done' : closed ? 'closed' : n.ok ? 'open' : 'locked';
+        const v = veil(p, f);
+        if (v.hot) hot.add(p.id);
         return {
-            id: p.id, name: p.name, kinds: p.kinds, kindText: p.kinds.map(k => GATE_KIND_LABEL[k]).filter(Boolean).join(', '), state,
-            trigger: p.trigger, scope: p.scope,
+            id: p.id, name: v.hot ? '' : p.name, kinds: p.kinds, kindText: p.kinds.map(k => GATE_KIND_LABEL[k]).filter(Boolean).join(', '), state,
+            trigger: v.hot ? null : p.trigger, scope: v.hot ? null : p.scope,
             needs: state === 'locked' ? [...n.miss, ...(n.any.length ? [n.any.join(' or ')] : [])].join(' and ') : null,
-            ago: f ? Math.max(0, res.turn - f.turn) : null, with: f ? gateWith(f.with, null) : null, why: f ? f.why : null,
+            ago: f ? Math.max(0, res.turn - f.turn) : null, with: f && !v.hot ? gateWith(f.with, null) : null, why: f ? v.why(f.why) : null,
             auto: !!(f && f.auto), byYou: !!(f && f.byYou), forced: !!(f && f.forced)
         };
     });
     const cur = phases.find(p => p.id === t.cur) || phases[0];
     const nameOf = (id) => (card.phases.find(p => p.id === id) || {}).name || '';
+    /** A report or a step of the log: its phase's name, the reason and the one it was with, as they may be shown. */
+    const said = (id, info) => {
+        const v = veil(phaseOf(id), info);
+        return { name: v.hot ? '' : nameOf(id), why: v.why(info.why), with: v.hot ? null : gateWith(info.with, null) };
+    };
+    // a map or an anchor that reads romantic is not shown of somebody guarded
+    const guarded = veil(null, null).guarded || [...t.fired.values()].some(f => veil(null, f).guarded);
+    const open = (text) => (guarded && relHotText(text) ? null : text);
+    const map = card.map ? open(card.map.raw) : null;
     return {
-        key: card.key, name: card.name, names: card.aliases, block: card.block, tag: card.tag, anchor: card.anchor, hasMap: !!card.map, map: card.map ? card.map.raw : null,
+        key: card.key, name: card.name, names: card.aliases, block: card.block, tag: card.tag, anchor: open(card.anchor), hasMap: map !== null, map,
         present, moved: t.fired.size > 0, cur: { id: cur.id, name: cur.name, kindText: cur.kindText, ago: cur.ago, with: cur.with, why: cur.why, auto: cur.auto, byYou: cur.byYou },
-        phases, next: phases.filter(p => p.state === 'open' && !p.kinds.includes('permission')).map(p => ({ id: p.id, name: p.name, kindText: p.kindText })),
-        pending: t.pending.map(p => ({ ref: p.ref, type: p.type, to: p.to, toName: nameOf(p.to), reason: p.reason, why: p.why, with: gateWith(p.with, null), ago: Math.max(0, res.turn - p.turn) })),
-        log: t.log.slice(-6).reverse().map(l => ({ type: l.type, id: l.id, name: nameOf(l.id), ago: Math.max(0, res.turn - l.turn), with: gateWith(l.with, null), why: l.why || null, auto: !!l.auto, byYou: !!l.byYou }))
+        phases, next: phases.filter(p => p.state === 'open' && !p.kinds.includes('permission') && !hot.has(p.id)).map(p => ({ id: p.id, name: p.name, kindText: p.kindText })),
+        pending: t.pending.map(p => { const s = said(p.to, p); return { ref: p.ref, type: p.type, to: p.to, toName: s.name, reason: p.reason, why: s.why, with: s.with, ago: Math.max(0, res.turn - p.turn) }; }),
+        log: t.log.slice(-6).reverse().map(l => { const s = said(l.id, l); return { type: l.type, id: l.id, name: s.name, ago: Math.max(0, res.turn - l.turn), with: s.with, why: s.why, auto: !!l.auto, byYou: !!l.byYou }; })
     };
 }
 
@@ -542,29 +601,33 @@ function gatePanel(chatId, chat, st, userName = null, rep = null) {
     if (!cfg.on) return null;
     const res = gateFold(chatId, chat, st, { userName, rep });
     if (!res.cards.length) return { on: true, cfg, people: [], pending: 0, cards: 0, undone: 0 };
-    const present = gatePresent(res, chat);
+    const present = gateInScene(res, chat);       // "here" on the panel: in the scene, not only named (task 75)
     const people = [...res.tracks.values()].map(t => gateTrackView(res, t, present.has(t.card.key), userName));
     people.sort((a, b) => (b.pending.length - a.pending.length) || (Number(b.present) - Number(a.present)) || (Number(b.moved) - Number(a.moved)) || a.name.localeCompare(b.name));
     return { on: true, cfg, people, pending: people.reduce((n, p) => n + p.pending.length, 0), cards: res.cards.length, undone: res.undone };
 }
 
 function gateLine(res, t, userName, full) {
-    const card = t.card;
+    const card = t.card, K = res.know();
     const cur = card.phases.find(p => p.id === t.cur) || card.phases[0];
     const f = t.fired.get(t.cur) || null;
-    if (!full) return `${card.name} Phase ${cur.id} ${cur.name}`;
-    let s = `${card.name} — [${card.block}]: Phase ${cur.id}, ${cur.name}`;
+    const veil = (ph, info) => gateVeil(K, card.name, ph, info && info.with, (info && info.msgId) || undefined);
+    const v = veil(cur, f);
+    if (!full) return `${card.name} Phase ${cur.id}${v.hot ? '' : ` ${cur.name}`}`;
+    let s = `${card.name} — [${card.block}]: Phase ${cur.id}${v.hot ? '' : `, ${cur.name}`}`;
     if (f) {
         // an automatic step carries the event of the gate it followed
         const src = f.auto && f.after && t.fired.get(f.after) ? t.fired.get(f.after) : f;
-        const w = gateWith(src.with, userName);
+        const from = veil(card.phases.find(p => p.id === src.id), src), hot = v.hot || from.hot;
+        const w = hot ? null : gateWith(src.with, userName);
+        const why = src.why && !((v.guarded || from.guarded) && (hot || relHotText(src.why))) ? src.why : null;
         const how = f.byYou ? 'set by the player' : f.auto ? `followed Phase ${f.after || '?'} by itself, ${gateAgo(res.turn - f.turn)}` : `fired ${gateAgo(res.turn - f.turn)}`;
-        s += ` (${how}${w ? `, with ${w}` : ''}${src.why ? `: ${gateClip(src.why, 140)}` : ''})`;
+        s += ` (${how}${w ? `, with ${w}` : ''}${why ? `: ${gateClip(why, 140)}` : ''})`;
     } else s += ' (the card as written: no gate has fired)';
     const ix = (id) => card.order.get(id) ?? -1;
     const before = card.phases.filter(p => p.id !== '0' && p.id !== t.cur && t.fired.has(p.id) && !p.kinds.includes('permission')).map(p => p.id);
     if (before.length) s += `. Lived before it: ${before.join(', ')}`;
-    const open = card.phases.filter(p => p.id !== '0' && !t.fired.has(p.id) && !p.kinds.includes('permission') && gateNeeds(t, p).ok && !(card.forks || []).some(fk => fk.includes(p.id) && fk.some(id => id !== p.id && t.fired.has(id))));
+    const open = card.phases.filter(p => p.id !== '0' && !t.fired.has(p.id) && !p.kinds.includes('permission') && gateNeeds(t, p).ok && !(card.forks || []).some(fk => fk.includes(p.id) && fk.some(id => id !== p.id && t.fired.has(id)))).filter(p => !veil(p).hot);
     const say = (p) => `Phase ${p.id} ${p.name}${p.kinds.includes('required') ? ' (required gate)' : p.kinds.includes('optional') ? ' (optional)' : ''}`;
     const ahead = open.filter(p => ix(p.id) > ix(t.cur)), behind = open.filter(p => ix(p.id) < ix(t.cur));
     if (ahead.length) s += `. Next on the card: ${ahead.slice(0, 3).map(say).join(' or ')}`;
@@ -593,15 +656,19 @@ function gateStateText(res, chat, userName) {
     return `${GATE_STATE_HEAD}\n${gateIntro(res)}\n${lines.join('\n')}`;
 }
 
-/** What to report: asked only while a gated character is around, and worded so that most replies answer []. */
-function gateRequest(res, chat, userName, withState = false) {
+/**
+ * What to report: asked only while a gated character is around, and worded so that most replies answer []. Prompt 1 (P2): `json` and
+ * `rules` are the side-panel rules, `lines` the phases now (`withState`); nobody gated around: null, or with `opt.keep` (asked before:
+ * option C) the rules alone.
+ */
+function gateRequest(res, chat, userName, withState = false, opt = {}) {
     if (!res || !res.cards.length) return null;
-    const present = gatePresent(res, chat);
-    if (!present.size) return null;
     const json = '"phases": [{"who": "name", "to": "phase number", "with": "who it fired for, or null", "why": "the event, one line"}]';
-    let rules = `"phases": [] in almost every reply. For a character whose card carries a gated progression block ([THE …] — gated progression), add an entry only when a phase of that block FIRED in this reply: its trigger event itself happened on the page, whole, with its price — not its near miss, not talk about it, not time passing. "to" is the phase it moved to, by number ("2", "5B"); "with" is the person it fired for when the change is personal; "why" is the event in one line. A fall back that the card's REVERSAL AND DECAY names is reported the same way, with the lower phase. Report what happened; the card decides, and this never changes how you write them.`;
-    if (withState) rules += `\nGated cards here, and the phase each is in: ${[...res.tracks.values()].filter(t => present.has(t.card.key)).map(t => `${t.card.name} ${t.cur}`).join('; ')}.`;
-    return { json, rules };
+    const rules = '"phases": [] in almost every reply. For a character whose card carries a gated progression block ([THE \u2026] \u2014 gated progression), add an entry only when a phase of that block FIRED in this reply: its trigger event happened on the page, whole, with its price; not a near miss, not talk, not time passing. "to": the phase it moved to, by number ("2", "5B"); "with": the person it fired for when the change is personal; "why": the event in one line. A fall back that the card\'s REVERSAL AND DECAY names is reported the same way, with the lower phase. The card decides.';
+    const present = gatePresent(res, chat);
+    if (!present.size) return opt.keep ? { json, rules, lines: [], asked: false } : null;
+    const lines = withState ? [`Gated cards here, and the phase each is in: ${[...res.tracks.values()].filter(t => present.has(t.card.key)).map(t => `${t.card.name} ${t.cur}`).join('; ')}.`] : [];
+    return { json, rules, lines, asked: true };
 }
 
 /** The player's own hand on a card's position: accept or dismiss a report, set a phase, undo. Kept per chat. */
@@ -624,17 +691,29 @@ async function gateEdit(chatId, p) {
         g.ops.push({ op: 'set', who, to, after, ...(after ? { swipeId } : {}), at: Date.now() });
     } else if (p.op === 'reset') {
         const who = p.who ? gateKey(p.who) : null;
-        g.ops = who ? g.ops.filter(o => (o.op === 'set' ? o.who !== who : !String(o.ref || '').includes(`:${who}:`))) : [];
+        // what was saved under the card's earlier name goes too (task 75)
+        let card = null;
+        try { card = who ? gateCards(chatId).find(c => c.key === who) : null; } catch { card = null; }
+        const keys = [who, card && card.was].filter(Boolean);
+        g.ops = who ? g.ops.filter(o => (o.op === 'set' ? !keys.includes(o.who) : !keys.some(k => String(o.ref || '').includes(`:${k}:`)))) : [];
     } else return;
     g.ops = g.ops.slice(-240);
     await saveChatState(chatId, st);
 }
 
 /** Under a reply: the gates that reply fired, as the story reported them. */
-function gateStatesHtml(d, esc = escapeHtml) {
+function gateStatesHtml(d, esc = escapeHtml, K = null, msgId = undefined, cards = []) {
     const list = Array.isArray(d && d.gates) ? d.gates.filter(x => x && x.who) : [];
     if (!list.length) return '';
-    return `<span class="rs-list">${list.map(g => `<span class="rs-row"><span class="rs-chip on">🗝️ Phase ${esc(String(g.to))}</span><span><b>${esc(g.who)}</b>${g.with ? ` · with ${esc(g.with)}` : ''}${g.why ? ` <i>${esc(g.why)}</i>` : ''}</span></span>`).join('')}</span>`;
+    /** A report as it may be shown: of a guarded phase that reads romantic, its number alone. */
+    const shown = (g) => {
+        const card = gateCardFor(cards, g.who), ph = card ? gatePhaseOf(card, g.to) : null;
+        const v = gateVeil(K, card ? card.name : g.who, ph || { name: String(g.to) }, g.with, msgId);
+        if (!v.guarded) return g;
+        const to = v.hot ? (ph ? ph.id : (String(g.to).match(/\d+[A-Za-z]?/) || [''])[0]) : g.to;
+        return { who: g.who, to, with: v.hot ? null : g.with, why: v.why(g.why) };
+    };
+    return `<span class="rs-list">${list.map(shown).map(g => `<span class="rs-row"><span class="rs-chip on">🗝️ Phase ${esc(String(g.to))}</span><span><b>${esc(g.who)}</b>${g.with ? ` · with ${esc(g.with)}` : ''}${g.why ? ` <i>${esc(g.why)}</i>` : ''}</span></span>`).join('')}</span>`;
 }
 
 /** The {{rpgc_gates}} macro: where each gated character stands, for a preset block, or empty. Never writes anything. */

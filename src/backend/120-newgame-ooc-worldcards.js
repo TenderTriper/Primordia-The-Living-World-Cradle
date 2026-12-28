@@ -216,9 +216,9 @@ async function oocAsk(chatId, question, guideName = '') {
     oocBusy.add(chatId);
     try {
         const chat = await chatApi.getMessages(chatId);
+        const userName = await getUserName(chatId);
         if (!getLorePool(chatId).length) { try { await loreBuildPoolFromApi(chatId); } catch { /* answer without the books */ } }
         const g = oocGuide(chatId);
-        const userName = await getUserName(chatId);
         const hudMsg = latestHudMessage(chat);
         const hud = hudMsg ? findHud(textOf(hudMsg.content)) : null;
         const who = String(guideName || '').trim().slice(0, 60);
@@ -235,6 +235,7 @@ async function oocAsk(chatId, question, guideName = '') {
         if (ref) messages.push({ role: 'system', content: `[REFERENCE — the bot's own material]\n${ref}` });
         messages.push({ role: 'user', content: q });
         const request = { messages, ...userOpt() };
+        if (!settings.trackerThinking) request.reasoning = { source: 'off' };      // PRM-12: a short lore answer needs no thinking
         const timeoutMs = Math.max(20, Number(settings.trackerTimeoutSec) || 180) * 1000;
         const res = await quietCall(request, timeoutMs, chatId);
         let a = String(res?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
@@ -327,7 +328,8 @@ const WORLD_COVERS = {
     mushoku: ['MARTIAL STYLE', 'MAGIC SCHOOL', 'TOUKI', 'CASTING METHOD', 'MANA CAPACITY', 'DEMON EYE', 'CURSE', 'BLESSING', 'CONTRACTS', 'TERM', 'ADVENTURER'],
     undertale: ['SOUL', 'ROUTE', 'KILLS', 'WEAPON', 'ARMOR'],
     darksouls: ['COVENANT', 'HUMANITY', 'FORM', 'HOLLOWING', 'WEAPON'],
-    skyrim: ['SHOUTS', 'SHOUT', 'SKILLS', 'STANDING STONE', 'FACTIONS', 'AFFLICTION', 'RACE', 'PERKS', 'PERK']
+    skyrim: ['SHOUTS', 'SHOUT', 'SKILLS', 'STANDING STONE', 'FACTIONS', 'AFFLICTION', 'RACE', 'PERKS', 'PERK'],
+    tensura: ['CLASS']
 };
 
 // ── Undertale, Dark Souls and Skyrim ──
@@ -448,7 +450,7 @@ function worldSkyrim(chatId, lines) {
     const skillsLine = worldFind(lines, /^Skills:\s*(.+)$/i);
     const skills = skillsLine ? skillsLine[1].split(/\s*[\u00B7,]\s*/).map(x => { const m = x.match(/^(.+?)\s+(\d{1,3})$/); return m ? { name: m[1].trim(), lv: Number(m[2]) } : null; }).filter(Boolean).sort((a, b) => b.lv - a.lv) : [];
     const bountyLine = worldFind(lines, /^Bount(?:y|ies):\s*(.+)$/i);
-    const bounties = bountyLine && !/^none$/i.test(bountyLine[1].trim()) ? bountyLine[1].split(/\s*[\u00B7,]\s*/).map(x => { const m = x.match(/^(.+?)\s+([\d,]+)$/); return m ? { hold: m[1].trim(), gold: worldNum(m[2]) } : null; }).filter(Boolean) : [];
+    const bounties = bountyLine && !/^none$/i.test(bountyLine[1].trim()) ? bountyLine[1].split(/\s*(?:\u00B7|,(?!\d{3}(?!\d)))\s*/).map(x => { const m = x.match(/^(.+?)\s+([\d,]+)$/); return m ? { hold: m[1].trim(), gold: worldNum(m[2]) } : null; }).filter(Boolean) : [];
     const facLine = worldFind(lines, /^Factions?:\s*(.+)$/i);
     const factions = facLine ? facLine[1].split(/\s*,\s*(?![^()]*\))/).map(x => { const m = x.match(/^(.+?)\s*(?:\(([^)]+)\))?$/); return m ? { name: m[1].trim(), rank: m[2] ? m[2].trim() : null } : null; }).filter(Boolean) : [];
     const gold = worldFind(lines, /(?:^|\|\s*)(?:Gold|Septims):\s*([\d,]+)/i);
@@ -465,11 +467,9 @@ function worldSkyrim(chatId, lines) {
 }
 
 /** Does this HUD belong to a story where time can run backwards (Return by Death, Undertale's SAVE and RESET)? */
+const hudRewinds = new WeakMap();
 function hudCanRewind(hud) {
-    if (!hud) return false;
-    const lines = worldLines(hud);
-    const w = worldOf(lines);
-    return w === 'rezero' || w === 'undertale' || lines.some(l => /Return by Death|^(Deaths|Default Save Point|Save Point):|^\[?SAVE:|^Resets?:/i.test(l));
+    return !!hud && perHud(hudRewinds, hud, () => ['rezero', 'undertale'].includes(hudWorld(hud)) || worldLines(hud).some(l => /Return by Death|^(Deaths|Default Save Point|Save Point):|^\[?SAVE:|^Resets?:/i.test(l)));
 }
 // What a bot's core assumes its protagonist always carries and keeps off the HUD unless its status matters.
 // Classroom of the Elite §4.7: "Standard issue (uniform, student ID, phone, dorm key, textbooks) is assumed".
@@ -477,17 +477,26 @@ const WORLD_STANDARD_ISSUE = {
     cote: { items: ['School uniform', 'Student ID', 'Student phone', 'Dorm key', 'Textbooks'], device: 'Student phone',
         note: 'Standard issue. The bot assumes every student carries these and puts one on the HUD only when something happens to it (confiscated, cracked, torn).' }
 };
-function worldStandardIssue(hud) { try { return hud ? WORLD_STANDARD_ISSUE[worldOf(worldLines(hud))] || null : null; } catch { return null; } }
-const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter' };
+function worldStandardIssue(hud) { try { return hud ? WORLD_STANDARD_ISSUE[hudWorld(hud)] || null : null; } catch { return null; } }
+const WORLD_LABEL = { rezero: 'Re:Zero', overlord: 'Overlord', cote: 'Classroom of the Elite', mushoku: 'Mushoku Tensei', undertale: 'Undertale', darksouls: 'Dark Souls', skyrim: 'Skyrim', scp: 'SCP Foundation', potter: 'Harry Potter', tensura: 'Tensura' };
 const RZ_RANKS = ['Lesser', 'Quasi', 'Full', 'Great', 'Sovereign'];
 const MT_MARTIAL = ['Beginner', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
 const MT_MAGIC = ['Elementary', 'Intermediate', 'Advanced', 'Saint', 'King', 'Emperor', 'God'];
+const TS_MAGIC = ['Life', 'Elementary', 'Intermediate', 'Advanced', 'Tactical', 'Strategic', 'Forbidden'];      // Tensura's ranks of magic; Holy (Miracles) writes Innermost for the last
+/** Every school of magic there is in Tensura, as the bot's core prints them: "Aspectual (Fire)", "Dark". */
+const TS_SCHOOLS = Object.entries({
+    Aspectual: 'Analysis, Barrier, Contract, Creation, Curse, Earth, Enhancement, Explosive, Explosive Flame, Fire, Flight, Gravity, Heat, Ice, Legion, Life, Light, Lightning, Nuclear, Optical, Preservation, Recovery, Slowing, Spatial, Spiritual, Sunlight, Transfer, Transportation, Water, Weakening, Wind',
+    Elemental: 'Darkness, Earth, Flame, Light, Necromancy, Space, Time, Water, Wind', Holy: 'Basic, Miracles', Summoning: 'Daemon, Elemental, Equipment, Monster, Otherworlder',
+    Soul: 'Darkness, Earth, Flame, Water, Wind', 'True Dragon': 'Frost, Headwind, Scorch, Star, Storm'
+}).flatMap(([family, names]) => names.split(', ').map(n => `${family} (${n})`)).concat('Illusion', 'Dark', 'Nihility', 'Physics', 'Primitive', 'Engraving');
+/** The same form read loosely: a lorebook may have a school the core did not have yet. */
+const TS_SCHOOL_RE = /^(?:(?:Aspectual|Elemental|Holy|Summoning|Soul|True Dragon) \([\p{L} ]+\)|Illusion|Dark|Nihility|Physics|Primitive|Engraving)$/iu;
 const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 function worldLines(hud) { return hud ? hud.lines.map(l => String(l.text || '').replace(/^\s*[-*]\s+/, '').trim()).filter(Boolean) : []; }
 
-/** Which of the four bots this HUD belongs to, or null. */
+/** Which of the known bots this HUD belongs to, or null. */
 function worldOf(lines) {
     const t = lines.join('\n');
     const s = {
@@ -499,12 +508,21 @@ function worldOf(lines) {
         darksouls: 2 * /(^|\|\s*)Souls:\s*[\d,]+/m.test(t) + /Estus/i.test(t) + /^(Bonfire|Last Bonfire):/m.test(t) + /Humanity:|Hollowing|\bEmbered\b/i.test(t) + 2 * /Lordran|Lothric|Drangleic|Firelink|Age of Fire|Kiln of the First Flame/i.test(t),
         scp: 2 * /^Weissnacht:/m.test(t) + /^The Coin:/m.test(t) + /^(Household|Team):/m.test(t) + /\bSCP-\d{3,4}\b|\bFoundation\b|#4666\d+/i.test(t),
         potter: 2 * /^House Points:/m.test(t) + /^Wand:/m.test(t) + /^Studies:/m.test(t) + 2 * /The Wizarding World/i.test(t) + /^Year \d\s*\/\s*7\b|\bHogwarts\b|\bHouse:\s*(Gryffindor|Hufflepuff|Ravenclaw|Slytherin|Unsorted)\b/im.test(t),
+        tensura: /(?:^|\|\s*)EP:\s*[\d,]+/m.test(t) + /(?:^|\|\s*)EP:\s*[\d,]+\s*\([^)\n]*\bRank\)/m.test(t) + 2 * /\u25C6\s*The Central World\b|Great Forest of Jura|Jura[- ]Tempest/i.test(t) + 2 * /^Race:.*\|\s*Origin:\s*(?:Native|Reincarnated|Otherworlder|Earth)\b/m.test(t) * /^(?:Ultimate|Unique) Skills:/m.test(t) + /^\[SPIRIT:[^\]\n]*\|\s*RANK:/m.test(t),
         skyrim: 2 * /\bMagicka\b/i.test(t) + /Dragon Souls:/i.test(t) + /^Shouts?:/m.test(t) + /Standing Stone/i.test(t) + 2 * /\bSkyrim\b|Tamriel|Whiterun|Solitude|Windhelm|Riften|Markarth/i.test(t)
     };
     let best = null, top = 1;
     for (const [k, v] of Object.entries(s)) if (v > top) { best = k; top = v; }
     return best;
 }
+
+/** What is read off a parsed HUD, kept with it: every card asks the same of every reply of the chat, and a parsed HUD never changes. */
+function perHud(kept, hud, read) {
+    if (!kept.has(hud)) kept.set(hud, read());
+    return kept.get(hud);
+}
+const hudWorlds = new WeakMap();
+const hudWorld = (hud) => (hud ? perHud(hudWorlds, hud, () => worldOf(worldLines(hud))) : null);
 
 function worldFind(lines, re) { for (const l of lines) { const m = l.match(re); if (m) return m; } return null; }
 function worldAll(lines, re) { return lines.map(l => l.match(re)).filter(Boolean); }
@@ -942,7 +960,49 @@ function worldMushoku(chatId, lines, st) {
     };
 }
 
-/** The panel payload for the world card, or null when the HUD is not one of the four. */
+/** Tensura: where each rank of existence value starts, and the ranks a spirit bond lets elemental magic reach (the bot's own tables). */
+const TS_EP_RANKS = [[0, 'F'], [100, 'E'], [1000, 'D'], [3000, 'C'], [6000, 'B'], [8000, 'B+'], [9000, 'A-'], [10000, 'A'], [100000, 'Special A'], [400000, 'S'], [800000, 'Special S']];
+const TS_SPIRIT = { lesser: [1, 'Elementary'], medium: [2, 'Advanced'], greater: [3, 'Strategic'], lord: [4, 'Forbidden'] };
+/** Tensura: existence value and its rank, the class, the name given, the people, the nation, the guild, the spirits and the Perch line. Skills, race and wounds have cards of their own. */
+function worldTensura(lines) {
+    const list = (v) => String(v || '').split(/\s+\u00B7\s+/).map(x => x.trim()).filter(Boolean);
+    const one = (re) => { const m = worldFind(lines, re); return m ? m[1].trim() : null; };
+    const epm = worldFind(lines, /(?:^|\|\s*)EP:\s*([\d,]+)\s*(?:\(\s*([^)]*?)\s*Rank\s*\))?(?:\s+[\u2014\u2013-]\s+([^|]+))?/i);
+    let ep = null;
+    if (epm) {
+        const n = worldNum(epm[1]);
+        const at = TS_EP_RANKS.reduce((a, [from], i) => (n >= from ? i : a), 0), next = TS_EP_RANKS[at + 1] || null;
+        ep = { n, rank: epm[2] || TS_EP_RANKS[at][1], next: next ? { rank: next[1], at: next[0], left: next[0] - n } : null,
+            pct: next ? Math.round((n - TS_EP_RANKS[at][0]) / (next[0] - TS_EP_RANKS[at][0]) * 100) : 100,
+            magicules: epm[3] ? epm[3].replace(/^Magicules\s+/i, '').trim() : null };
+    }
+    const klass = list(one(/^Class:\s*(.+)$/i));
+    const named = worldFind(lines, /^Named:\s*(.+?)(?:\s+[\u2014\u2013-]\s+by\s+(.+))?$/i);
+    const fol = worldFind(lines, /^Followers:\s*([\d,]+)\s*(?:named)?\s*(?:\((.+)\))?$/i);
+    const nat = worldFind(lines, /^Nation:\s*(.+?)\s+[\u2014\u2013-]\s+(.+)$/i);
+    const nbits = nat ? list(nat[2]) : [];
+    const allies = nbits.find(x => /^Allies:/i.test(x));
+    const nmain = nbits.filter(x => x !== allies);
+    const guild = worldFind(lines, /^Free Guild:\s*(.+?)\s+Rank(?:\s+[\u2014\u2013-]\s+(.+))?$/i);
+    const pl = worldFind(lines, /^Perch:\s*Level\s*(\d+)\s*(?:\(([^)]+)\))?(.*)$/i);
+    const num = (label) => { const m = pl && pl[3].match(new RegExp('\\b' + label + '\\s+(\\d+)', 'i')); return m ? Number(m[1]) : null; };
+    const count = (word) => { const m = pl && pl[3].match(new RegExp('(\\d+)\\s+' + word, 'i')); return m ? Number(m[1]) : 0; };
+    const xp = pl && pl[3].match(/\bXP\s+(\d+)\s*\/\s*(\d+)/i), ptitle = pl && pl[3].match(/\bTitle:\s*([^|\u00B7]+)/i), quest = pl && pl[3].match(/\|\s*Quest:\s*(.+)$/i);
+    return { tensura: {
+        ep, klass: klass[0] || null, titles: klass.slice(1),
+        named: named ? { name: named[1].trim(), by: named[2] ? named[2].trim() : null } : null,
+        followers: fol ? { n: worldNum(fol[1]), groups: String(fol[2] || '').split(/\s*,\s*/).filter(Boolean) } : null,
+        nation: nat ? { name: nat[1].trim(), role: nmain[0] || null, size: nmain[1] || null, allies: allies ? allies.replace(/^Allies:\s*/i, '').split(/\s*,\s*/).filter(Boolean) : [] } : null,
+        guild: guild ? { rank: guild[1].trim(), division: guild[2] ? guild[2].trim() : null } : null,
+        spirits: worldAll(lines, /^\[SPIRIT:\s*([^|\]]+?)\s*\|\s*RANK:\s*([^\]]+?)\s*\]/i).map(m => { const g = TS_SPIRIT[m[2].toLowerCase()] || null; return { name: m[1], grade: m[2], step: g ? g[0] : null, cap: g ? g[1] : null }; }),
+        perch: pl ? { level: Number(pl[1]), band: pl[2] || null, xp: xp ? { cur: Number(xp[1]), max: Number(xp[2]) } : null, body: num('Body'), magic: num('Magic'), stamina: num('Stamina'),
+            spend: count('to spend'), banked: count('banked'), title: ptitle ? ptitle[1].trim() : null, quest: quest ? quest[1].trim() : null } : null,
+        slots: String(one(/^Slots:\s*(.+)$/i) || '').split(/\s*;\s*/).filter(Boolean).map(x => { const m = x.match(/^(.+?)\s*(?:\((Arc\s*[^)]+)\))?\s*(?:#\d+)?\s*(?:[\u2014\u2013-]\s*(.+))?$/i); return { name: m[1].replace(/\s*#\d+\s*$/, ''), arc: m[2] || null, state: m[3] || null }; }),
+        divergence: list(one(/^Divergence:\s*(.+)$/i))
+    } };
+}
+
+/** The panel payload for the world card, or null when the HUD is not one of the known ones. */
 function worldPanel(chatId, chat, st) {
     if (settings.worldCard === false || !Array.isArray(chat)) return null;
     let msg = null, prevLines = null;
@@ -957,7 +1017,7 @@ function worldPanel(chatId, chat, st) {
     }
     if (!msg) return null;
     const lines = worldLines(msg.h);
-    const id = worldOf(lines);
+    const id = hudWorld(msg.h);
     if (!id) return null;
     if (!lorePool.has(chatId) && !worldLoreTried.has(chatId) && chatId !== SANDBOX_ID) {
         // With the watch off, the pool only fills on the first side call. Read it once now, then repaint.
@@ -974,6 +1034,7 @@ function worldPanel(chatId, chat, st) {
     else if (id === 'potter') Object.assign(out, worldPotter(chatId, lines));
     else if (id === 'darksouls') Object.assign(out, worldDarkSouls(chatId, lines));
     else if (id === 'skyrim') Object.assign(out, worldSkyrim(chatId, lines));
+    else if (id === 'tensura') Object.assign(out, worldTensura(lines));
     // A D&D character sheet some Re:Zero modes print: the D&D card reads it instead of your own numbers.
     const sheet = worldFind(lines, /^\[D&D CHARACTER SHEET\]$/i) ? worldDndSheet(lines) : null;
     if (sheet) out.dndSheet = sheet;
@@ -1004,10 +1065,9 @@ function worldDndSheet(lines) {
  */
 async function readingsAfterReply(chatId, chat, msg, injuries, hitogami) {
     try {
-        if (typeof hitogami === 'string' && hitogami) {
-            const prev = getSwipeData(msg) || {};
-            await setSwipeData(chatId, msg, { ...prev, advice: { text: hitogami, dream: prev.advice && Number.isFinite(prev.advice.dream) ? prev.advice.dream : null } });
-        }
+        // T77-1: merged into the record stored now (the caller's `msg` may be a bare { id, content }, as after a fight window)
+        if (typeof hitogami === 'string' && hitogami) await swipeRecordWrite(chatId, msg, (prev) => ({ ...(prev || {}),
+            advice: { text: hitogami, dream: prev && prev.advice && Number.isFinite(prev.advice.dream) ? prev.advice.dream : null } }));
     } catch (e) { logW(`[RPG Companion HMS] Could not keep this reply's readings: ${e?.message || e}`); }
     await ledgerSync(chatId, 'reply');
 }

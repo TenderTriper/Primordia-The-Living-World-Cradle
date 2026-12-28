@@ -1,0 +1,55 @@
+PRIMORDIA - THE LIVING WORLD CRADLE
+Version 3.0.0 (Primordia 1.1), formerly RPG Companion HMS Edition
+
+The side panel for the HMS Living World bots. It needs Lumiverse 1.2.0 or newer.
+What is new, with pictures: open WHATS-NEW.html.
+
+
+1. FIND THE EXTENSIONS FOLDER OF LUMIVERSE
+   - Desktop app: click the Lumiverse icon near the clock, choose "Open Lumiverse Data Folder",
+     then open "extensions".
+   - Started from a folder: open data\extensions inside your Lumiverse folder.
+   No "extensions" folder yet? Make one.
+
+
+2A. YOU DO NOT HAVE THE EXTENSION YET
+   1. If you use the old "RPG Companion", switch it off first. Both write into the prompt.
+   2. Copy the folder rpg_companion_hms into "extensions".
+   3. In Lumiverse: drawer > Extensions > Add Extension > Import Local
+      (you must be the owner or an admin).
+   4. Turn Enable on and grant the permissions. Leave out any you do not want:
+      that part then switches itself off and says so.
+
+
+2B. YOU HAVE AN OLDER VERSION
+   DO NOT PRESS "REMOVE" IN LUMIVERSE. It also deletes your settings and everything kept for your chats.
+   1. Copy your old extensions\rpg_companion_hms folder to another place. That is your way back.
+   2. In Lumiverse, turn Enable off for the extension.
+   3. Copy the new rpg_companion_hms into "extensions" and say yes to replacing files.
+   4. Turn Enable on and reload the page. On a phone: close the tab and open it again.
+   Your chats and settings stay as they are.
+
+
+3. IMPORT THE PRESET (HMS Reporter 1.9.0)
+   It is a new preset, also if you had an older HMS Reporter. In Lumiverse's Preset Manager, import one file
+   from rpg_companion_hms\repo\preset and choose it for your HMS chat:
+     HMS_Reporter_Ultimate.json      the best of all three in one style. Start with this one.
+     HMS_Reporter_HMS_only.json      HMS: short and exact
+     HMS_Reporter_HMS_Radiant.json   Radiant's style: natural talk, solid places
+     HMS_Reporter_HMS_Vexa.json      the Vexa style by Ryan: lively, talk-heavy
+   Old files in that folder (HMS_Reporter_beta.json, HMS_Reporter_HMS_Ryan.json) are from before: do not use them.
+
+
+4. START
+   Open the "Primordia" tab (RPG) in the side drawer. After the first reply the panel offers the settings that fit
+   your bot: one click. The "Guide" button explains every card. "Test zone" lets you try the panel without a model.
+   Reputation, Hidden events and the Family tree are off at first: Settings > Living world.
+
+
+GOING BACK
+   Turn Enable off, delete extensions\rpg_companion_hms, put your old copy back, turn Enable on.
+
+
+FOUND A BUG?
+   Settings > Help & bug report shows your version (v3.0.0) and makes a report you can copy. Please send it with a screenshot to
+   the Discord server The Appa Stand: https://discord.gg/k6DQPYQMFY

@@ -62,15 +62,11 @@
             toggle('Enabled', () => s.enabled, v => { s.enabled = v; }, 'Off: the extension adds nothing to your prompts and runs nothing on its own. The panel and your saved data stay readable.'),
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Mode'), modeSel),
             s.generationMode === 'separate' ? toggle('Update automatically after each reply', () => s.autoUpdate, v => { s.autoUpdate = v; }, 'Separate mode: run the tracker call by itself after every reply. Off: only when you press Refresh.') : null,
-            s.generationMode === 'separate' ? h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Messages of history'),
-                h('input', { type: 'number', min: '1', max: '50', value: String(s.updateDepth), 'aria-label': 'Messages of history', onchange: (e) => { s.updateDepth = Math.max(1, parseInt(e.target.value) || 4); e.target.value = String(s.updateDepth); saveSettings(false); } })) : null,
             toggle('Narrator mode', () => s.narratorMode, v => { s.narratorMode = v; }, 'Treat the card as a narrator and infer characters from the story.'),
             h('h4', null, 'Connection for side calls'),
             connectionPicker(s),
             h('h4', null, 'Separate tracker calls (Separate mode and Refresh)'),
-            toggle('Let the model think', () => s.trackerThinking, v => { s.trackerThinking = v; }, 'Off is much faster with reasoning models.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Give up after (s)'),
-                h('input', { type: 'number', min: '20', max: '1800', value: String(s.trackerTimeoutSec || 180), 'aria-label': 'Give up after (seconds)', onchange: (e) => { s.trackerTimeoutSec = Math.max(20, parseInt(e.target.value) || 180); e.target.value = String(s.trackerTimeoutSec); saveSettings(false); } })));
+            toggle('Let the model think', () => s.trackerThinking, v => { s.trackerThinking = v; }, 'Off is much faster with reasoning models.'));
 
         const panels = section('s-panels', 'Panels', state.open, null,
             // In HMS mode the HUD replaces Your stats, Scene and Inventory, but the other
@@ -205,8 +201,8 @@
 
         // With no chat open, every box shows (the HMS ones were missing, so Minds, Gates and the rest could not be set up first)
         const list = hmsOn() || !state.chatId
-            ? [renderStyleSettings(), renderLookSettings(), renderModulesSettings(), renderHmsSettings(), renderMapsSettings(), renderHmsSystemsSettings(), renderCharactersSettings(), renderMindsSettings(), renderGatesSettings(), renderHealthSettings(), renderMagicSettings(), renderQuestSettings(), renderChapterSettings(), renderChronicleSettings(), renderLoreSettings(), renderEngineSettings(), general, panels, renderDisplaySettings(), charsCfg, renderEncounterSettings(), renderDndSettings(), extras, renderPresetSettings(), prompts, renderHelpSettings(), danger]
-            : [renderStyleSettings(), renderLookSettings(), renderModulesSettings(), renderHmsSettings(), renderMapsSettings(), renderSocialSettings(), renderHealthSettings(), renderQuestSettings(), renderChapterSettings(), renderChronicleSettings(), renderLoreSettings(), renderEngineSettings(), general, renderPresetSettings(), panels, renderDisplaySettings(), extras, statsCfg, sceneCfg, charsCfg, renderEncounterSettings(), renderDndSettings(), prompts, renderHelpSettings(), danger];
+            ? [renderStyleSettings(), renderLookSettings(), renderModulesSettings(), renderHmsSettings(), renderMapsSettings(), renderHmsSystemsSettings(), renderCharactersSettings(), renderMindsSettings(), renderLivingSettings(), renderGatesSettings(), renderHealthSettings(), renderMagicSettings(), renderQuestSettings(), renderChapterSettings(), renderChronicleSettings(), renderLoreSettings(), renderEngineSettings(), renderLimitsSettings(), general, panels, renderDisplaySettings(), charsCfg, renderEncounterSettings(), renderDndSettings(), extras, renderPresetSettings(), prompts, renderHelpSettings(), danger]
+            : [renderStyleSettings(), renderLookSettings(), renderModulesSettings(), renderHmsSettings(), renderMapsSettings(), renderSocialSettings(), renderHealthSettings(), renderQuestSettings(), renderChapterSettings(), renderChronicleSettings(), renderLoreSettings(), renderEngineSettings(), renderLimitsSettings(), general, renderPresetSettings(), panels, renderDisplaySettings(), extras, statsCfg, sceneCfg, charsCfg, renderEncounterSettings(), renderDndSettings(), prompts, renderHelpSettings(), danger];
         return [topBar(), settingsHero(), settingsTabs(), ...settingsFilter(settingsTabbed(list.filter(Boolean)))];
     }
     /** 2.4: the top of Settings: a picture in the theme's colours, and a box that finds a switch. */
@@ -215,12 +211,12 @@
         ['all', 'All', null],
         ['setup', 'Setup & Look', ['s-style', 's-look', 's-modules', 's-hms', 's-general', 's-panels', 's-display', 's-presets', 's-help']],
         ['world', 'World & Maps', ['s-maps', 's-quests', 's-extras', 's-scene']],
-        ['people', 'People & Minds', ['s-hmssys', 's-characters', 's-minds', 's-gates', 's-chars', 's-stats']],
+        ['people', 'People & Minds', ['s-hmssys', 's-characters', 's-minds', 's-living', 's-gates', 's-chars', 's-stats']],
         ['body', 'Body & Health', ['s-health', 's-hmssys']],
         ['magic', 'Magic & Skills', ['s-magic']],
         ['fights', 'Fights & D&D', ['s-enc', 's-dnd']],
-        ['memory', 'Memory & Chapters', ['s-chapters', 's-chronicle', 's-engine', 's-lore']],
-        ['advanced', 'Advanced', ['s-prompts', 's-presets', 's-engine', 's-reset']]
+        ['memory', 'Memory & Chapters', ['s-chapters', 's-chronicle', 's-engine', 's-lore', 's-limits']],
+        ['advanced', 'Advanced', ['s-prompts', 's-presets', 's-engine', 's-limits', 's-reset']]
     ];
     function setTabNow() { const t = S() && S().uiSetTab; return SET_TABS.some(([k]) => k === t) ? t : 'all'; }
     function settingsTabs() {
@@ -255,8 +251,8 @@
             h('p', { class: 'rpgc-note' }, 'The model reports a room only when you reach one the plan does not know yet (and every eighth reply, for the people in it): about 60 tokens for the room, about 150 for the plan, plus the known rooms of the floor so new ones fit beside them. A bot that prints its own room atlas (<state:locations>) is read as it is, and asked nothing. After the room atlas of Ryah | Wireless.'),
             toggle('Show who stands where in each room', () => pl().who !== false, v => { pl().who = v; }),
             toggle('Ask the model for new rooms', () => pl().ask !== false, v => { pl().ask = v; }, 'Off: the plan only keeps what a bot’s own room atlas prints.'),
-            h('h4', { class: 'rpgc-subhead' }, 'Atlas'),
-            toggle('Show the Atlas', () => s.showAtlas !== false, v => { s.showAtlas = v; }, 'The bot’s location book as places you can walk through, with where you are. Read from the lorebook: no tokens.'),
+            h('h4', { class: 'rpgc-subhead' }, 'Drawn map'),
+            toggle('Draw the places of the location book', () => s.showAtlas !== false, v => { s.showAtlas = v; }, 'The world, its countries, cities and houses as one map, with where you are. Read from the lorebook: no tokens.'),
             h('h4', { class: 'rpgc-subhead' }, 'Room map: where everyone stands'),
             selectRow('Track positions', ['fights', 'always'].includes(s.positions.mode) ? s.positions.mode : 'off',
                 [['off', 'Off'], ['fights', 'Only in fights (recommended)'], ['always', 'Every reply (more tokens, slower)']], v => { s.positions.mode = v; saveSettings(); }),
@@ -280,6 +276,7 @@
             tog('Spell list from the lorebook', 'magic', 'spellList'),
             tog('Study a spell', 'magic', 'study', 'Reminds the story of the spell you practise; the world’s own rules decide when it is learned.'),
             tog('Powers (Authorities, gifts, curses, meters)', 'magic', 'powers'),
+            tog('Power Forge', 'powerForge', 'enabled', 'Makes a skill, a spell or a power from your idea. One model call each, only when you press the button.'),
             h('h4', { class: 'rpgc-subhead' }, 'Skills and traits'),
             tog('Abilities card', 'abilities', 'enabled'),
             tog('Split skills from traits', 'abilities', 'split', 'Skills are learned: they level up or evolve. Traits you are born with: they are always on. Anything else (titles, items, contracts) stays apart.'),
@@ -463,7 +460,7 @@
         const fromHud = pl.src === 'hud';
         const ed = state.immEdit;
         if (live && !fromHud && ed && ed.name === c.name && ed.pool === pl.id) {
-            const inp = h('input', { type: 'number', min: '0', max: String(pl.max), value: String(pl.cur), 'aria-label': `${c.name} ${pl.label}` });
+            const inp = h('input', { type: 'number', min: '0', max: String(pl.max), value: ed.typed ?? String(pl.cur), 'aria-label': `${c.name} ${pl.label}` });
             let done = false;
             const commit = (save) => {
                 if (done) return; done = true;
@@ -473,8 +470,10 @@
                 render();
             };
             inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') commit(true); else if (e.key === 'Escape') commit(false); });
-            inp.addEventListener('blur', () => commit(true));
-            setTimeout(() => { try { inp.focus(); inp.select(); } catch { /* gone */ } }, 0);
+            // a new draw takes the field away and puts it back (an iPhone leaves the cursor in it when another button is pressed): that is no answer yet
+            inp.addEventListener('input', () => { ed.typed = inp.value; });
+            inp.addEventListener('blur', () => { if (!redrawing) commit(true); });
+            setTimeout(() => { try { inp.focus(); if (ed.typed === undefined) inp.select(); else { inp.value = ''; inp.value = ed.typed; } } catch { /* gone */ } }, 0);          // the cursor goes behind what was typed
             return h('span', { class: 'val editing' }, inp, ` / ${pl.max}`);
         }
         return h('button', { class: 'val', disabled: (!live || fromHud) ? true : null,
@@ -552,7 +551,7 @@
                     immBar(pl, enemy), immPoolValue(c, pl, live),
                     h('span', { class: 'band' }, pl.band)));
                 const fx = (c.statuses || []).length ? h('div', { class: 'rpgc-imm-fx', 'aria-label': 'Effects' },
-                    c.statuses.map(st => h('span', { class: st.fresh ? 'new' : '', title: st.fresh ? 'New this reply' : `For ${st.replies} replies` }, st.replies > 1 ? `${st.name} \u00B7 ${st.replies} replies` : st.name))) : null;
+                    c.statuses.map(st => { const ic = hudIconEl(hudEffectIcon(st.name), 16), txt = st.replies > 1 ? `${st.name} \u00B7 ${st.replies} replies` : st.name; return h('span', { class: st.fresh ? 'new' : '', title: st.fresh ? 'New this reply' : `For ${st.replies} replies` }, ic ? [ic, ` ${txt}`] : txt); })) : null;
                 const intel = (c.intel || []).length ? h('div', { class: 'rpgc-imm-intel' },
                     c.intel.map(f => {
                         const usable = live && enemy && !c.down && !c.left && (f.kind === 'weakness' || f.kind === 'tell' || f.kind === 'intent');
@@ -681,7 +680,7 @@
                 [['off', 'Off'], ['fights', 'Only in fights (recommended)'], ['always', 'Every reply (more tokens, slower)']], v => { s.positions.mode = v; saveSettings(); }); })(),
             h('p', { class: 'rpgc-note' }, 'The model draws each room once, from the location\u2019s lorebook entry when it has one, then only moves people in it. While it is on it costs about 200 tokens of request plus a short answer per reply. The map shows in Internal states and in the side panel.'),
             toggle('Map bank: keep every drawn room for the whole world', () => !s.positions || s.positions.bank !== false, v => { if (!s.positions || typeof s.positions !== 'object') s.positions = {}; s.positions.bank = v; },
-                'A place is drawn once: coming back to it, or a new chat with the same bot, uses the saved room. The bank is in the Map card; the Atlas shows a saved map for each place that has one.'),
+                'A place is drawn once: coming back to it, or a new chat with the same bot, uses the saved room. The bank is in the Map card, which also marks each place with a saved map.'),
             h('h4', null, 'HUD card'),
             toggle('Show the HUD as a card', () => on('hudCard', true), v => { d.hudCard = v; },
                 'The World State drawn as a card in the chat: time, place, your lines, quests and inline blocks. The saved reply keeps its plain text, so every lorebook entry keeps loading. • marks a line that loads one.'),
@@ -839,8 +838,6 @@
             toggle('Describe everyone\u2019s condition, not only yours', () => I().tellForEveryone !== false, v => { I().tellForEveryone = v; }, 'Off: only your own condition is put into words for the story. Everyone keeps their numbers either way.'),
             toggle('Stop tracking once the fight is decided', () => I().endOnOutcome !== false, v => { I().endOnOutcome = v; }, 'One side down, or one side gone.'),
             toggle('Ask the story to report the fight each reply', () => I().askEachTurn !== false, v => { I().askEachTurn = v; }, 'Off means the numbers only move when you correct them by hand.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Fight log length'),
-                h('input', { type: 'number', min: '3', max: '50', value: String(I().logSize ?? 12), 'aria-label': 'Replies kept in the fight log', onchange: (e) => { I().logSize = Math.max(3, Math.min(50, parseInt(e.target.value, 10) || 12)); e.target.value = String(I().logSize); saveSettings(false); } })),
 
             h('h4', null, 'Turn-based fights'),
             h('p', { class: 'rpgc-note' }, dndOn() ? 'Turn-based fights run D&D rules. Their settings are under ' : 'Turn-based fights run D&D rules, and D&D is switched off. Turn it on under ', sectionLink('s-dnd', 'D&D')),

@@ -1,13 +1,14 @@
-    // ───────── Body & health: the zone figure, what the body can still do, the locks, what hurts, the Treat tray ─────────
+    // ───────── The Body & health card: the zone figure, what the body can still do, the locks, what hurts, the Treat tray ─────────
     // a wound's state draws its zone in one of four statuses (Glass HUD contract §c3: ok, warn, danger, missing); the wound
     // list's dot (--hz) takes the colour its zone has on the figure
-    const HL_ZSTATUS = { amputated: 'missing', locked: 'danger', bleed: 'danger', infected: 'danger', dirty: 'warn', raw: 'danger', sprain: 'warn', bruise: 'warn', splint: 'danger', treated: 'warn', permanent: 'ok' };
+    const HL_ZSTATUS = { amputated: 'missing', locked: 'danger', dislocated: 'danger', bleed: 'danger', infected: 'danger', dirty: 'warn', raw: 'danger', sprain: 'warn', bruise: 'warn', splint: 'danger', treated: 'warn', permanent: 'ok' };
     const HL_COLOR = Object.fromEntries(Object.entries(HL_ZSTATUS).map(([k, s]) => [k, `var(--hud-${s})`]));
-    const HL_RANK = ['amputated', 'locked', 'bleed', 'infected', 'dirty', 'raw', 'sprain', 'bruise', 'splint', 'treated', 'permanent'];
-    const HL_STATUS_WORD = { amputated: 'gone', locked: 'broken, unset', bleed: 'bleeding', infected: 'infected', dirty: 'dirty dressing', raw: 'raw', sprain: 'sprain or strain', bruise: 'bruised', splint: 'splinted', treated: 'tended', permanent: 'healed wrong / permanent' };
+    const HL_RANK = ['amputated', 'locked', 'dislocated', 'bleed', 'infected', 'dirty', 'raw', 'sprain', 'bruise', 'splint', 'treated', 'permanent'];
+    const HL_STATUS_WORD = { amputated: 'gone', locked: 'broken, unset', dislocated: 'out of its socket', bleed: 'bleeding', infected: 'infected', dirty: 'dirty dressing', raw: 'raw', sprain: 'sprain or strain', bruise: 'bruised', splint: 'splinted', treated: 'tended', permanent: 'healed wrong / permanent' };
     function hlStatusOf(a) {
         if (a.kind === 'amputated') return 'amputated';
         if (a.kind === 'fracture' && a.state === 'raw') return 'locked';
+        if (a.kind === 'dislocated') return 'dislocated'; // W6: counted as a raw fracture until it is put back (the engine then makes it a sprain)
         if (a.bleed) return 'bleed';
         if (a.infected) return 'infected';
         if (a.dressing === 'dirty') return 'dirty';
@@ -18,200 +19,94 @@
         if (a.kind === 'bruise') return 'bruise';
         return 'raw';
     }
-    // ── the zone figure (markup change M2; reference build tasks/design/glass/figures/figure-lib.js) ──
-    // One <g class="hz s-<status>" data-zone> per engine zone, then the marks, then the locks. Nothing is drawn inside the
-    // outline but the marks: no bones, organs or grid (decision: no X-ray; organ states stay in the card's Organs list).
+    /** A wound's state as its zone shows it: a lost piece (an eye, a finger) leaves the zone there, so it shows as the open or tended cut it left. */
+    const hlZoneStateOf = (a) => hlStatusOf(a.piece ? { ...a, kind: 'cut' } : a);
+    // ── the zone figure (markup change M2; the drawn body of Wave 4J, contract tasks/design/4j) ──
+    // One <g class="hz s-<status>" data-zone> per engine zone, then the marks, then the locks. What you see of the body is a picture
+    // (149-body-art.js, HL_PIX) used as a mask: the colours painted under it, part by part, show through it, so a part's skin, its edge
+    // and its bones take the colour of its wound and every look keeps its own colours. The zones over it are the hit areas. hlBodySvg (the
+    // people's small figures) draws the body and the marks; the player's figure (hlFigure2, Design 2) adds the layers and the badges.
     // The person faces you, so their right side is on your left; the left side is the right side mirrored about x = 100.
     const hlMirror = (s, x = 200) => `<g transform="translate(${x},0) scale(-1,1)">${s}</g>`;
-    const HL_MALE = {
-        head: '<path d="M100 8C111 8 118 17 118 29C118 42 110 50 100 50C90 50 82 42 82 29C82 17 89 8 100 8Z"/>',
-        neck: '<path d="M91 49L109 49L111 60L89 60Z"/>',
-        chest: '<path d="M89 60Q100 63 111 60L134 67Q139 69 138 76L132 112L68 112L62 76Q61 69 66 67Z"/>',
-        stomach: '<path d="M68 112L132 112L128 142L72 142Z"/>',
-        pelvis: '<path d="M72 142L128 142L133 163L104 180L96 180L67 163Z"/>',
-        r_upper_arm: '<path d="M64 67Q52 69 49 82L43 124L57 126L61 99Z"/>',
-        r_forearm: '<path d="M43 126L57 128L52 170L39 168Z"/>',
-        r_hand: '<path d="M38 170L52 172Q56 182 52 194Q49 202 44 201Q37 199 36 190L34 183L37 184Z"/>',
-        r_thigh: '<path d="M67 163L96 180L95 234L74 234Z"/>',
-        r_shin: '<path d="M74 236L95 236L92 280L78 280Z"/>',
-        r_foot: '<path d="M78 282L92 282L95 293Q93 297 84 297L70 296Q67 292 78 282Z"/>',
-    };
-    // the female figure: narrower shoulders, a bust line, a narrower waist, wider hips
-    const HL_FEMALE = {
-        head: '<path d="M100 9C110 9 117 17 117 29C117 41 110 49 100 49C90 49 83 41 83 29C83 17 90 9 100 9Z"/>',
-        neck: '<path d="M93 48L107 48L109 60L91 60Z"/>',
-        chest: '<path d="M91 60Q100 63 109 60L127 67Q132 69 131 76L128 90Q131 104 121 110L79 110Q69 104 72 90L69 76Q68 69 73 67Z"/>',
-        stomach: '<path d="M79 110L121 110L118 124Q117 133 123 142L77 142Q83 133 82 124Z"/>',
-        pelvis: '<path d="M77 142L123 142L136 164L104 182L96 182L64 164Z"/>',
-        r_upper_arm: '<path d="M71 67Q60 69 57 82L52 123L65 125L68 98Z"/>',
-        r_forearm: '<path d="M52 125L65 127L60 168L48 166Z"/>',
-        r_hand: '<path d="M47 168L60 170Q64 180 60 191Q57 199 52 198Q46 196 45 188L43 181L46 182Z"/>',
-        r_thigh: '<path d="M64 164L96 182L95 236L75 236Z"/>',
-        r_shin: '<path d="M75 238L95 238L92 281L79 281Z"/>',
-        r_foot: '<path d="M79 283L92 283L95 293Q93 297 85 297L72 296Q69 292 79 283Z"/>',
-    };
-    // wings and a tail behind a person (the right wing drawn, the left mirrored)
-    const HL_PERSON_WING = '<path d="M64 72C44 46 20 40 6 58C16 60 20 70 20 80C30 74 38 80 42 92C48 84 56 84 62 92Z"/>';
-    const HL_PERSON_TAIL = '<path d="M104 176C112 200 124 220 136 236C146 248 160 252 170 246C164 258 148 262 134 254C116 242 104 218 96 182Z"/>';
+    const hlR = (v) => Math.round(v * 100) / 100;
+    /** Zone markup with every point moved by f (the outlines of 149 are absolute M, C and Z commands only). */
+    const hlMove = (markup, f) => markup.replace(/ d="([^"]+)"/g, (_, d) => ` d="${d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => f(+x, +y).map(hlR).join(' '))}"`);
+    const HL_ALL = ['head', 'neck', 'chest', 'stomach', 'pelvis', 'r_upper_arm', 'r_forearm', 'r_hand', 'l_upper_arm', 'l_forearm', 'l_hand', 'r_thigh', 'r_shin', 'r_foot', 'l_thigh', 'l_shin', 'l_foot'];
+    const HL_UPPER = ['head', 'neck', 'chest', 'stomach', 'r_upper_arm', 'r_forearm', 'r_hand', 'l_upper_arm', 'l_forearm', 'l_hand'];
+    // the whole person, by chart: m, f, and n, the neutral figure of everyone under 18
+    const HL_PERSON = Object.fromEntries([['m', HL_MALE], ['f', HL_FEMALE], ['n', HL_YOUNG]].map(([k, half]) => [k, Object.fromEntries(HL_ALL.map(z => [z, z.startsWith('l_') ? hlMove(half['r_' + z.slice(2)], (x, y) => [200 - x, y]) : half[z]]))]));
+    // the neutral figure is the plain person with the body under the chin a little narrower and shorter: x' = a x + e, y' = d y + f. What is
+    // drawn on the person (bones, organs, armour, a naga's tail) is placed on it the same way; the head keeps its size
+    const HL_YOUNG_AT = [.88, .93, 12, 2.87];
     // where a mark sits: [x, y, the limb's direction in degrees (0 = a part with no direction)], right side; the left mirrors
     const HL_ANCHOR = {
-        head: [100, 26, 0], neck: [100, 54, 0], chest: [100, 86, 0], stomach: [100, 127, 0], pelvis: [100, 158, 0],
-        r_upper_arm: [53, 97, 98], r_forearm: [48, 148, 96], r_hand: [45, 186, 92], r_thigh: [84, 207, 93], r_shin: [85, 258, 92], r_foot: [83, 290, 0],
-        r_wing: [30, 66, 30], tail: [146, 236, 40],
+        head: [100, 24, 0], neck: [100, 49, 0], chest: [100, 77, 0], stomach: [100, 110, 0], pelvis: [100, 138, 0],
+        r_upper_arm: [70, 85, 100], r_forearm: [61.8, 122, 106], r_hand: [53, 153, 100], r_thigh: [84.6, 172, 93], r_shin: [81, 234, 94], r_foot: [77.6, 284, 0],
     };
-    const HL_ANCHOR_F = { ...HL_ANCHOR, r_upper_arm: [61, 97, 98], r_forearm: [56, 147, 96], r_hand: [53, 184, 92], r_thigh: [85, 209, 93], r_shin: [85, 260, 92] };
-    const HL_ALL = ['head', 'neck', 'chest', 'stomach', 'pelvis', 'r_upper_arm', 'r_forearm', 'r_hand', 'l_upper_arm', 'l_forearm', 'l_hand', 'r_thigh', 'r_shin', 'r_foot', 'l_thigh', 'l_shin', 'l_foot'];
+    const HL_ANCHOR_F = { ...HL_ANCHOR, r_upper_arm: [75, 83, 97], r_forearm: [68, 122, 105], r_hand: [61, 153, 98], r_thigh: [87, 172, 86], r_shin: [89, 234, 91], r_foot: [87.6, 284, 0] };
+    const hlUpperOf = (half) => Object.fromEntries(['head', 'neck', 'chest', 'stomach', 'r_upper_arm', 'r_forearm', 'r_hand'].map(z => [z, half[z]]));
     // the other body plans, drawn on the same engine zones (decision 2026-11-23: two arm and two leg zones on every body; a
-    // centaur's or an insect's leg pairs share one status). Side views face right. fold: a zone the plan has no part for is
-    // drawn on the part named there (a serpent's arm wound lands on its chest). back: drawn behind, at 70%.
+    // centaur's or an insect's leg pairs share one status). Side views face left, the near (left) side in front. fold: a zone the plan
+    // has no part for is drawn on the part named there (a serpent's arm wound lands on its chest). back: drawn behind. person: a
+    // person's head, torso and arms (the male, female and neutral charts), standing ox to the side of the person's own place on the
+    // chart. floor: the ring it stands on, [x, y, size]. wing: where a winged body with no wings of its own carries them
     const HL_PLANS = {
-        beast: {   // the arm zones are the forelegs, the leg zones the hind legs; the near (left) side in front
-            vb: '0 0 300 200',
-            zones: {
-                head: '<path d="M236 58L250 40L254 58L268 62L292 76Q294 84 286 86L262 90L246 96Z"/><path d="M240 56L244 34L252 52Z"/>',
-                neck: '<path d="M210 70L240 56L246 96L222 112Z"/>',
-                chest: '<path d="M170 72L210 70L222 112L214 134L176 132Z"/>',
-                stomach: '<path d="M120 76L170 72L176 132L122 134Z"/>',
-                pelvis: '<path d="M84 80L120 76L122 134L96 136Q80 120 84 80Z"/>',
-                tail: '<path d="M84 82Q56 80 40 98Q26 112 14 118Q34 118 48 106Q62 96 84 96Z"/>',
-                l_upper_arm: '<path d="M182 126L204 128L202 152L186 152Z"/>', l_forearm: '<path d="M186 154L202 154L200 178L188 178Z"/>', l_hand: '<path d="M187 180L200 180L206 190L186 190Z"/>',
-                r_upper_arm: '<path d="M200 124L216 126L216 150L204 150Z"/>', r_forearm: '<path d="M205 152L216 152L216 174L207 174Z"/>', r_hand: '<path d="M206 176L216 176L222 186L205 186Z"/>',
-                l_thigh: '<path d="M90 120L120 124L114 154L96 154Z"/>', l_shin: '<path d="M96 156L112 156L108 178L98 178Z"/>', l_foot: '<path d="M97 180L109 180L114 190L94 190Z"/>',
-                r_thigh: '<path d="M112 116L132 120L128 148L116 148Z"/>', r_shin: '<path d="M116 150L128 150L126 172L118 172Z"/>', r_foot: '<path d="M117 174L127 174L132 184L115 184Z"/>',
-            },
+        beast: {   // the arm zones are the forelegs, the leg zones the hind legs
+            vb: '0 0 300 212', zones: HL_BODY_ZONES.beast, floor: [150, 200, 2.1], wing: [112, 76, 1.6],
             back: ['r_upper_arm', 'r_forearm', 'r_hand', 'r_thigh', 'r_shin', 'r_foot', 'tail'],
-            anchors: { head: [266, 72, 0], neck: [228, 82, 0], chest: [194, 104, 0], stomach: [148, 104, 0], pelvis: [104, 106, 0], tail: [46, 104, 0],
-                l_upper_arm: [193, 140, 90], l_forearm: [194, 166, 90], l_hand: [196, 186, 0], r_upper_arm: [209, 138, 90], r_forearm: [211, 163, 90], r_hand: [213, 182, 0],
-                l_thigh: [106, 140, 90], l_shin: [104, 167, 90], l_foot: [104, 186, 0], r_thigh: [123, 133, 90], r_shin: [122, 161, 90], r_foot: [123, 180, 0] },
-            horns: [252, 44],   // horns or antlers on the head
+            anchors: { head: [49.6, 46.2, 0], neck: [80.6, 67.6, 0], chest: [100.8, 95.3, 0], stomach: [150.8, 97, 0], pelvis: [198.7, 102.1, 0], tail: [243.2, 110, 40],
+                l_upper_arm: [103.3, 147.8, 88], l_forearm: [103.3, 170.1, 92], l_hand: [98.3, 191.9, 0], r_upper_arm: [84, 139.9, 108], r_forearm: [76.9, 167.6, 108], r_hand: [65.5, 191.9, 0],
+                l_thigh: [216.3, 144.9, 58], l_shin: [231.4, 169.3, 80], l_foot: [229.3, 191.9, 0], r_thigh: [173, 132.7, 55], r_shin: [182.7, 162.5, 104], r_foot: [171.4, 189, 0] },
+            horns: [53.3, 16.1],   // horns or antlers on the head
         },
-        serpent: {   // one coiled body, head to tip; no limbs
-            vb: '0 0 200 300', body: ['tail'],
-            zones: {
-                head: '<path d="M118 20Q148 12 160 30Q164 44 146 48L126 50Q108 48 106 36Q106 24 118 20Z"/>',
-                neck: '<path d="M108 44L130 50Q120 70 96 76L82 60Q100 58 108 44Z"/>',
-                chest: '<path d="M82 60L96 76Q132 92 128 118L106 122Q108 100 72 90Q56 84 60 70Z"/>',
-                stomach: '<path d="M128 118L106 122Q104 142 70 150Q40 160 44 186L68 190Q66 172 92 166Q130 156 128 118Z"/>',
-                pelvis: '<path d="M44 186L68 190Q70 210 108 214Q140 218 142 246L118 250Q118 236 96 234Q48 226 44 186Z"/>',
-                tail: '<path d="M142 246L118 250Q112 270 84 278Q64 284 56 296Q84 292 104 284Q138 270 142 246Z"/>',
-            },
+        dragon: {   // four legs, its own horns and bat wings
+            vb: '0 0 300 250', zones: HL_BODY_ZONES.dragon, floor: [135, 238, 2.2],
+            back: ['r_wing', 'r_upper_arm', 'r_forearm', 'r_hand', 'r_thigh', 'r_shin', 'r_foot', 'tail'],
+            anchors: { head: [34, 71.2, 0], neck: [46.6, 122.8, 0], chest: [63.6, 154.1, 0], stomach: [111.1, 155, 0], pelvis: [156.4, 147.8, 0], tail: [216.8, 181.9, 42], l_wing: [194.4, 84.7, -20], r_wing: [167.6, 37.6, -30],
+                l_upper_arm: [69.9, 183.7, 92], l_forearm: [69.9, 204.3, 96], l_hand: [64.5, 229.4, 0], r_upper_arm: [46.6, 182.8, 94], r_forearm: [42.1, 206.1, 105], r_hand: [30.5, 228.5, 0],
+                l_thigh: [159.5, 177.4, 70], l_shin: [175.6, 199.8, 90], l_foot: [173.8, 229.4, 0], r_thigh: [125.4, 180.1, 80], r_shin: [135.3, 199.8, 95], r_foot: [125.4, 226.7, 0] },
+        },
+        serpent: {   // one winding body, head to tip; no limbs
+            vb: '0 0 200 300', body: ['tail'], zones: HL_BODY_ZONES.serpent, floor: [98, 290, 1.1], wing: [98, 76, .8],
             fold: { l_upper_arm: 'chest', l_forearm: 'chest', l_hand: 'chest', r_upper_arm: 'chest', r_forearm: 'chest', r_hand: 'chest', l_thigh: 'pelvis', l_shin: 'pelvis', l_foot: 'tail', r_thigh: 'pelvis', r_shin: 'pelvis', r_foot: 'tail' },
-            anchors: { head: [134, 32, 0], neck: [104, 62, 0], chest: [96, 98, 0], stomach: [86, 160, 0], pelvis: [96, 222, 0], tail: [104, 268, 0] },
+            anchors: { head: [104.5, 25.3, 0], neck: [85.6, 64.6, 0], chest: [107.4, 108.2, 0], stomach: [91.4, 157.7, 0], pelvis: [95.8, 202.1, 0], tail: [74, 248, 0] },
         },
-        naga: {   // a person's head, torso and arms; the serpent half is the hips and the tail; the leg zones fold onto it
-            vb: '0 0 200 300', body: ['tail'], person: true,
-            zones: {
-                head: HL_MALE.head, neck: HL_MALE.neck, chest: HL_MALE.chest, stomach: HL_MALE.stomach,
-                r_upper_arm: HL_MALE.r_upper_arm, r_forearm: HL_MALE.r_forearm, r_hand: HL_MALE.r_hand,
-                pelvis: '<path d="M72 142L128 142L134 170Q136 196 112 210L88 210Q64 196 66 170Z"/>',
-                tail: '<path d="M88 210L112 210Q118 240 150 250Q182 258 186 280Q180 296 156 292Q166 280 146 272Q92 262 88 210Z"/>',
-            },
-            mirrorArms: 200,
+        naga: {   // a person's head, torso and arms; the serpent half is the hips and the coiled tail (naga-1, the user's note of 2026-12-12); the leg zones fold onto it
+            vb: '28 2 226 288', body: ['tail'], person: true, zones: { ...hlUpperOf(HL_MALE), ...HL_BODY_ZONES.naga.m }, fem: HL_BODY_ZONES.naga.f, floor: [140, 280, 1.7],
             fold: { l_thigh: 'pelvis', l_shin: 'tail', l_foot: 'tail', r_thigh: 'pelvis', r_shin: 'tail', r_foot: 'tail' },
-            anchors: { ...HL_ANCHOR, pelvis: [100, 176, 0], tail: [150, 266, 20] },
-            // the female chart: the hips start at her waist and widen into the serpent body
-            fem: { pelvis: '<path d="M77 142L123 142L134 170Q136 196 112 210L88 210Q64 196 66 170Z"/>' },
+            anchors: { pelvis: [96.5, 160.8, 0], tail: [174.6, 215.8, 60] },
         },
         centaur: {   // a person's torso and arms on a horse body (the hips); each leg zone is the front and the back leg of that side
-            vb: '0 0 300 300',
-            zones: {
-                head: '<path d="M226 10C237 10 244 19 244 30C244 42 236 50 226 50C216 50 208 42 208 30C208 19 215 10 226 10Z"/>',
-                neck: '<path d="M218 49L234 49L236 60L216 60Z"/>',
-                chest: '<path d="M215 60Q226 63 237 60L254 67Q258 70 257 78L252 112L200 112L195 78Q194 70 198 67Z"/>',
-                stomach: '<path d="M200 112L252 112L250 140L202 140Z"/>',
-                r_upper_arm: '<path d="M197 67Q187 70 185 82L181 120L193 121L196 96Z"/>', r_forearm: '<path d="M181 122L193 123L189 160L178 158Z"/>', r_hand: '<path d="M177 160L189 162Q192 172 188 182Q184 188 180 186Q174 183 175 176Z"/>',
-                pelvis: '<path d="M200 140L252 140Q262 150 262 170Q256 196 226 200L100 200Q70 196 66 170Q66 148 90 144Z"/>',
-                tail: '<path d="M68 158Q44 156 30 176Q22 196 26 216Q38 196 50 186Q60 178 70 178Z"/>',
-                l_thigh: '<path d="M210 196L236 196L232 230L214 230Z"/><path d="M96 196L122 196L120 230L102 230Z"/>',
-                l_shin: '<path d="M214 232L232 232L229 270L217 270Z"/><path d="M102 232L120 232L117 270L105 270Z"/>',
-                l_foot: '<path d="M216 272L230 272L234 284L212 284Z"/><path d="M104 272L118 272L122 284L100 284Z"/>',
-                r_thigh: '<path d="M236 192L252 192L250 224L238 224Z"/><path d="M122 192L138 192L136 224L124 224Z"/>',
-                r_shin: '<path d="M238 226L250 226L248 262L240 262Z"/><path d="M124 226L136 226L134 262L126 262Z"/>',
-                r_foot: '<path d="M239 264L249 264L253 276L236 276Z"/><path d="M125 264L135 264L139 276L122 276Z"/>',
-            },
-            mirrorArms: 452,   // the left arm: the right arm mirrored about x = 226
+            vb: '2 0 376 310', person: true, ox: -36, zones: { ...HL_BODY_ZONES.centaur.m, ...Object.fromEntries(Object.entries(hlUpperOf(HL_MALE)).map(([z, s]) => [z, hlMove(s, (x, y) => [x - 36, y])])) }, fem: HL_BODY_ZONES.centaur.f, floor: [170, 298, 2.7],
             back: ['r_thigh', 'r_shin', 'r_foot', 'tail'],
-            anchors: { head: [226, 30, 0], neck: [226, 54, 0], chest: [226, 88, 0], stomach: [226, 126, 0], pelvis: [160, 170, 0], tail: [44, 190, 0],
-                r_upper_arm: [189, 96, 98], r_forearm: [185, 140, 96], r_hand: [182, 174, 92], l_upper_arm: [263, 96, 82], l_forearm: [267, 140, 84], l_hand: [270, 174, 88],
-                l_thigh: [223, 213, 90], l_shin: [223, 251, 90], l_foot: [223, 280, 0], r_thigh: [244, 208, 90], r_shin: [244, 244, 90], r_foot: [244, 272, 0] },
-            head: 126,   // the person's head pieces, moved over by this much
+            anchors: { pelvis: [166.1, 150.4, 0], tail: [335.8, 155.9, 62], l_thigh: [70.8, 196.7, 92], l_shin: [62.8, 245.6, 104], l_foot: [45.3, 290.9, 0], r_thigh: [100.7, 201.1, 70], r_shin: [113.1, 239.8, 84], r_foot: [109.5, 285.8, 0] },
         },
         insect: {   // head, thorax (chest), abdomen (stomach and hips); the front legs on the arm zones, the middle and rear legs share the leg zones
-            vb: '0 0 300 220',
-            zones: {
-                head: '<path d="M240 58Q262 50 272 66Q276 84 258 90Q242 92 236 80Q232 66 240 58Z"/>',
-                neck: '<path d="M222 70L238 64L238 86L224 88Z"/>',
-                chest: '<path d="M170 60Q206 52 222 70L224 88Q214 110 182 112Q160 108 158 86Q158 68 170 60Z"/>',
-                stomach: '<path d="M158 80Q132 70 104 76L100 122Q132 128 160 106Z"/>',
-                pelvis: '<path d="M104 76Q64 78 46 98Q40 118 62 128Q86 134 100 122Z"/>',
-                l_wing: '<path d="M176 60Q140 20 84 24Q74 30 86 40Q130 56 170 66Z"/>',
-                r_wing: '<path d="M182 58Q160 10 120 6Q110 10 118 20Q146 44 176 62Z"/>',
-                l_upper_arm: '<path d="M206 104L214 102L226 130L218 134Z"/>', l_forearm: '<path d="M218 134L226 130L240 168L232 170Z"/>', l_hand: '<path d="M232 170L240 168L252 180L238 182Z"/>',
-                r_upper_arm: '<path d="M196 108L202 106L206 128L200 130Z"/>', r_forearm: '<path d="M200 130L206 128L212 160L206 162Z"/>', r_hand: '<path d="M206 162L212 160L220 172L206 174Z"/>',
-                l_thigh: '<path d="M176 110L184 110L176 140L168 140Z"/><path d="M150 104L158 106L140 134L132 132Z"/>',
-                l_shin: '<path d="M168 140L176 140L164 182L156 182Z"/><path d="M132 132L140 134L116 172L108 170Z"/>',
-                l_foot: '<path d="M156 182L164 182L158 196L146 196Z"/><path d="M108 170L116 172L104 186L94 184Z"/>',
-                r_thigh: '<path d="M186 110L192 110L190 136L184 136Z"/><path d="M160 106L166 108L156 130L150 128Z"/>',
-                r_shin: '<path d="M184 136L190 136L186 170L180 170Z"/><path d="M150 128L156 130L140 162L134 160Z"/>',
-                r_foot: '<path d="M180 170L186 170L184 182L174 182Z"/><path d="M134 160L140 162L132 176L124 174Z"/>',
-            },
+            vb: '0 0 300 220', zones: HL_BODY_ZONES.insect, floor: [128, 208, 2.1],
             back: ['r_wing', 'r_upper_arm', 'r_forearm', 'r_hand', 'r_thigh', 'r_shin', 'r_foot'],
-            extra: '<path class="part" d="M262 54Q270 30 290 22M256 52Q258 28 272 14"/>',   // the antennae
             fold: { tail: 'pelvis' },
-            anchors: { head: [256, 74, 0], neck: [230, 78, 0], chest: [192, 84, 0], stomach: [130, 100, 0], pelvis: [72, 104, 0], l_wing: [120, 36, 20], r_wing: [150, 30, 30],
-                l_upper_arm: [216, 118, 70], l_forearm: [229, 151, 70], l_hand: [242, 177, 0], r_upper_arm: [201, 118, 80], r_forearm: [206, 146, 80], r_hand: [212, 170, 0],
-                l_thigh: [172, 125, 100], l_shin: [166, 161, 100], l_foot: [154, 190, 0], r_thigh: [188, 123, 95], r_shin: [185, 153, 95], r_foot: [181, 177, 0] },
+            anchors: { head: [53.8, 93.8, 0], neck: [79.6, 91.5, 0], chest: [112.7, 86.9, 0], stomach: [180.3, 107.6, 0], pelvis: [226.3, 130.6, 0], l_wing: [219.4, 57, -12], r_wing: [219.4, 31.7, -20],
+                l_upper_arm: [72.2, 130.6, 130], l_forearm: [46.5, 162.4, 100], l_hand: [31.7, 196, 0], r_upper_arm: [92, 143.5, 140], r_forearm: [86.9, 171.1, 70], r_hand: [85.1, 199.6, 0],
+                l_thigh: [155, 130.6, 40], l_shin: [183.1, 162.4, 72], l_foot: [200.1, 196.9, 0], r_thigh: [134.3, 132.5, 60], r_shin: [148.1, 156.9, 75], r_foot: [155.9, 178.5, 0] },
         },
         spirit: {   // a dashed outline that fades into wisps below the waist; the legs fold onto the stomach
-            vb: '0 0 200 300', person: true, cls: ' spirit',
-            zones: { head: HL_MALE.head, neck: HL_MALE.neck, chest: HL_MALE.chest, stomach: '<path d="M68 112L132 112L126 160Q100 172 74 160Z"/>',
-                r_upper_arm: HL_MALE.r_upper_arm, r_forearm: HL_MALE.r_forearm, r_hand: HL_MALE.r_hand },
-            mirrorArms: 200,
-            extra: '<path class="wisp" d="M80 162Q70 200 88 228Q96 250 84 280M100 168Q96 206 112 236Q120 258 108 290M120 162Q132 198 118 224Q110 244 122 270"/>',
-            // the female chart: her waist, the stomach fading out a little narrower, the wisps from it
-            fem: { stomach: '<path d="M79 110L121 110L118 124Q117 134 121 156Q100 168 79 156Q83 134 82 124Z"/>' },
-            femExtra: '<path class="wisp" d="M84 158Q74 196 90 226Q98 248 86 278M100 164Q96 202 110 232Q118 254 106 286M116 158Q128 194 116 220Q108 240 120 266"/>',
+            vb: '28 2 144 294', person: true, cls: ' spirit', zones: { ...hlUpperOf(HL_MALE), ...HL_BODY_ZONES.spirit.m }, fem: HL_BODY_ZONES.spirit.f, floor: [100, 290, .8],
             fold: { pelvis: 'stomach', l_thigh: 'stomach', l_shin: 'stomach', l_foot: 'stomach', r_thigh: 'stomach', r_shin: 'stomach', r_foot: 'stomach', tail: 'stomach' },
-            anchors: { ...HL_ANCHOR, stomach: [100, 136, 0] },
+            anchors: { stomach: [100, 136, 0] },
         },
         slime: {   // one zone, "Body" (engine zone: chest), a core inside; one notch on the outline per wound (up to 8)
-            vb: '0 0 200 200', cls: ' slime', all: 'chest',
-            zones: { chest: '<path d="M14 150C10 108 46 64 100 62C154 64 190 108 186 150C182 176 150 182 100 182C50 182 18 176 14 150Z"/>' },
-            extra: '<circle class="core" cx="100" cy="124" r="12"/>',
-            anchors: { chest: [150, 110, 0] },   // only for a lock, beside the core
-            woundAt: [[52, 82, -40], [150, 82, 40], [184, 140, 80], [16, 140, -80], [100, 62, 0], [130, 182, 0], [70, 182, 0], [178, 112, 60]],
+            vb: '0 0 200 172', cls: ' slime', all: 'chest', zones: HL_BODY_ZONES.slime, floor: [102, 153, 1.7],
+            extra: '<circle class="core" cx="100.5" cy="85.3" r="6"/>',
+            anchors: { chest: [151.5, 66.6, 0] },   // only for a lock, beside the core
+            woundAt: [[55.1, 33, -44], [155.1, 35.8, 49], [189.8, 102.8, 71], [12.1, 102, -61], [104, 13.6, -1], [132, 155, -3], [66, 154.9, 5], [173.4, 73.4, 65]],
         },
     };
-    // a dragon: the beast with bat wings (a scalloped edge), a longer tail and its horns
-    HL_PLANS.dragon = { ...HL_PLANS.beast, vb: '0 0 300 220',
-        zones: { ...HL_PLANS.beast.zones,
-            l_wing: '<path d="M180 74L150 22Q120 6 92 14Q108 24 106 40Q120 34 132 44Q124 56 128 66Q140 60 150 70L160 80Z"/>',
-            r_wing: '<path d="M196 70L184 18Q168 2 146 4Q160 14 158 28Q170 24 178 32Q172 44 176 52Q184 50 190 58Z"/>',
-            tail: '<path d="M84 82Q50 84 34 110Q22 132 4 150Q30 146 44 128Q58 108 84 98Z"/>' },
-        back: ['r_wing', ...HL_PLANS.beast.back],
-        anchors: { ...HL_PLANS.beast.anchors, l_wing: [128, 40, 20], r_wing: [172, 30, 30], tail: [40, 124, 0] } };
-    // the attached pieces (R2-parts-sheet-2): outline only, no status, at fixed points of the person; which ones a body shows comes
-    // from its bio (the Race card's traits, copied there by the backend), never from the player's race
-    const HL_PARTS = {
-        ears_elf: { at: 'head-side', d: '<path d="M-2 0L-22 -10L-6 8Z"/>' },
-        ears_cat: { at: 'head-top', d: '<path d="M-14 0L-12 -18L-2 -4Z"/><path d="M14 0L12 -18L2 -4Z"/>' },
-        ears_fox: { at: 'head-top', d: '<path d="M-14 0L-14 -24L-2 -6Z"/><path d="M14 0L14 -24L2 -6Z"/>' },
-        horns_ram: { at: 'head-side', d: '<path d="M-2 -6C-14 -14 -24 -6 -22 4C-20 12 -10 12 -10 4C-10 0 -14 -2 -16 2"/>' },
-        horns: { at: 'head-top', d: '<path d="M-8 0L-14 -22L-2 -4Z"/><path d="M8 0L14 -22L2 -4Z"/>' },
-        antlers: { at: 'head-top', d: '<path d="M-6 0L-14 -26M-11 -14L-22 -20M-13 -22L-8 -32M6 0L14 -26M11 -14L22 -20M13 -22L8 -32"/>' },
-        antennae: { at: 'head-top', d: '<path d="M-4 0Q-10 -18 -20 -26M4 0Q10 -18 20 -26"/>' },
-        tails_fox3: { at: 'lower-back', d: '<path d="M0 0Q30 10 40 40Q30 30 14 30Q4 20 0 0Z"/><path d="M0 0Q36 -4 54 20Q40 16 24 22Q8 14 0 0Z"/><path d="M0 0Q20 24 18 56Q10 42 0 36Q-4 18 0 0Z"/>' },
-        arms_second: { at: 'torso-side', d: '<path d="M0 0L-10 30L-4 32L6 4Z"/><path d="M-10 32L-14 58L-8 58L-4 34Z"/>' },
-        fins: { at: 'back', d: '<path d="M0 0Q-10 -26 -30 -34Q-24 -14 -26 2Z"/>' },
-        gills: { at: 'neck', d: '<path d="M-2 -4Q-8 0 -2 4M-4 -8Q-12 0 -4 8M-6 -12Q-16 0 -6 12"/>' },
-        tusks: { at: 'mouth', d: '<path d="M-5 0Q-8 8 -4 14Q-2 8 -2 0Z"/><path d="M5 0Q8 8 4 14Q2 8 2 0Z"/>' },
-        wings_feather: { at: 'back', d: '<path d="M0 0C-20 -24 -48 -26 -62 -6C-50 -8 -44 0 -44 10C-34 4 -26 10 -22 20C-16 12 -8 12 0 18Z"/>' },
-        wings_bat: { at: 'back', d: '<path d="M0 0C-12 -20 -34 -30 -60 -26L-52 -14L-60 -4L-46 0L-50 12L-30 8L-22 20Z"/>' },
-        wings_insect: { at: 'back', d: '<path d="M0 0Q-30 -30 -56 -20Q-40 0 0 4Z"/><path d="M0 6Q-26 6 -44 22Q-20 26 0 10Z"/>' },
-        stinger: { at: 'lower-back', d: '<path d="M0 0Q20 10 28 28Q30 36 24 40L30 46L20 44Q14 36 18 30Q12 16 0 6Z"/>' },
-    };
-    // where the points are on the person (front view); a side point is drawn on both sides
-    const HL_POINT = { 'head-top': [100, 10], 'head-side': [83, 28], back: [72, 74], 'lower-back': [118, 170], 'torso-side': [66, 100], neck: [92, 54], mouth: [100, 42] };
+    // the attached pieces (R2-parts-sheet-1): pictures on the person's chart (HL_PIX.partC), one piece for your left side and its mirror
+    // for the other (HL_ONE: a single piece). Which ones a body shows comes from its bio (the Race card's traits, copied there by the
+    // backend), never from the player's race. The wings and a plain tail are zones of the body, with a status of their own.
+    const HL_ONE = ['tails_fox3', 'fins', 'stinger'], HL_ON_BODY = ['tusks', 'gills'];   // HL_ON_BODY: over the skin; the rest is behind the body
+    const HL_HEAD_PART = /^(ears|horns|antlers|antennae|tusks)/, HL_SIDE_PART = /^(ears_elf|horns_ram|arms_second)$/;
+    const HL_WING_MARK = [38, 64, 30];   // where a wing's mark sits, on the piece as it is drawn on the person
     /** The pieces a body shows, from its bio: [part id]. Ears follow the ear kind (no piece for round ears); horns their kind. */
     function hlPiecesOf(bio) {
         const p = [];
@@ -226,6 +121,8 @@
     }
     // the marks, drawn at the zone's anchor across the limb (figure-states-1: every state the panel tells)
     const HL_CRACK = '<path class="mk-gap" d="M-7 0H7"/><path class="mk-crack" d="M-7 -1.4L-3.5 1.6L-.5 -1.6L2.5 1.4L5 -1.2L7 .8"/>';
+    // on the drawn bone: a fine white crack, dark under it
+    const HL_CRACK_FINE = ['M-6.4 .7L-4.4 -1.5L-2.9 1.2L-1 -1.7L.7 1.5L2.4 -1.2L4.2 1L6.4 -.8', 'M-1 -1.7L-1.8 -3.4M.7 1.5L1.6 3.3'].map((d, i, a) => `<path class="${i ? 'mk-crack' : 'mk-gap'}" d="${i ? a[0] + d : d}"/>`).join('');
     const HL_MARK = {
         crack: HL_CRACK,
         splint: HL_CRACK + '<rect class="mk-splint" x="-10" y="-11" width="2" height="22" rx="1"/><rect class="mk-splint" x="8" y="-11" width="2" height="22" rx="1"/>',
@@ -241,14 +138,14 @@
         scar: '<path class="mk-scar" d="M-7 4Q0 -1 7 -5"/>',
     };
     // the mark of each wound state; a broken bone's own state (hlBreaksOf) draws its crack instead when it is as bad or worse
-    const HL_STATE_MARK = { locked: 'crack', bleed: 'drop', infected: 'infect', dirty: 'dirty', raw: 'cut', sprain: 'sprain', bruise: 'bruise', splint: 'splint', treated: 'dress', permanent: 'scar' };
+    const HL_STATE_MARK = { locked: 'crack', dislocated: 'sprain', bleed: 'drop', infected: 'infect', dirty: 'dirty', raw: 'cut', sprain: 'sprain', bruise: 'bruise', splint: 'splint', treated: 'dress', permanent: 'scar' };
     const HL_BREAK_FIG = { raw: ['danger', 'crack'], splint: ['danger', 'splint'], mend: ['warn', 'mend'], crooked: ['ok', 'crooked'] };
     const HL_ZRANK = { ok: 0, warn: 1, danger: 2, missing: 3 };
     const HL_LOCK_SVG = '<g class="mk-lock"><rect x="-5.5" y="-1" width="11" height="9" rx="2"/><path d="M-3.2 -1V-4Q-3.2 -7.5 0 -7.5Q3.2 -7.5 3.2 -4V-1" fill="none"/><circle cx="0" cy="3.5" r="1.2" class="mk-lock-hole"/></g>';
     // the main arteries (decision 2026-11-23: kept on the zone figure): thin red lines while the setting is on; an opened one
     // pulses. On a person: the right side, the left mirrored.
-    const HL_ART_R = { carotid: 'M95.5 48L95 60', subclavian: 'M99 64Q86 62 70 68', brachial: 'M60 72L51 124', radial: 'M50 128L45 168', femoral: 'M92 172L86 232', popliteal: 'M86 234L86 246' };
-    const HL_ART_RF = { ...HL_ART_R, subclavian: 'M99 64Q88 62 76 68', brachial: 'M67 72L59 123', radial: 'M58 127L53 166', femoral: 'M92 174L86 234', popliteal: 'M86 236L86 248' };
+    const HL_ART_R = { carotid: 'M96.2 43Q96 52 97 58', subclavian: 'M98.4 60Q87 56.6 76.4 63', brachial: 'M75 66Q73 86 67.6 104', radial: 'M65.4 110L57.2 140', femoral: 'M93.6 146Q88.6 168 86 198', popliteal: 'M84.8 200L83.2 214' };
+    const HL_ART_RF = { ...HL_ART_R, subclavian: 'M98.4 59Q88 55.6 80 62', brachial: 'M79.4 65Q78 84 73.4 103', radial: 'M71.6 109L64.4 139', femoral: 'M93.4 148Q89 170 90.4 198', popliteal: 'M90 200L89.6 214' };
     const HL_ART_LABEL = { carotid: 'carotid artery', subclavian: 'subclavian artery', aorta: 'aorta', brachial: 'brachial artery', radial: 'radial artery', femoral: 'femoral artery', popliteal: 'popliteal artery' };
     // on any other body each artery is a short line along the zone that draws it (or the zone it folds onto): the engine zone of
     // each artery, and where on that zone's line it sits (a step across the limb, so arteries on one zone lie side by side)
@@ -260,8 +157,8 @@
         const show = !H.cfg || H.cfg.arteries !== false;
         if (!show && !hot.size) return '';
         const R = F.female ? HL_ART_RF : HL_ART_R;
-        // the person's own paths: a person, and the person half of a naga or a spirit (not their legs)
-        const own = (key) => (!F.plan || (F.plan.person && key !== 'femoral' && key !== 'popliteal')) ? (key === 'aorta' ? 'M100 66C104 60 109 63 106 69L101 74V138' : R[key]) : null;
+        // the person's own paths: a person, and the person half of a naga, a centaur or a spirit (not their legs)
+        const own = (key) => (!F.plan || (F.person && key !== 'femoral' && key !== 'popliteal')) ? (key === 'aorta' ? 'M100.4 63C103.6 57.6 107.6 60.6 105 66L100.8 70.6V128' : R[key]) : null;
         const along = (key, side) => {
             const [zone, step] = HL_ART_ZONE[key], z = zone === 'neck' || zone === 'chest' ? zone : `${side}_${zone}`;
             const t = F.target(z), a = t && F.anchorOf(t);
@@ -279,11 +176,20 @@
             const mine = own(key), d = mine || along(key, side);
             if (!d) return '';
             const t = `${side === 'l' ? 'Left ' : side === 'r' ? 'Right ' : ''}${HL_ART_LABEL[key]}${on ? ': open, bleeding' : ''}`;
-            return `<path class="art${on ? ' hot' : ''}" d="${d}"${mine && side === 'l' ? ' transform="translate(200,0) scale(-1,1)"' : ''}><title>${t}</title></path>`;
+            const out = `<path class="art${on ? ' hot' : ''}" d="${d}"${mine && side === 'l' ? ' transform="translate(200,0) scale(-1,1)"' : ''}><title>${t}</title></path>`;
+            return mine ? hlPut(F, out) : out;
         };
         let out = line('aorta', '');
         for (const k of Object.keys(HL_ART_R)) out += line(k, 'r') + line(k, 'l');
         return `<g class="arteries">${out}</g>`;
+    }
+    /** The zones that are gone: an amputated part and the parts below it, unless a prosthetic took its place or only a piece of it is lost
+     *  (both figures and the Selected area use it). */
+    function hlGoneOf(H) {
+        return new Set((H.affl || []).filter(a => a.kind === 'amputated' && !a.prosthetic && !a.piece && a.zone).flatMap(a => {
+            const z = a.zone, s0 = z.slice(0, 2);
+            return /_(upper_arm)$/.test(z) ? [z, s0 + 'forearm', s0 + 'hand'] : /_forearm$/.test(z) ? [z, s0 + 'hand'] : /_thigh$/.test(z) ? [z, s0 + 'shin', s0 + 'foot'] : /_shin$/.test(z) ? [z, s0 + 'foot'] : z === 'head' ? ['head'] : [z];
+        }));
     }
     const HL_BREAK_RANK = ['raw', 'splint', 'mend', 'crooked'];
     /** The worst broken bone of each zone that is still there: { zone: { st, title } }. */
@@ -299,64 +205,117 @@
         }
         return by;
     }
-    /** True when the body has a male and a female chart (a person, or the person half of a naga or a spirit). */
+    /** The box of a zone's shape markup: [x0, y0, x1, y1] (every shape is absolute commands with x y pairs). */
+    function hlBox(markup) {
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const m of String(markup).matchAll(/ d="([^"]+)"/g)) {
+            const n = m[1].match(/-?\d*\.?\d+/g).map(Number);
+            for (let i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); }
+        }
+        return [x0, y0, x1, y1];
+    }
+    /** True when the body has a male and a female chart (a person, or the person half of a naga, a centaur or a spirit). */
     function hlHasSexChart(bio) {
         const plan = HL_PLANS[bio.plan];
-        return !bio.quad && !bio.slime && (!plan || !!plan.person);
+        return !bio.slime && (plan ? !!plan.person : !bio.quad);
     }
-    // wings on a body whose plan has none of its own (a winged beast, naga, centaur, serpent or spirit): the right wing's point,
-    // where its mark goes, and the left wing's (mirrored about the body's middle, or its own point on a side view)
-    const HL_PLAN_WINGS = {
-        naga: { r: [72, 74], mark: [42, 66, 30] }, spirit: { r: [72, 74], mark: [42, 66, 30] }, centaur: { r: [198, 74], mark: [168, 66, 30], vbW: 320 },
-        beast: { l: [186, 60], r: [200, 54], lmark: [156, 48, 30], rmark: [170, 42, 30] }, serpent: { l: [92, 72], r: [100, 68], lmark: [62, 56, 30], rmark: [70, 52, 30] },
-    };
-    /** The drawing of a body: its zones, where marks go, what is drawn behind, and where each engine zone is drawn (target). */
+    /** True for someone under 18: the plain figure, neither male nor female (H.minor: other people, H.measure.minor: you). */
+    const hlYoung = (H) => !!(H.minor || (H.measure && H.measure.minor));
+    /** The drawing of a body: its zones, where marks go, what is drawn behind, where each engine zone is drawn (target), and its
+     *  pictures: the skin on its box, and the pieces attached to it (wings and a tail are pieces with a zone). A piece lies where its
+     *  numbers m = [a, d, e, f] put the person's chart: x' = a x + e, y' = d y + f. */
     function hlFigureOf(H) {
-        const bio = H.bio || {};
-        const plan = HL_PLANS[bio.plan] || null;   // none: a person
-        const female = H.figure === 'female' && hlHasSexChart(bio);
-        const S = female ? HL_FEMALE : HL_MALE;
-        let vb, shapes = {}, anchors, back = [], cx = 100;
-        if (!plan) {
-            for (const z of HL_ALL) shapes[z] = z.startsWith('l_') ? hlMirror(S['r_' + z.slice(2)]) : S[z];
-            if (bio.wings) { shapes.r_wing = HL_PERSON_WING; shapes.l_wing = hlMirror(HL_PERSON_WING); back.push('r_wing', 'l_wing'); }
-            if (bio.tail) { shapes.tail = HL_PERSON_TAIL; back.push('tail'); }
-            vb = bio.wings ? '0 0 200 300' : '28 4 144 296';
-            anchors = female ? HL_ANCHOR_F : HL_ANCHOR;
-        } else {
-            vb = plan.vb; shapes = { ...plan.zones }; back = [...(plan.back || [])]; anchors = { ...plan.anchors };
-            // the person half of a naga or a spirit follows the chart: the female torso and arms
-            if (plan.person && female) {
-                for (const z of ['head', 'neck', 'chest', 'r_upper_arm', 'r_forearm', 'r_hand']) shapes[z] = S[z];
-                if (shapes.stomach === HL_MALE.stomach) shapes.stomach = S.stomach;
-                for (const z of ['r_upper_arm', 'r_forearm', 'r_hand']) anchors[z] = HL_ANCHOR_F[z];
-                Object.assign(shapes, plan.fem || {});
-            }
-            if (plan.mirrorArms) {
-                cx = plan.mirrorArms / 2;
-                for (const z of ['upper_arm', 'forearm', 'hand']) if (shapes['r_' + z] && !shapes['l_' + z]) shapes['l_' + z] = hlMirror(shapes['r_' + z], plan.mirrorArms);
-            }
-            // wings and a tail only on a body that has them out (the serpent's tail is its body); a plan with no wings of its own
-            // takes the parts-sheet wing of the race's kind at its back
-            if (!bio.wings) { delete shapes.l_wing; delete shapes.r_wing; }
-            else if (!shapes.r_wing && HL_PLAN_WINGS[bio.plan]) {
-                const W = HL_PLAN_WINGS[bio.plan], d = HL_PARTS[{ bat: 'wings_bat', insect: 'wings_insect' }[bio.wingKind] || 'wings_feather'].d;
-                const at = (p) => `<g transform="translate(${p[0]} ${p[1]})">${d}</g>`;
-                shapes.r_wing = at(W.r);
-                shapes.l_wing = W.l ? at(W.l) : hlMirror(shapes.r_wing, 2 * cx);
-                anchors.r_wing = W.mark || W.rmark;
-                if (W.lmark) anchors.l_wing = W.lmark;
-                back.unshift('r_wing', 'l_wing');
-                if (W.vbW) { const v = vb.split(' '); v[2] = String(W.vbW); vb = v.join(' '); }
-            }
-            if (!bio.tail && !(plan.body || []).includes('tail')) delete shapes.tail;
+        const bio = H.bio || {}, plan = HL_PLANS[bio.plan] || null, person = !plan || !!plan.person;   // no plan: a person
+        const young = person && hlYoung(H), female = !young && H.figure === 'female' && hlHasSexChart(bio);
+        const who = !person ? 'm' : young ? 'n' : female ? 'f' : 'm', ox = (plan && plan.ox) || 0;
+        const low = young ? HL_YOUNG_AT : [1, 1, 0, 0], right = (head) => (head ? [1, 1, ox, 0] : [low[0], low[1], low[2] + ox, low[3]]);
+        const at = (m) => (x, y) => [m[0] * x + m[2], m[1] * y + m[3]];
+        const own = at([low[0], low[1], low[2] + ox * (1 - low[0]), low[3]]);   // a point of this body's own chart, smaller about the person's middle
+        let vb = plan ? plan.vb : young ? '28 4 144 278' : '28 4 144 296', shapes, anchors;
+        if (!plan) { shapes = { ...HL_PERSON[who] }; anchors = female ? HL_ANCHOR_F : HL_ANCHOR; }
+        else { shapes = { ...plan.zones, ...(female ? plan.fem : null) }; anchors = { ...plan.anchors }; }
+        const cx = person ? 100 + ox : (([x, , w]) => +x + w / 2)(vb.split(' '));
+        if (plan && person) {
+            // a naga's, centaur's or spirit's own parts, made smaller with the rest under 18; its torso and arms are the person's
+            if (young) { for (const z in plan.zones) shapes[z] = hlMove(shapes[z], own); for (const z in anchors) anchors[z] = [...own(anchors[z][0], anchors[z][1]), anchors[z][2]]; }
+            for (const z of HL_UPPER) if (z !== 'stomach' || bio.plan !== 'spirit') shapes[z] = ox ? hlMove(HL_PERSON[who][z], (x, y) => [x + ox, y]) : HL_PERSON[who][z];
+            for (const [z, a] of Object.entries(female ? HL_ANCHOR_F : HL_ANCHOR)) if (HL_UPPER.includes(z) && !anchors[z]) anchors[z] = [...at(right(z === 'head'))(a[0], a[1]), a[2]];
+        } else if (young) anchors = Object.fromEntries(Object.entries(anchors).map(([z, a]) => [z, [...at(right(z === 'head'))(a[0], a[1]), a[2]]]));
+        const back = [...((plan && plan.back) || [])], pieces = [], away = [];
+        // wings and a tail only on a body that has them out (the serpent's tail is its body): a part of the picture that is not there is
+        // cut out of it (away); a plan with no wings of its own takes the wings of the race's kind
+        const drop = (z) => { if (shapes[z]) { away.push(shapes[z]); delete shapes[z]; } };
+        const grow = (z, key, m, front) => { shapes[z] = hlMove(HL_BODY_ZONES[key], at(m)); pieces.push({ key, zone: z, ms: [m], front }); if (!front) back.unshift(z); };
+        if (!bio.tail && !(plan && (plan.body || []).includes('tail'))) drop('tail');
+        else if (!plan && bio.tail) grow('tail', 'tail', right());
+        if (!plan && shapes.tail) anchors = { ...anchors, tail: [...at(right())(139, 221.5), 15] };
+        if (!bio.wings || (plan && plan.all)) { drop('l_wing'); drop('r_wing'); }
+        else if (!shapes.r_wing) {
+            const key = { bat: 'wings_bat', insect: 'wings_insect' }[bio.wingKind] || 'wings_feather', r = right(), w = plan && plan.wing;
+            // a person's: one on each side, behind the body; a side view's: the far one a step ahead behind the body, the near one in front of it
+            const s = w && w[2], side = (x, y, k, dir) => [dir * k, k, x - dir * 80 * k, y - 64 * k];
+            const R = !w ? r : bio.plan === 'serpent' ? side(w[0], w[1], s, 1) : side(w[0] - 12, w[1] - 8, s * .92, -1), L = !w ? [-r[0], r[1], 2 * cx - r[2], r[3]] : side(w[0], w[1], s, -1);
+            grow('r_wing', key, R); grow('l_wing', key, L, !!w);
+            anchors = { ...anchors, r_wing: [...at(R)(HL_WING_MARK[0], HL_WING_MARK[1]), 30], l_wing: [...at(L)(HL_WING_MARK[0], HL_WING_MARK[1]), 150] };
+            const all = vb.split(' ').map(Number), b = hlBox(shapes.l_wing + shapes.r_wing), x = Math.min(all[0], b[0] - 4), y = Math.min(all[1], b[1] - 4);
+            vb = [x, y, Math.max(all[0] + all[2], b[2] + 4) - x, all[1] + all[3] - y].map(hlR).join(' ');
+        }
+        // the other pieces: on a person all of them (a centaur: its head's), on a beast its horns or antlers; a piece above the head
+        // widens the view upwards by the tallest one, so the body stays the same size whichever it wears
+        for (const key of hlPiecesOf(bio)) {
+            const head = HL_HEAD_PART.test(key), horns = plan && plan.horns;
+            let ms, top = 8;
+            if (person && !(ox && !head)) { const r = right(head); ms = HL_ONE.includes(key) ? [r] : [r, [-r[0], r[1], 2 * cx - r[2], r[3]]]; }
+            else if (horns && /^(horns|antlers)$/.test(key)) { const [x, y] = horns; ms = [[1, 1, x - 100, y - 8], [-1, 1, x + 100, y - 8]]; top = y; }
+            else continue;
+            if (HL_PIX.partC.cells[key][5] < 4) { const v = vb.split(' ').map(Number), y = Math.min(v[1], top - 33); vb = [v[0], y, v[2], v[3] + v[1] - y].map(hlR).join(' '); }
+            for (const m of HL_SIDE_PART.test(key) ? ms.map(m => [m]) : [ms]) pieces.push({ key, ms: m, head });
         }
         const fold = (plan && plan.fold) || {};
         const target = (z) => plan && plan.all ? plan.all : shapes[z] ? z : fold[z];
         const anchorOf = (z) => anchors[z] || (z.startsWith('l_') && anchors['r_' + z.slice(2)] ? (([x, y, a]) => [2 * cx - x, y, a ? 180 - a : 0])(anchors['r_' + z.slice(2)]) : null);
-        const extra = (plan && ((female && plan.femExtra) || plan.extra)) || '';
-        return { bio, plan, female, vb, shapes, back, cx, target, anchorOf, extra };
+        const pix = plan ? HL_PIX[bio.plan] : HL_PIX[who], floor = plan ? plan.floor : [100, 293, 1];
+        return { bio, plan, person, female, young, who, ox, front: person && !ox, vb, shapes, back, cx, target, anchorOf, extra: (plan && plan.extra) || '',
+            skin: plan ? pix[who] : pix.skin, box: plan ? pix.box : [0, 0, 200, 300], pieces, away, floor: young && !(plan && plan.cls) ? [...own(floor[0], floor[1]), floor[2] * .9] : floor };
     }
+    // ── the pictures (Wave 4J) ──
+    const hlBoxAttr = ([x, y, w, h]) => `x="${x}" y="${y}" width="${w}" height="${h}"`;
+    const hlImage = (href, box) => `<image href="${href}" ${hlBoxAttr(box)} preserveAspectRatio="none"/>`;
+    /** A picture as a mask on its box: where it is light, the colour under it shows. cut: shapes in black over it, the parts left out. */
+    const hlMask = (id, box, inner, cut = '') => `<mask id="${id}" maskUnits="userSpaceOnUse" ${hlBoxAttr(box)}>${inner}${cut ? `<g class="cut">${cut}</g>` : ''}</mask>`;
+    /** Something drawn on the person's chart, put where this body has its person (HL_YOUNG_AT, a centaur's ox); head: a piece of the head. */
+    function hlPut(F, inner, head) {
+        const y = F.young && !head ? HL_YOUNG_AT : null;
+        return !F.ox && !y ? inner : `<g transform="${y ? `matrix(${y[0]} 0 0 ${y[1]} ${y[2] + F.ox} ${y[3]})` : `translate(${F.ox} 0)`}">${inner}</g>`;
+    }
+    /** The body as pictures: { defs, behind, skin, front }. cls: { zone: the class of its colour (s-<cls>) }; gone: the zones cut out.
+     *  Under the skin the plain colour everywhere, then each hurt part in its own a little past its edge, so its outline and glow take it
+     *  too, and the parts beside it plain again. A piece behind the body is cut where the body covers it (in the zones too: out), and the
+     *  body where a wing in front covers it. */
+    function hlBodyPix(F, id, cls, gone) {
+        const own = new Set(F.pieces.map(p => p.zone).filter(Boolean)), body = Object.keys(F.shapes).filter(z => !own.has(z)).sort((a, b) => F.back.includes(b) - F.back.includes(a));
+        const here = body.filter(z => !gone.has(z)), hurt = here.filter(z => (cls[z] || 'ok') !== 'ok'), g = (k, z) => `<g class="${k} s-${cls[z] || 'ok'}">${F.shapes[z]}</g>`;
+        const shown = F.pieces.filter(p => !(p.zone && gone.has(p.zone)) && !(p.head && gone.has('head')));
+        const cut = [...gone].filter(z => body.includes(z)).concat(shown.filter(p => p.front).map(p => p.zone)).map(z => F.shapes[z]).concat(F.away).join('');
+        let defs = hlMask(`${id}-skin`, F.box, hlImage(F.skin, F.box), cut), behind = '', front = '', n = 0;
+        const skin = `<g class="skin" aria-hidden="true" mask="url(#${id}-skin)"><rect class="pb s-ok" ${hlBoxAttr(F.box)}/>${hurt.length ? hurt.map(z => g('pw', z)).join('') + here.filter(z => !hurt.includes(z)).map(z => g('pk', z)).join('') + hurt.map(z => g('pk', z)).join('') : ''}</g>`;
+        if (F.pieces.length) defs += `<image id="${id}-part" href="${HL_PIX.part}" width="${HL_PIX.partC.w}" height="${HL_PIX.partC.h}" preserveAspectRatio="none"/><g id="${id}-sil" class="cut">${here.concat(shown.filter(p => p.front).map(p => p.zone)).map(z => F.shapes[z]).join('')}</g>`;
+        for (const p of shown) {
+            const [x, y, w, h, X, Y] = HL_PIX.partC.cells[p.key], over = p.front || HL_ON_BODY.includes(p.key);
+            const one = ([a, d, e, f]) => {
+                const box = [Math.min(a * X + e, a * (X + w) + e), d * Y + f, Math.abs(a) * w, d * h].map(hlR), m = `${id}-p${++n}`;
+                defs += hlMask(m, box, `<use href="#${id}-part" transform="matrix(${a} 0 0 ${d} ${hlR(e + a * (X - x))} ${hlR(f + d * (Y - y))})"/>${over ? '' : `<use href="#${id}-sil"/>`}`);
+                return `<rect class="pb s-${(p.zone && cls[p.zone]) || 'ok'}" ${hlBoxAttr(box)} mask="url(#${m})"/>`;
+            };
+            const drawn = p.ms.map(one).join(''), out = p.zone ? drawn : `<g class="part" data-part="${p.key}">${drawn}</g>`;
+            if (over) front += out; else behind += out;
+        }
+        const box = F.vb.split(' ');
+        if (own.size) defs += hlMask(`${id}-out`, box, `<rect class="on" ${hlBoxAttr(box)}/><use href="#${id}-sil"/>`);
+        const wrap = (s) => s && `<g class="skin" aria-hidden="true" opacity=".85">${s}</g>`;
+        return { defs, behind: wrap(behind), skin, front: wrap(front), out: (z) => (own.has(z) && F.back.includes(z) ? ` mask="url(#${id}-out)"` : '') };
+    }
+    let hlFigN = 0;   // the ids in a figure's <defs> (masks, hatch) are unique per render: several figures can be on screen
     /** The engine zones a zone of the figure stands for: itself, and the zones folded onto it (a serpent's chest: its arms too). */
     function hlZonesUnder(H, z) {
         const F = hlFigureOf(H);
@@ -375,28 +334,24 @@
      */
     function hlBodySvg(H, selected) {
         const affl = H.affl || [];
-        const F = hlFigureOf(H), { bio, plan, shapes, back, cx, target, anchorOf } = F;
-        let vb = F.vb;
+        const F = hlFigureOf(H), { plan, shapes, back, cx, target, anchorOf } = F, id = `rpgc-fig-${++hlFigN}`;
         const byZone = {};
         for (const a of affl) if (a.zone) {
-            const st = hlStatusOf(a);
+            const st = hlZoneStateOf(a);
             if (!byZone[a.zone] || HL_RANK.indexOf(st) < HL_RANK.indexOf(byZone[a.zone])) byZone[a.zone] = st;
         }
         // a part that is gone (cut off, torn off, beheaded) is drawn as missing, unless a prosthetic took its place
-        const gone = new Set(affl.filter(a => a.kind === 'amputated' && !a.prosthetic && a.zone).flatMap(a => {
-            const z = a.zone, s0 = z.slice(0, 2);
-            return /_(upper_arm)$/.test(z) ? [z, s0 + 'forearm', s0 + 'hand'] : /_forearm$/.test(z) ? [z, s0 + 'hand'] : /_thigh$/.test(z) ? [z, s0 + 'shin', s0 + 'foot'] : /_shin$/.test(z) ? [z, s0 + 'foot'] : z === 'head' ? ['head'] : [z];
-        }));
+        const gone = hlGoneOf(H);
         const breaks = hlBreaksOf(H, gone);
         // what each drawn zone shows: the worst state of the engine zones it stands for (itself, or the zones folded onto it)
         // (a slime's one body: every wound, as it always was)
         const worst = (list) => list.sort((a, b) => HL_RANK.indexOf(a) - HL_RANK.indexOf(b))[0] || null;
-        const worstOf = (t) => plan && plan.all ? worst(affl.map(hlStatusOf)) : worst(Object.keys(byZone).filter(z => target(z) === t).map(z => byZone[z]));
+        const worstOf = (t) => plan && plan.all ? worst(affl.map(hlZoneStateOf)) : worst(Object.keys(byZone).filter(z => target(z) === t).map(z => byZone[z]));
         const breakOf = (t) => Object.keys(breaks).filter(z => target(z) === t).map(z => breaks[z]).sort((a, b) => HL_BREAK_RANK.indexOf(a.st) - HL_BREAK_RANK.indexOf(b.st))[0] || null;
         const name = (z) => plan && plan.all ? 'Body' : hlZn(z);
         const label = (z, st) => `${name(z)}${st ? ': ' + HL_STATUS_WORD[st] : ': fine'}`;
-        const at = (a, inner) => `<g class="mk" transform="translate(${a[0]} ${a[1]}) rotate(${a[2] ? a[2] - 90 : 0})">${inner}</g>`;
-        const zones = [], marks = [];
+        const at = (a, inner) => `<g class="mk" transform="translate(${a[0]} ${a[1]}) rotate(${a[2] ? a[2] - 90 : 0}) scale(.78)">${inner}</g>`;
+        const zones = [], marks = [], cls = {};
         for (const z of Object.keys(shapes).sort((a, b) => back.includes(b) - back.includes(a))) {
             const st = worstOf(z), lbl = label(z, st), out = gone.has(z);
             // a prosthetic in place of a lost part: the part is drawn, fine
@@ -408,7 +363,8 @@
                 if (HL_ZRANK[bs] > HL_ZRANK[status]) status = bs;
                 if (!mark || HL_ZRANK[bs] >= HL_ZRANK[HL_ZSTATUS[st]]) mark = { mk: bm, title: brk.title };
             }
-            zones.push(`<g class="hz s-${status}${back.includes(z) ? ' far' : ''}${selected === z ? ' sel' : ''}" data-zone="${z}" tabindex="0" role="button" aria-label="${lbl}${out ? ' (gone)' : ''}"><title>${lbl}${out ? ' \u2014 gone' : ''}</title>${shapes[z]}</g>`);
+            cls[z] = status;
+            zones.push((pix) => `<g class="hz s-${status}${back.includes(z) ? ' far' : ''}${selected === z ? ' sel' : ''}" data-zone="${z}"${pix.out(z)} tabindex="0" role="button" aria-label="${lbl}${out ? ' (gone)' : ''}"><title>${lbl}${out ? ' \u2014 gone' : ''}</title>${shapes[z]}</g>`);
             const a = mark && !(plan && plan.all) && anchorOf(z);
             if (a) marks.push(at(a, `<title>${mark.title}</title>${HL_MARK[mark.mk]}`));
         }
@@ -417,22 +373,10 @@
         // a lock beside each locked zone, outside the outline
         const lockAt = new Set((H.locks || []).flatMap(l => l.zones || (l.zone ? [l.zone] : [])).map(target).filter(Boolean));
         const locks = [...lockAt].map(z => { const a = anchorOf(z); if (!a) return ''; const dx = a[0] < cx - 4 ? -17 : a[0] > cx + 4 ? 17 : 26; return `<g transform="translate(${a[0] + dx} ${a[1]}) scale(1.5)">${HL_LOCK_SVG}</g>`; }).join('');
-        // the attached pieces: on a person (and the person half of a naga or a spirit) at the person's points, a side piece on both
-        // sides; a centaur's head pieces moved over to its head; a beast's horns or antlers at its own point
-        let parts = '';
-        for (const id of hlPiecesOf(bio)) {
-            const P = HL_PARTS[id];
-            const pt = !plan || plan.person ? HL_POINT[P.at] : plan.head && /^(head|mouth)/.test(P.at) ? [HL_POINT[P.at][0] + plan.head, HL_POINT[P.at][1]]
-                : plan.horns && /^(horns|antlers)$/.test(id) ? plan.horns : null;
-            if (!pt) continue;
-            // a piece above the head (ears, horns, antlers, antennae) widens the view upwards so it is drawn whole
-            if (pt[1] - 34 < +vb.split(' ')[1]) { const [x, y, w, hh] = vb.split(' ').map(Number); vb = `${x} ${pt[1] - 34} ${w} ${hh + y - (pt[1] - 34)}`; }
-            parts += `<g class="part" data-part="${id}" transform="translate(${pt[0]} ${pt[1]})">${P.d}</g>`;
-            if (/side/.test(P.at)) parts += `<g class="part" data-part="${id}" transform="translate(${2 * cx - pt[0]} ${pt[1]}) scale(-1,1)">${P.d}</g>`;
-        }
-        return `<svg class="gfig${(plan && plan.cls) || ''}" viewBox="${vb}" role="group" aria-label="${plan && plan.all ? 'Your body: press it to see its wounds' : 'Your body: press a part to see its wounds'}">`
-            + parts
-            + `<g class="zones">${zones.join('')}</g>${F.extra}${hlArterySvg(H, F)}<g class="marks">${marks.join('')}</g><g class="locks" aria-hidden="true">${locks}</g></svg>`;
+        const pix = hlBodyPix(F, id, cls, gone);
+        return `<svg class="gfig${(plan && plan.cls) || ''}" viewBox="${F.vb}" role="group" aria-label="${plan && plan.all ? 'Your body: press it to see its wounds' : 'Your body: press a part to see its wounds'}">`
+            + `<defs>${pix.defs}</defs>${pix.behind}${pix.skin}${pix.front}`
+            + `<g class="zones">${zones.map(z => z(pix)).join('')}</g>${F.extra}${hlArterySvg(H, F)}<g class="marks">${marks.join('')}</g><g class="locks" aria-hidden="true">${locks}</g></svg>`;
     }
     const HL_ZONE_FE = { head: 'Head', neck: 'Neck', chest: 'Chest', stomach: 'Stomach', pelvis: 'Hips', l_upper_arm: 'Left upper arm', l_forearm: 'Left forearm', l_hand: 'Left hand', r_upper_arm: 'Right upper arm', r_forearm: 'Right forearm', r_hand: 'Right hand',
         l_thigh: 'Left thigh', l_shin: 'Left shin', l_foot: 'Left foot', r_thigh: 'Right thigh', r_shin: 'Right shin', r_foot: 'Right foot', l_wing: 'Left wing', r_wing: 'Right wing', tail: 'Tail' };
@@ -441,16 +385,24 @@
     const hlZn = (z) => { if (hlSlime) return 'Body'; const n = HL_ZONE_FE[z] || z; return hlQuad ? n.replace('upper arm', 'foreleg (upper)').replace('forearm', 'foreleg').replace('hand', 'forepaw').replace('thigh', 'hind leg (upper)').replace('shin', 'hind leg').replace('foot', 'hind paw') : n; };
     const HL_DEPTH_WORDS = [['none', 'None: the wounds only, no locks and no meters'], ['light', 'Light: wounds and the locks only'], ['medium', 'Medium: + blood, water, food, sleep, sanity, cold and heat, sickness'], ['heavy', 'Heavy: + stamina, strain, stress'], ['custom', 'Custom: you set each part below']];
     function hlTrayRows(H) {
-        if (!H.tray || !H.tray.length) return null;
+        // Prompt 1, P7: a dislocated joint is put back by hand, with nothing carried: the tray shows for it too
+        const dislocated = [...new Set((H.affl || []).filter(a => a.kind === 'dislocated' && a.zone).map(a => a.zone))];
+        if ((!H.tray || !H.tray.length) && !dislocated.length) return null;
         const target = hlTrayTarget(H, state.hlZone);
         const where = target && target.zone ? hlZn(target.zone).toLowerCase() : null;
-        const needsWound = new Set(['bandage', 'clean', 'splint', 'tourniquet', 'stitch', 'remove_object', 'healed_by_magic']);
+        const needsWound = new Set(['bandage', 'clean', 'splint', 'tourniquet', 'stitch', 'cauterize', 'remove_object', 'healed_by_magic']);
         const say = (t) => ({ bandage: `I bandage my ${where} with the ${t.item}.`, clean: `I clean the wound on my ${where} with the ${t.item}.`, splint: `I splint my ${where} with the ${t.item}.`, tourniquet: `I tie the ${t.item} tight above the wound on my ${where}.`,
-            stitch: `I stitch the wound on my ${where} with the ${t.item}.`, remove_object: `I work what is stuck in my ${where} out with the ${t.item}.`, healed_by_magic: `I use the ${t.item} on my ${where}.`,
+            stitch: `I stitch the wound on my ${where} with the ${t.item}.`, cauterize: `I sear the wound on my ${where} shut with the ${t.item}.`, remove_object: `I work what is stuck in my ${where} out with the ${t.item}.`, healed_by_magic: `I use the ${t.item} on my ${where}.`,
             painkiller: `I take the ${t.item}.`, drink: `I drink from the ${t.item}.`, eat: `I eat the ${t.item}.` })[t.act];
-        const btns = H.tray.filter(t => !needsWound.has(t.act) || where).map(t => h('button', { class: 'rpgc-btn', title: say(t),
+        const btns = (H.tray || []).filter(t => !needsWound.has(t.act) || where).map(t => h('button', { class: 'rpgc-btn', title: say(t),
             onclick: () => send({ type: 'health_edit', chatId: state.chatId, op: 'care', act: t.act === 'drink' ? 'drank' : t.act === 'eat' ? 'ate' : t.act, where: needsWound.has(t.act) ? where : '', say: say(t) }) },
             `${t.label}${needsWound.has(t.act) ? ` — ${where}` : ''}`, h('small', null, ` (${t.item})`)));
+        // one button for each joint out of its socket: the act reads as the story's "put it back" (200 hlCare reduces it); it needs no item, and it names the
+        // joint by its zone key (the displayed part of a four-legged body or a slime does not map back to its zone)
+        for (const z of dislocated) {
+            const part = hlZn(z).toLowerCase(), say = `I put my ${part} back into its socket.`;
+            btns.push(h('button', { class: 'rpgc-btn', title: say, onclick: () => send({ type: 'health_edit', chatId: state.chatId, op: 'care', act: 'put_it_back', where: z, say }) }, `Put it back \u2014 ${part}`));
+        }
         if (!btns.length) return null;
         return h('div', { class: 'rpgc-set' }, h('h5', null, 'Treat with what you carry'), h('div', { class: 'rpgc-row rpgc-hltray' }, ...btns),
             h('p', { class: 'rpgc-note' }, `Press a part on the body first to choose where. It goes into your next reply as what you did; the story decides how well it goes.${H.ops && H.ops.length ? ` Done: ${H.ops.map(o => o.say).filter(Boolean).slice(-2).join(' ')}` : ''}`),
@@ -481,7 +433,7 @@
             badInner.length ? h('div', { class: 'rpgc-row' }, ...badInner.map(chip)) : null,
             inner.length ? h('p', { class: 'rpgc-note' }, badInner.length ? `The other ${inner.length - badInner.length} organs are fine.` : 'Brain, eyes, ears, heart, lungs, liver, stomach, spleen, kidneys and guts: all fine.')
                 : h('p', { class: 'rpgc-note' }, H.bio && H.bio.slime ? 'A slime has no organs but its core.' : H.bio && H.bio.undead ? 'Undead: no soft organs left.' : H.bio && H.bio.spirit ? 'A spirit has no flesh.' : ''),
-            gone.length ? h('p', { class: 'rpgc-note' }, h('b', null, 'Lost for good: '), gone.map(a => a.zone ? hlZn(a.zone).toLowerCase() : a.text).join(', ')) : null);
+            gone.length ? h('p', { class: 'rpgc-note' }, h('b', null, 'Lost for good: '), gone.map(a => a.zone && !a.piece ? hlZn(a.zone).toLowerCase() : a.text).join(', ')) : null);
     }
     // your height, weight and measurements (the HUD's own lines win); the race's size from its book
     function hlLen(cm, imp) {
@@ -503,12 +455,15 @@
         const cells = keys.map(k => h('div', null, h('small', null, NAME[k]), editing
             ? h('input', { type: 'text', 'aria-label': NAME[k], value: vals[k] ?? (M[k] == null ? '' : show(k)), placeholder: k === 'weight' ? (imp ? 'lb' : 'kg') : (imp ? 'ft and in, or in' : 'cm'), oninput: (e) => { vals[k] = e.target.value; } })
             : h('b', null, show(k)), !editing && M.src && M.src[k] === 'hud' ? h('small', null, ' from the HUD') : null));
+        cells.push(h('div', null, h('small', null, 'Hair'), editing
+            ? h('input', { type: 'text', 'aria-label': 'Hair', maxlength: 60, value: vals.hair ?? (M.hair || ''), placeholder: 'long, silver', oninput: (e) => { vals.hair = e.target.value; } })
+            : h('b', null, M.hair || '\u2014'), !editing && M.src && M.src.hair === 'hud' ? h('small', null, ' from the HUD') : null));
         const save = () => { send({ type: 'health_edit', chatId: state.chatId, op: 'measure', values: { ...vals }, form: M.form || undefined }); state.hlMeasEdit = false; state.hlMeasVals = {}; };
         return h('div', { class: 'rpgc-set' }, h('h5', null, 'Your measurements', M.form ? ` · in ${M.form}` : ''),
             h('div', { class: 'rpgc-hlmeas' }, ...cells),
             h('div', { class: 'rpgc-row' }, editing ? h('button', { class: 'rpgc-btn primary', onclick: save }, 'Save') : h('button', { class: 'rpgc-btn', onclick: () => { state.hlMeasEdit = true; state.hlMeasVals = {}; render(); } }, 'Edit'),
                 editing ? h('button', { class: 'rpgc-btn', onclick: () => { state.hlMeasEdit = false; state.hlMeasVals = {}; render(); } }, 'Cancel') : null),
-            editing ? h('p', { class: 'rpgc-note' }, `Type ${imp ? '5 ft 9, 69 in or 154 lb' : '175, 1.75 m or 62 kg'}; any unit works. Empty clears it. A line the HUD prints (Height:, Weight:, Measurements:) always wins.`) : null,
+            editing ? h('p', { class: 'rpgc-note' }, `Type ${imp ? '5 ft 9, 69 in or 154 lb' : '175, 1.75 m or 62 kg'}; any unit works. Empty clears it. Hair is drawn on the figure by its length and colour. A line the HUD prints (Height:, Weight:, Measurements:, Hair:) always wins.`) : null,
             M.minor ? h('p', { class: 'rpgc-note' }, 'Bust, waist and hips are not kept for a character under 18.') : null,
             M.race ? h('p', { class: 'rpgc-note' }, h('b', null, 'Your race in its book: '), M.race.say || `about ${M.race.heightM} m`) : null);
     }
@@ -548,53 +503,488 @@
             h('div', { class: 'rpgc-wrow' }, h('span', { class: 'rpgc-chip' }, 'Scar'), x.where ? h('b', null, x.where) : null, h('span', null, x.what), h('span', { class: 'rpgc-note' }, 'cosmetic: no penalty')),
             h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-mini', title: 'Take it off the list (a healer undid it)', onclick: hlInjSend(x, 'heal') }, 'Remove')))));
     }
+    // ───────── Body & Health 2: the figure card (Design 2, contract B2-B4; task 81) ─────────
+    // The player's figure: six severity steps (B3), the Bones, Organs and Armour layers drawn as crisp hollow line art inside
+    // today's outline (B4), badges on leader lines outside it (B2), the Lost tag, R and L. Today's zones stay the hit areas with
+    // today's words; today's fracture marks, arteries, locks and attached pieces are kept. hlBodySvg above still draws the
+    // people's small body figures (their cards). Every layer shape is path data in the person chart's own units (the male chart,
+    // viewBox 28 4 144 296); the female chart, the centaur and the naga take the same drawings fitted zone by zone onto their own
+    // zone boxes, so a bone or an organ always sits inside its zone. Badges and the Lost tag are HTML buttons over the drawing,
+    // placed in % of the viewBox, so they keep a 44 px target whatever size the drawing is shown at.
+    // ── B3: six steps ──
+    const HL_STEP_CLS = ['ok', 'lime', 'warn', 'orange', 'danger', 'missing'];
+    const HL_STEP_WORD = ['Fine', 'Scratched', 'Hurt', 'Badly hurt', 'Critical', 'Lost'];
+    /** A wound's step (B3), from the fields the engine keeps: sev 0-3, bleed 0-4, infected, kind, state, necrotic (W2). */
+    function hlStepOf(a) {
+        if (a.kind === 'amputated' && !a.piece) return a.prosthetic ? 0 : 5;
+        if (a.state === 'healed' || a.state === 'permanent' || a.scar) return 0;
+        if ((a.sev | 0) >= 3 || (a.bleed | 0) >= 3 || a.necrotic) return 4;
+        if ((a.sev | 0) === 2 || (a.kind === 'fracture' && a.state === 'raw') || a.kind === 'dislocated' || a.infected) return 3;
+        if ((a.sev | 0) === 1) return 2;
+        return 1;
+    }
+    /** The step of every drawn zone: the worst of the engine zones it stands for; a gone zone is Lost. */
+    function hlZoneSteps(H, F, gone) {
+        const steps = {};
+        for (const z of Object.keys(F.shapes)) steps[z] = gone.has(z) ? 5 : 0;
+        for (const a of H.affl || []) {
+            if (!a.zone) continue;
+            const t = F.plan && F.plan.all ? F.plan.all : F.target(a.zone);
+            if (!t || steps[t] === 5) continue;
+            steps[t] = Math.max(steps[t] || 0, hlStepOf(a));
+        }
+        return steps;
+    }
+    // ── the layers a body has (decision 1, Q1) and the ones shown (Q2: hmsSystems.health.layers) ──
+    const HL_LAYERS = ['bones', 'organs', 'armour'];
+    const HL_LAYER_WORD = { bones: 'Bones', organs: 'Organs', armour: 'Armour' };
+    /** slime and spirit: none; beast, dragon, serpent, insect: Armour only; a person, a naga, a centaur: all three (no Bones on a
+     *  body with no bones, no Organs on an undead one). */
+    function hlLayersOf(H) {
+        const bio = H.bio || {}, plan = bio.plan;
+        if (plan === 'slime' || plan === 'spirit' || bio.slime || bio.spirit) return [];
+        if (['beast', 'dragon', 'serpent', 'insect'].includes(plan)) return ['armour'];
+        return HL_LAYERS.filter(l => !(l === 'bones' && bio.bones === false) && !(l === 'organs' && bio.undead));
+    }
+    /** The layers shown: the remembered choice cut to what this body has; unset: Bones on where the body has bones (Q1). */
+    function hlLayersOn(H, saved) {
+        const have = hlLayersOf(H);
+        if (Array.isArray(saved)) return saved.filter(l => have.includes(l));
+        return have.includes('bones') ? ['bones'] : [];
+    }
+    /** The remembered layer choice (hmsSystems.health.layers), or undefined while it is unset. */
+    const hlLayersSaved = () => { const c = (S().hmsSystems || {}).health; return isObj(c) && Array.isArray(c.layers) ? c.layers : undefined; };
+    // ── the layers drawn from sheets: a piece in two passes, its body in its colour, its lit edges lighter ──
+    /** One piece of a sheet at its place on the person's chart. seen: the masks this figure already has (a left limb, a second item of the
+     *  same kind use them again); fill: a style for the body pass. */
+    function hlCell(id, sheet, C, key, seen, fill = '') {
+        const [x, y, w, h, X, Y] = C.cells[key], box = [X, Y, w, h], name = `${id}-${sheet}-${key}`, first = !seen.has(name);
+        seen.add(name);
+        const pass = (hi) => (first ? hlMask(name + hi, box, `<use href="#${id}-${sheet}${hi}" x="${hlR(X - x)}" y="${hlR(Y - y)}"/>`) : '') + `<rect class="${hi ? 'ph' : 'pa'}" ${hlBoxAttr(box)} mask="url(#${name}${hi})"${hi ? '' : fill}/>`;
+        return pass('') + pass('-hi');
+    }
+    const hlSheet = (id, sheet, href, hi, C) => [['', href], ['-hi', hi]].map(([k, u]) => `<image id="${id}-${sheet}${k}" href="${u}" width="${C.w}" height="${C.h}" preserveAspectRatio="none"/>`).join('');
+    /** The layers' pictures of this body: her own on the female chart, the male chart's on every other person (hlPut places them). */
+    const hlLayerPix = (F) => (!F.person ? null : F.female ? HL_PIX.f : HL_PIX.m);
+    /** True when the Bones layer has a bone in this zone: a whole person's zones; a naga's and a centaur's upper body. */
+    const hlBoneIn = (F, z) => F.person && (F.plan ? HL_UPPER : HL_ALL).includes(z);
+    /** B4 Bones: the skeleton as a picture, a group per zone in the zone's step colour under it; none in a gone zone. */
+    function hlBonesSvg(F, id, steps, gone) {
+        const P = hlLayerPix(F), all = [0, 0, 200, 300];
+        if (!P) return '';
+        // under 18: the skull as it is, the bones below the chin placed with the body
+        const at = (href) => hlPut(F, !F.young ? hlImage(href, all) : `<svg ${hlBoxAttr([0, 0, 200, 41])} viewBox="0 0 200 41">${hlImage(href, all)}</svg>`, true)
+            + (F.young ? hlPut(F, `<svg ${hlBoxAttr([0, 41, 200, 259])} viewBox="0 41 200 259">${hlImage(href, all)}</svg>`) : '')
+            + (F.plan ? hlPut(F, `<rect x="70" y="112" width="60" height="188" fill="url(#${id}-low)"/>`) : '');   // the spine fades out where the other half begins
+        const zones = Object.keys(F.shapes).filter(z => hlBoneIn(F, z) && !gone.has(z)).sort((a, b) => (steps[a] || 0) - (steps[b] || 0));
+        const cut = [...gone].filter(z => F.shapes[z]).map(z => F.shapes[z]).join('');
+        return `<defs>${F.plan ? `<linearGradient id="${id}-low" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".07" stop-color="#000"/></linearGradient>` : ''}${hlMask(`${id}-bone`, F.box, at(P.bone), cut)}${hlMask(`${id}-bone-hi`, F.box, at(P.boneHi), cut)}</defs>`
+            + `<g class="bones" aria-hidden="true"><g mask="url(#${id}-bone)">${zones.map(z => `<g class="bz s-${HL_STEP_CLS[steps[z] || 0]}" data-zone="${z}">${F.shapes[z]}</g>`).join('')}</g><rect class="ph" ${hlBoxAttr(F.box)} mask="url(#${id}-bone-hi)"/></g>`;
+    }
+    // ── B4 Organs: one per engine organ (HL_ORGANS): the zone it is in; its picture is in the sheet (HL_PIX.m.orgC), or, for the eyes, the
+    // ears and the race organs (Gate, core, horns, third eye), a small drawing on the person's chart: its outline, its detail lines ──
+    const hlDisc = (x, y, r) => `M${hlR(x - r)} ${y}A${r} ${r} 0 1 0 ${hlR(x + r)} ${y}A${r} ${r} 0 1 0 ${hlR(x - r)} ${y}Z`;
+    const HL_ORGAN_SHAPE = {
+        brain: ['head'], r_lung: ['chest'], l_lung: ['chest'], heart: ['chest'], liver: ['stomach'], stomach: ['stomach'], spleen: ['stomach'], kidneys: ['stomach'], guts: ['stomach'],
+        r_eye: ['head', 'M92.7 23.1Q95.7 20.3 98.7 23.1Q95.7 25.7 92.7 23.1Z', hlDisc(95.7, 23, 1.2)],
+        l_eye: ['head', 'M101.3 23.1Q104.3 20.3 107.3 23.1Q104.3 25.7 101.3 23.1Z', hlDisc(104.3, 23, 1.2)],
+        r_ear: ['head', 'M87.4 21.6C84.4 21.6 84.4 28.8 87.6 30.4M87.6 24C86.2 24.4 86.4 27 87.6 27.6'],
+        l_ear: ['head', 'M112.6 21.6C115.6 21.6 115.6 28.8 112.4 30.4M112.4 24C113.8 24.4 113.6 27 112.4 27.6'],
+        gate: ['chest', hlDisc(100, 71, 4.2) + hlDisc(100, 71, 2)],
+        core: ['chest', hlDisc(100, 88, 2.8)],
+        horns: ['head', 'M94.4 8.6C91.8 4.6 91.2 .6 92.8 -3.4C94 .2 95.8 3.2 97.6 6.4ZM105.6 8.6C108.2 4.6 108.8 .6 107.2 -3.4C106 .2 104.2 3.2 102.4 6.4Z'],
+        third_eye: ['head', 'M97 15.4Q100 12.6 103 15.4Q100 18.2 97 15.4Z', hlDisc(100, 15.4, .9)],
+    };
+    // the order they are drawn in, back to front: the kidneys and spleen behind, the heart over the lungs, the race organs on top
+    const HL_ORGAN_Z = ['kidneys', 'spleen', 'r_lung', 'l_lung', 'liver', 'stomach', 'guts', 'heart', 'brain', 'r_eye', 'l_eye', 'r_ear', 'l_ear', 'gate', 'core', 'horns', 'third_eye'];
+    const HL_ORGAN_LINE = new Set(['r_ear', 'l_ear']);   // drawn as lines, no fill
+    const HL_ORGAN_CLS = { ok: 'ok', out: 'ok', hurt: 'warn', damaged: 'orange', broken: 'danger', lost: 'lost' };
+    const HL_ORGAN_WORD = { ok: 'fine', hurt: 'hurt', damaged: 'damaged', broken: 'broken', lost: 'lost', hidden: 'hidden', out: 'out' };
+    const HL_ORGAN_DEFAULT = [['brain', 'Brain'], ['r_eye', 'Right eye'], ['l_eye', 'Left eye'], ['r_ear', 'Right ear'], ['l_ear', 'Left ear'], ['heart', 'Heart'], ['r_lung', 'Right lung'], ['l_lung', 'Left lung'], ['liver', 'Liver'], ['stomach', 'Stomach'], ['spleen', 'Spleen'], ['kidneys', 'Kidneys'], ['guts', 'Guts']];
+    /** B4 Organs: teal when fine, a hurt one in its rank's colour (HL_ORGAN_RANK), a lost one hatched. The title is the Organs list's
+     *  chip text ("Stomach · damaged"); data-zone, so pressing an organ selects its zone. */
+    function hlOrgansSvg(H, F, id, gone, hatch) {
+        const P = hlLayerPix(F), seen = new Set();
+        if (!P) return '';
+        const list = (H.organs && H.organs.length ? H.organs : HL_ORGAN_DEFAULT.map(([key, label]) => ({ key, label, status: 'ok' })))
+            .slice().sort((p, q) => HL_ORGAN_Z.indexOf(p.key) - HL_ORGAN_Z.indexOf(q.key));
+        let out = '';
+        for (const o of list) {
+            const sh = HL_ORGAN_SHAPE[o.key]; if (!sh || o.status === 'hidden') continue;
+            const [z, d, lines] = sh; if (gone.has(z)) continue;
+            const cls = HL_ORGAN_CLS[o.status] || 'ok', fill = cls === 'lost' ? ` style="fill:url(#${hatch})"` : '';
+            out += `<g class="og o-${cls}${o.special ? ' race' : ''}${HL_ORGAN_LINE.has(o.key) ? ' ln' : ''}" data-zone="${z}"><title>${pEsc(o.label)} · ${HL_ORGAN_WORD[o.status] || pEsc(o.status)}</title>`
+                + hlPut(F, d ? `<path d="${d}"${fill}/>${lines ? `<path class="dt" d="${lines}"/>` : ''}` : hlCell(id, 'org', P.orgC, o.key, seen, fill), z === 'head') + '</g>';
+        }
+        return `<defs>${hlSheet(id, 'org', P.org, P.orgHi, P.orgC)}</defs><g class="organs">${out}</g>`;
+    }
+    // ── B4 Armour: an overlay per protective item, by its slot (Q80-2: H.protection = [{ name, slot, zones, pct, word, tint }]) ──
+    // the slots with a picture (HL_PIX.m.armC): the zone it is drawn on, the right side for the limb slots
+    const HL_ARMOUR_ZONE = { circlet: 'head', helm: 'head', cuirass: 'chest', pauldron: 'r_upper_arm', vambrace: 'r_forearm', gauntlet: 'r_hand', greave: 'r_shin', boot: 'r_foot', shield: 'r_forearm' };
+    const HL_TINT_TONE = { gold: 'warn', violet: 'violet', steel: 'ice', bronze: 'orange', accent: 'accent' };
+    /** B4 Armour: each item on its zones, by slot (task 82 sets slot and zones from the item word), in its tint; an item at 25% or less
+     *  is faint. A cuirass is one piece over chest and stomach. No picture for it (no slot, a side-view body, the horse and serpent
+     *  halves): the zone's own outline is the shell. */
+    function hlArmourSvg(H, F, id, gone) {
+        const P = hlLayerPix(F), seen = new Set();
+        let out = '';
+        for (const it of H.protection || []) {
+            const zones = (it.zones || []).map(z => F.target(z)).filter(z => z && !gone.has(z)), tone = HL_TINT_TONE[it.tint] || 'accent', thin = it.pct != null && it.pct <= 25;
+            const title = `<title>${pEsc(it.name)}${it.pct != null ? ` · ${it.pct}%` : it.word ? ` · ${pEsc(it.word)}` : ''}</title>`, drawn = new Set();
+            for (const z of zones) {
+                if (drawn.has(z)) continue;
+                const left = z.startsWith('l_'), base = it.slot === 'cuirass' && z === 'stomach' ? 'chest' : left ? 'r_' + z.slice(2) : z;
+                const pic = P && HL_ARMOUR_ZONE[it.slot] === base && !(F.plan && !HL_UPPER.includes(z));
+                const cell = pic && hlCell(id, 'arm', P.armC, it.slot, seen);
+                out += `<g class="arm t-${tone}${thin ? ' thin' : ''}" data-zone="${z}">${title}${pic ? hlPut(F, left ? hlMirror(cell) : cell, base === 'head') : F.shapes[z]}</g>`;
+                drawn.add(z);
+                if (pic && base === 'chest') { drawn.add('chest'); drawn.add('stomach'); }
+            }
+        }
+        return `${seen.size ? `<defs>${hlSheet(id, 'arm', P.arm, P.armHi, P.armC)}</defs>` : ''}<g class="armour">${out}</g>`;
+    }
+    // ── B2 badges: up to three per zone (bleeding, the worst wound kind, the care), then "+n" ──
+    const HL_KIND_ORDER = ['amputated', 'fracture', 'dislocated', 'burn', 'frostbite', 'internal', 'deep', 'bite', 'lodged', 'concussion', 'venom', 'infection', 'sick', 'cut', 'sprain', 'strain', 'bruise', 'other'];
+    const HL_CARE_ORDER = ['tourniquet', 'cauterized', 'stitched', 'splint', 'clean', 'dirty', 'treated'];
+    /** A wound's care, by B6's words: a set bone's splint (it keeps a 'clean' dressing too), else the dressing, else a tended
+     *  wound's generic "treated". Shared with the Selected area's pills. */
+    function hlCareOf(a) {
+        if (a.state === 'splinted' || a.dressing === 'splint') return 'splint';
+        if (a.dressing && a.dressing !== 'none') return a.dressing;
+        if (a.state === 'treated') return 'treated';
+        return null;
+    }
+    const hlIconTone = (id) => (HUD_ICONS[id] || {}).tone || 'accent';
+    const hlIconName = (id) => (HUD_ICONS[id] || {}).name || '';
+    /** The badges of each drawn zone: { zone: [{ icon, tone, label, title, pulse } | { more, tone, label }] }, in B2's order; past
+     *  three, one "+n". Labels are today's words ("Zone: word"); title the bleed level or the icon's name (Q80-3). */
+    function hlBadgesOf(H, F, gone) {
+        const by = {}, breaks = hlBreaksOf(H, gone);
+        const name = (z) => F.plan && F.plan.all ? 'Body' : hlZn(z);
+        for (const a of H.affl || []) {
+            if (!a.zone || a.state === 'healed') continue;
+            const t = F.plan && F.plan.all ? F.plan.all : F.target(a.zone);
+            if (!t || gone.has(t)) continue;
+            (by[t] = by[t] || []).push(a);
+        }
+        const out = {};
+        for (const [z, list] of Object.entries(by)) {
+            const b = [], rest = [];
+            const bleed = Math.max(0, ...list.map(a => a.bleed | 0));
+            if (bleed) b.push({ icon: 'bleeding', tone: 'danger', label: `${name(z)}: ${HL_STATUS_WORD.bleed}`, pulse: true, title: ['', 'Light bleeding', 'Moderate bleeding', 'Heavy bleeding', 'Arterial bleeding'][Math.min(4, bleed)] });
+            const open = list.filter(a => a.state !== 'healed' && (a.kind !== 'amputated' || (a.piece && !a.prosthetic)));
+            const kinds = [...open].sort((x, y) => hlStepOf(y) - hlStepOf(x) || HL_KIND_ORDER.indexOf(x.kind) - HL_KIND_ORDER.indexOf(y.kind));
+            kinds.forEach((a, i) => {
+                const brk = a.kind === 'fracture' && breaks[a.zone];
+                const it = { icon: hudIconFor('wound', a), label: brk ? brk.title : `${name(z)}: ${a.piece ? pEsc(a.text) : HL_STATUS_WORD[hlStatusOf(a)]}` };
+                it.tone = hlIconTone(it.icon); if (!brk && !a.piece) it.title = hlIconName(it.icon);
+                (i === 0 ? b : rest).push(it);
+            });
+            const cares = [...new Set(open.map(hlCareOf).filter(Boolean))].sort((x, y) => HL_CARE_ORDER.indexOf(x) - HL_CARE_ORDER.indexOf(y));
+            cares.forEach((c, i) => {
+                const st = c === 'dirty' ? 'dirty' : c === 'splint' ? 'splint' : 'treated', icon = hudIconFor('care', c);
+                (i === 0 ? b : rest).push({ icon, tone: hlIconTone(icon), label: `${name(z)}: ${HL_STATUS_WORD[st]}`, title: hlIconName(icon) });
+            });
+            const shown = b.slice(0, 3), more = b.length - shown.length + rest.length;
+            if (more > 0) shown.push({ more, tone: 'accent', label: `${name(z)}: ${HL_STATUS_WORD[hlZoneStateOf(open[0] || list[0])] || HL_STATUS_WORD.bleed}` });
+            if (shown.length) out[z] = shown;   // only a lost limb folded onto it (a naga's shin): the Lost tag says it
+        }
+        return out;
+    }
+    /** A part's badges, one fewer: the last ones as "+n"; of two, the first alone with "+n" in its title. more: the "+n" badge's label. */
+    function hlFoldBadges(list, more) {
+        const n = list.reduce((k, b) => k + (b.more || 1), 0), left = list.filter(b => !b.more).slice(0, Math.max(1, list.length - 2));
+        if (list.length > 2) return [...left, { more: n - left.length, tone: 'accent', label: more }];
+        return [{ ...left[0], title: `${left[0].title ? left[0].title + ', ' : ''}+${n - 1}` }];
+    }
+    // ── the figure: zones in six steps, the layers, fracture marks, arteries, locks, leader lines; badges and Lost tags over it ──
+    // HL_BADGE_PX: a badge's 44 px touch box and a 2 px gap. The badges are laid out twice, and CSS shows one by the figure's own
+    // width (container hlfig, 20em): 'w' for a figure of 270 px and up (a gap close to desk-2's), 'n' for one down to 150 px (the
+    // iPhone SE at UI 125% in the wide window). The gap, in the picture's own units, keeps 46 px between badges at the narrowest
+    // width each layout is shown at.
+    const HL_GUTTER = 52, HL_TOPBAND = 24, HL_BADGE_PX = 46, HL_FIG_MINW = { w: 270, n: 150 };
+    // the player's hair (task 106): length and colour read from its words ("long, silver"); five lengths are drawn (HL_PIX.hairC)
+    const HL_HAIR_COLOUR = [[/\b(platinum)\b/, '#efe6c8'], [/\b(light|sky|ice|pale) blue\b|\b(aqua|cyan)\b/, '#86cdf2'], [/\b(dark|navy|midnight) blue\b|\bnavy\b/, '#31509a'], [/\bdark brown\b/, '#4e3424'],
+        [/\bstrawberry blonde?\b/, '#e8a06a'], [/\b(black|raven|jet|ebony)\b/, '#26262e'], [/\b(brown|brunette?|chestnut|chocolate|hazel)\b/, '#7d5231'], [/\bauburn\b/, '#8e3b1f'], [/\b(ginger|orange|copper)\b/, '#d9772b'],
+        [/\b(red|crimson|scarlet|ruby)\b/, '#c23434'], [/\b(pink|rose|peach)\b/, '#ef8fb7'], [/\b(blonde?|gold(en)?|yellow|honey|flaxen|sandy)\b/, '#e8c65a'], [/\b(silver|gr[ae]y|ash(en)?)\b/, '#b4bdc9'], [/\b(white|snow\w*|ivory)\b/, '#f0f3f7'],
+        [/\bblue\b/, '#4f86e0'], [/\b(teal|turquoise)\b/, '#2fa7a0'], [/\bmint\b/, '#9fe0c0'], [/\b(green|emerald)\b/, '#4fa366'], [/\b(lavender|lilac)\b/, '#b9a3e6'], [/\b(purple|violet|indigo)\b/, '#8b5cc7']];
+    // how far down it falls (the first that fits; a colour alone is a middling length): 0 none, 1 short, 2 to the neck, 3 the shoulders, 4 the chest, 5 the waist and below
+    const HL_HAIR_LEN = [[/\b(bald|hairless|shaved|shaven|no hair|none)\b/, 0], [/\b(very|extremely|really) long\b|\b(waist|hip|thigh|knee|ankle|floor)\b/, 5], [/\bshoulders?\b/, 3], [/\blong\b|\bback\b/, 4], [/\b(short|cropped|buzz\w*|crew|pixie|undercut|spik\w+)\b/, 1]];
+    /** The hair as markup for this body, '' where there is none: no words, a bald head, a lost head, a body with no person's head. */
+    function hlHairSvg(H, F, id, gone) {
+        const text = String((H.measure && H.measure.hair) || '').toLowerCase();
+        if (!text || gone.has('head') || !F.person) return '';
+        const len = (HL_HAIR_LEN.find(([re]) => re.test(text)) || [null, 2])[1];
+        if (!len) return '';
+        const at = HL_HAIR_COLOUR.map(([re, c]) => [text.search(re), c]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0], P = HL_PIX;
+        return `<defs>${hlSheet(id, 'hair', P.hair, P.hairHi, P.hairC)}</defs><g class="hair" data-len="${len}" aria-hidden="true"${at ? ` style="--hair:${at[1]}"` : ''}>${hlPut(F, hlCell(id, 'hair', P.hairC, len, new Set()), true)}</g>`;
+    }
+    /** The Body figure (B2-B4) as markup: <div class="rpgc-hlfig2"> holding the <svg class="gfig g2"> and its buttons.
+     *  selected: state.hlZone; layers: the layers on (hlLayersOn). Every zone keeps today's aria-label and <title> words. */
+    function hlFigure2(H, selected, layers) {
+        const affl = H.affl || [], F = hlFigureOf(H), { plan, shapes, back, cx, front, target, anchorOf } = F;
+        const on = new Set(layers || []), gone = hlGoneOf(H), steps = hlZoneSteps(H, F, gone), breaks = hlBreaksOf(H, gone);
+        const uid = ++hlFigN, id = `rpgc-fig-${uid}`, hatch = `rpgc-hatch-${uid}`;
+        // today's words for each zone (as hlBodySvg): the worst wound state by HL_RANK
+        const byZone = {};
+        for (const a of affl) if (a.zone) { const st = hlZoneStateOf(a); if (!byZone[a.zone] || HL_RANK.indexOf(st) < HL_RANK.indexOf(byZone[a.zone])) byZone[a.zone] = st; }
+        const worst = (l) => l.sort((a, b) => HL_RANK.indexOf(a) - HL_RANK.indexOf(b))[0] || null;
+        const worstOf = (t) => plan && plan.all ? worst(affl.map(hlZoneStateOf)) : worst(Object.keys(byZone).filter(z => target(z) === t).map(z => byZone[z]));
+        const name = (z) => plan && plan.all ? 'Body' : hlZn(z);
+        const label = (z, st) => `${name(z)}${st ? ': ' + HL_STATUS_WORD[st] : ': fine'}`;
+        let [vx, vy, vw, vh] = F.vb.split(' ').map(Number);
+        const [bx, by, bw, bh] = [vx, vy, vw, vh];
+        // the view: today's, with a gutter at each side for the badges and a band on top for R and L
+        vx -= HL_GUTTER; vw += 2 * HL_GUTTER; vy -= HL_TOPBAND; vh += HL_TOPBAND;
+        const order = Object.keys(shapes).sort((a, b) => back.includes(b) - back.includes(a));
+        const cls = Object.fromEntries(order.map(z => [z, HL_STEP_CLS[steps[z] || 0]])), pix = hlBodyPix(F, id, cls, gone);
+        let zones = '';
+        for (const z of order) {
+            const s = HL_STEP_CLS[steps[z] || 0], out = gone.has(z), lbl = label(z, worstOf(z));
+            const sh = out ? shapes[z].replace(/<path /g, `<path style="fill:url(#${hatch})" `) : shapes[z];
+            zones += `<g class="hz s-${s}${back.includes(z) ? ' far' : ''}${selected === z ? ' sel' : ''}" data-zone="${z}"${pix.out(z)} tabindex="0" role="button" aria-label="${lbl}${out ? ' (gone)' : ''}"><title>${lbl}${out ? ' — gone' : ''}</title>${sh}</g>`;
+        }
+        // the stage: a faint light behind the body and the ring it stands on
+        const [gx, gy, gk] = F.floor.map(hlR), ring = (k, c = '') => `<ellipse class="fl${c}" cx="${gx}" cy="${gy}" rx="${hlR(50 * gk * k)}" ry="${hlR(5.6 * gk * k)}"/>`;
+        const stage = `<g class="stage" aria-hidden="true"><ellipse cx="${hlR(bx + bw / 2)}" cy="${hlR(by + bh / 2)}" rx="${hlR(bw * .58)}" ry="${hlR(bh * .54)}" fill="url(#${id}-aura)"/>${ring(1)}${ring(.76, ' f2')}${ring(1.26, ' f3')}</g>`;
+        // fracture marks: across the bone with Bones on (gap and zigzag in the step colour), today's crack mark with Bones off (one
+        // per drawn zone, its worst break, as hlBodySvg; none on a slime)
+        let marks = '';
+        for (const z of Object.keys(shapes)) {
+            const b = !(plan && plan.all) && !gone.has(z) && Object.keys(breaks).filter(k => target(k) === z).map(k => breaks[k]).sort((p, q) => HL_BREAK_RANK.indexOf(p.st) - HL_BREAK_RANK.indexOf(q.st))[0];
+            const a = b && anchorOf(z); if (!a) continue;
+            const bone = on.has('bones') && hlBoneIn(F, z), fine = bone && b.st !== 'crooked';
+            marks += `<g class="mk${bone ? ' onbone s-' + HL_STEP_CLS[steps[z] || 0] : ''}" transform="translate(${a[0]} ${a[1]}) rotate(${a[2] ? a[2] - 90 : 0})${fine ? '' : ' scale(.78)'}"><title>${b.title}</title>${fine ? HL_CRACK_FINE : HL_MARK[HL_BREAK_FIG[b.st][1]]}</g>`;
+        }
+        // locks (the zones today's locks name): a small muted lock on the corner of the zone's Lost tag or first badge; a zone with
+        // neither gets the same small mark on the figure, beside the zone (the orchestrator's note of 2026-12-12)
+        const lockAt = new Set((H.locks || []).flatMap(l => l.zones || (l.zone ? [l.zone] : [])).map(target).filter(Boolean));
+        // badges and Lost tags: two columns in the gutters, each item at its zone's height, pushed apart so none overlap
+        const badges = hlBadgesOf(H, F, gone), mid = vx + vw / 2;
+        // a front view keeps each limb's badges on its own side; the middle zones (head, neck, torso), and every zone of a side view
+        // (the centaur), go to the column with fewer, the nearer one on a tie
+        const sideOf = (a) => !front ? null : a[0] < cx - 2 ? 'L' : a[0] > cx + 2 ? 'R' : null;
+        const groups = [];
+        for (const z of new Set(affl.filter(a => a.kind === 'amputated' && !a.prosthetic && !a.piece && a.zone).map(a => target(a.zone)).filter(Boolean))) {
+            const a = anchorOf(z); if (a) groups.push({ z, a, fixed: sideOf(a), list: [{ lost: true, label: `${label(z, worstOf(z))} (gone)` }] });
+        }
+        for (const z of Object.keys(badges)) { const a = anchorOf(z); if (a) groups.push({ z, a, fixed: sideOf(a), list: badges[z] }); }
+        groups.sort((p, q) => !!q.list[0].lost - !!p.list[0].lost || !p.fixed - !q.fixed || p.a[1] - q.a[1]);
+        for (const z of lockAt) { const g = groups.find(g => g.z === z); if (g) g.list[0] = { ...g.list[0], lock: true }; }
+        const lockMarks = [...lockAt].filter(z => !groups.some(g => g.z === z)).map(z => { const a = anchorOf(z); if (!a) return '';
+            const dx = a[0] < cx - 4 ? -14 : a[0] > cx + 4 ? 14 : 22; return `<svg class="lkm" x="${hiN(a[0] + dx - 6)}" y="${hiN(a[1] - 6)}" width="12" height="12" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5"/><g transform="translate(5 4.5)">${hudIcon('lock', 14)}</g></svg>`; }).join('');
+        // the columns, one for both widths. A column holds as many as fit a figure of 270 px; past that, its groups nearest the middle move
+        // across while the other has room, then the fullest parts fold into "+n", down to their first badge (the parts' own list has the rest)
+        const top = vy + HL_TOPBAND + 20, bottom = vy + vh - 20, gapAt = (minW) => Math.max(42, HL_BADGE_PX * vw / minW), cap = Math.floor((bottom - top) / gapAt(HL_FIG_MINW.w)) + 1, count = { L: 0, R: 0 };
+        for (const g of groups) {
+            g.side = g.fixed || (count.L === count.R ? (g.a[0] < mid ? 'L' : 'R') : count.R < count.L ? 'R' : 'L');
+            count[g.side] += g.list.length;
+        }
+        for (const [from, to] of [['L', 'R'], ['R', 'L']]) {
+            const movable = groups.filter(g => g.side === from && !g.list[0].lost).sort((p, q) => Math.abs(p.a[0] - cx) - Math.abs(q.a[0] - cx));
+            for (const g of movable) {
+                if (count[from] <= cap) break;
+                if (count[to] + g.list.length > cap) continue;
+                g.side = to; count[from] -= g.list.length; count[to] += g.list.length;
+            }
+        }
+        for (const side of ['L', 'R']) while (count[side] > cap) {
+            const g = groups.filter(g => g.side === side).sort((p, q) => q.list.length - p.list.length)[0];
+            if (g.list.length < 2) break;
+            count[side] -= g.list.length; g.list = hlFoldBadges(g.list, label(g.z, worstOf(g.z))); count[side] += g.list.length;
+        }
+        // one layout per width (HL_FIG_MINW): the same items in the same order, each with its own height and leader
+        const layout = (minW) => {
+            const gap = gapAt(minW);
+            const items = [];
+            for (const { z, a, side, list } of groups) {
+                const n = list.length, dir = (a[2] || 90) * Math.PI / 180;
+                // the dot: on the zone, spread along the limb; a zone drawn across the middle has its dots at its edge toward the column
+                const across = Math.abs(a[0] - cx) < 3 || !front;
+                const edge = across && front ? (side === 'R' ? 1 : -1) * ({ head: 10, neck: 5, pelvis: 17 }[z] || 13) : 0;
+                list.forEach((b, i) => {
+                    const k = i - (n - 1) / 2, ox = Math.cos(dir) * k * 7, oy = Math.sin(dir) * k * 7 || k * 7;
+                    const dot = b.lost ? [a[0] + (side === 'L' ? -4 : 4), a[1]] : [a[0] + edge + ox, a[1] + oy];
+                    items.push({ ...b, zone: z, side, dot, want: a[1] + k * gap * .5 });
+                });
+            }
+            for (const side of ['L', 'R']) {
+                // a column closes up where it does not fit at the gap (a figure narrower than 270 px, or more parts than fit), so it never leaves the figure
+                const col = items.filter(i => i.side === side).sort((p, q) => p.want - q.want), step = Math.min(gap, (bottom - top) / Math.max(1, col.length - 1));
+                col.forEach((it, i) => { it.y = Math.max(it.want, top, i ? col[i - 1].y + step : -1e9); });
+                for (let i = col.length - 1; i >= 0; i--) col[i].y = Math.min(col[i].y, bottom, i < col.length - 1 ? col[i + 1].y - step : 1e9);
+                for (const it of col) it.x = side === 'L' ? vx + HL_GUTTER / 2 : vx + vw - HL_GUTTER / 2;
+            }
+            return items;
+        };
+        const W = layout(HL_FIG_MINW.w), N = layout(HL_FIG_MINW.n);
+        const pct = (v, o, w) => `${hiN((v - o) / w * 100)}%`;
+        const lead = (it) => { const ex = it.x + (it.side === 'L' ? 1 : -1) * (it.lost ? 34 : 20);
+            return `<path class="ld t-${it.lost ? 'missing' : it.tone}" d="M${hiN(it.x)} ${hiN(it.y)}L${hiN(ex)} ${hiN(it.y)}L${hiN(it.dot[0])} ${hiN(it.dot[1])}"/><circle class="ldot" cx="${hiN(it.dot[0])}" cy="${hiN(it.dot[1])}" r="1.8"/>`; };
+        const lk = '<span class="lk" aria-hidden="true">' + hudIcon('lock', 16) + '</span>';
+        let btns = '';
+        W.forEach((it, i) => {
+            const n = N[i], pos = `--w-left:${pct(it.x, vx, vw)};--w-top:${pct(it.y, vy, vh)};--n-left:${pct(n.x, vx, vw)};--n-top:${pct(n.y, vy, vh)}`, mark = it.lock ? lk : '';
+            if (it.lost) btns += `<button type="button" class="rpgc-hllost ${it.side === 'L' ? 'at-l' : 'at-r'}" data-zone="${it.zone}" aria-label="${it.label}" title="${it.label}" style="${pos}"><span>Lost</span>${hudIcon('lost', 16)}${mark}</button>`;
+            else if (it.more) btns += `<button type="button" class="rpgc-hlbadge more" data-zone="${it.zone}" aria-label="${it.label}" title="${it.label}" style="${pos}"><span>+${it.more}</span>${mark}</button>`;
+            else { const t = it.title ? `${it.label} (${it.title})` : it.label; btns += `<button type="button" class="rpgc-hlbadge t-${it.tone}${it.pulse ? ' pulse' : ''}" data-zone="${it.zone}" aria-label="${t}" title="${t}" style="${pos}">${hudIcon(it.icon, 24)}${mark}</button>`; }
+        });
+        // R and L: the figure faces you (a front view only: a person, a naga, a spirit)
+        const rl = front ? '<span class="rpgc-hlrl r" aria-hidden="true">R</span><span class="rpgc-hlrl l" aria-hidden="true">L</span>' : '';
+        const svg = `<svg class="gfig g2${(plan && plan.cls) || ''}${[...on].map(l => ' lay-' + l).join('')}" viewBox="${vx} ${vy} ${vw} ${vh}" role="group" aria-label="${plan && plan.all ? 'Your body: press it to see its wounds' : 'Your body: press a part to see its wounds'}">`
+            + `<defs><pattern id="${hatch}" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><path class="hatch" d="M0 0V5"/></pattern>`
+            + `<radialGradient id="${id}-aura"><stop offset="0" class="au0"/><stop offset="1" class="au1"/></radialGradient>${pix.defs}</defs>`
+            + stage + pix.behind + pix.skin + pix.front + `<g class="zones">${zones}</g>${hlHairSvg(H, F, id, gone)}${F.extra}`
+            + (on.has('organs') ? hlOrgansSvg(H, F, id, gone, hatch) : '') + (on.has('bones') ? hlBonesSvg(F, id, steps, gone) : '') + (on.has('armour') ? hlArmourSvg(H, F, id, gone) : '')
+            + hlArterySvg(H, F) + `<g class="marks">${marks}</g><g class="leads lw" aria-hidden="true">${W.map(lead).join('')}</g><g class="leads ln" aria-hidden="true">${N.map(lead).join('')}</g><g class="locks" aria-hidden="true">${lockMarks}</g></svg>`;
+        return `<div class="rpgc-hlfig2" style="--fig-r:${hiN(vw / vh)}">${svg}${rl}${btns}</div>`;
+    }
+    // The figure card and its handlers (Wave 4B seam, Design 2: task 81 owns these two; renderHealth, task 82's, calls them).
+    /** The figure card (B2): the layer chips (real buttons with aria-pressed, only the layers this body has), the hint ("Tap" where
+     *  there is no hover), the figure. Returns the <section class="rpgc-hlfig"> element. */
+    function hlFigureCard(H, selected) {
+        const have = hlLayersOf(H), layers = hlLayersOn(H, hlLayersSaved()), on = new Set(layers);
+        const touch = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+        const chips = have.length ? `<div class="rpgc-hlchips" role="group">${have.map(l => `<button type="button" class="rpgc-check" data-layer="${l}" aria-pressed="${on.has(l)}"><span class="box" aria-hidden="true">${hudIcon('check', 16)}</span><span>${HL_LAYER_WORD[l]}</span></button>`).join('')}</div>` : '';
+        const map = `<div class="rpgc-hlmap${H.bio && H.bio.undead ? ' undead' : ''}${H.bio && H.bio.bones === false ? ' nobones' : ''}${H.bio && H.bio.slime ? ' gel' : ''}">${hlFigure2(H, selected, layers)}</div>`;
+        const card = h('section', { class: 'rpgc-hlfig' });
+        card.innerHTML = `${chips}<p class="rpgc-hlhint">${touch ? 'Tap a part to inspect it' : 'Select a part to inspect it'}</p>${map}`;
+        return card;
+    }
+    /** The figure card's handlers: a zone, an organ, an armour shell, a badge or a Lost tag picks its zone (pick, renderHealth's);
+     *  a layer chip turns its layer on or off and remembers the choice in hmsSystems.health.layers (Q2). */
+    function hlFigureWire(root, H, pick) {
+        root.addEventListener('click', (e) => {
+            const t = e.target.closest && e.target.closest('[data-layer], [data-zone]');
+            if (!t) return;
+            const l = t.getAttribute('data-layer');
+            if (!l) { pick(t.getAttribute('data-zone')); return; }
+            // the whole remembered choice, not only what this body shows, so a layer this body lacks stays as it was
+            const saved = hlLayersSaved(), cur = new Set(Array.isArray(saved) ? saved : hlLayersOn(H));
+            if (cur.has(l)) cur.delete(l); else cur.add(l);
+            const s = S(), c = (s.hmsSystems = isObj(s.hmsSystems) ? s.hmsSystems : {});
+            c.health = isObj(c.health) ? c.health : {};
+            c.health.layers = HL_LAYERS.filter(x => cur.has(x));
+            saveSettings();
+        });
+        // the zones are SVG groups (role="button"): Enter and Space press them; the badges and tags are real buttons already
+        root.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const g = e.target.closest && e.target.closest('[data-zone]');
+            if (!g || g.tagName === 'BUTTON') return;
+            e.preventDefault(); pick(g.getAttribute('data-zone'));
+        });
+    }
+    // ───────── Design 3 (Wave 4C, C1-C3; task 88): the wound rows open their source, a wound with no place on this body is warned about and moved ─────────
+    // The shared pieces are 035's (warnHtml, srcPopHtml, moveHtml, trustAct ...); this part draws them in the Body card: the warning above the wound list, a wound's
+    // text as the button that opens its pop-over (a Move to another body part under it), and the Moved line with Undo. The card's key in the trust state is 'health';
+    // the wound's key is its id. The backend (200) moves the wound: hlFold applies this chat's 'wound' moves, so a moved wound arrives on its new part.
+    const HL_T4 = 'health';
+    const hlHtmlEl = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
+    const hlWoundId = (key) => `w-${String(key).replace(/[^A-Za-z0-9_-]+/g, '_')}`;      // the wound's id in the page: its key has spaces, an id may not
+    const hlWoundIt = (a) => ({ id: hlWoundId(a.key), name: a.text, kind: 'wound', key: a.key, cur: a.zone || '', label: (z) => (z ? hlZn(z) : 'no body part') });
+    /** The parts of this body to move a wound to, grouped as the picker shows them: the zones the figure draws (a serpent has no arms to offer). */
+    function hlZoneGroups(H) {
+        const F = hlFigureOf(H), zones = Object.keys(HL_ZONE_FE).filter(z => F.shapes[z]);
+        const used = new Set();
+        const groups = [['Head and body', /^(head|neck|chest|stomach|pelvis)$/], ['Left arm', /^l_(upper_arm|forearm|hand)$/], ['Right arm', /^r_(upper_arm|forearm|hand)$/],
+            ['Left leg', /^l_(thigh|shin|foot)$/], ['Right leg', /^r_(thigh|shin|foot)$/], ['Other parts', /./]]
+            .map(([label, re]) => ({ label, opts: zones.filter(z => !used.has(z) && re.test(z)).map(z => (used.add(z), { id: z, label: hlZn(z) })) })).filter(g => g.opts.length);
+        return groups.length === 1 ? [{ opts: groups[0].opts }] : groups;      // a body of one part (a slime) needs no group name
+    }
+    /** C1: one warning above the wounds for each wound with no place on this body (hms.warn.wounds, the dismissed left out by the backend). */
+    function hlWoundWarnEls() {
+        return ((state.hms && state.hms.warn && state.hms.warn.wounds) || []).map(w => {
+            const el = hlHtmlEl(warnHtml({ key: `wound:${w.key}`, level: 'warning',
+                head: w.zone ? `${hlZn(w.zone)} is not part of this body, so this wound has no place on it.` : 'This wound has no body part, so it has no place on the body.',
+                line: w.text, body: 'Move it to a part of this body, or dismiss this.',
+                acts: [{ act: 'move-wound', label: 'Move to a body part', aria: `Move the wound "${w.text}" to a body part`, primary: true }, { act: 'dismiss', label: 'Dismiss', aria: `Dismiss the note about the wound "${w.text}"` }] }));
+            el.addEventListener('click', (ev) => {
+                const b = ev.target.closest('button[data-t4act]');
+                if (!b) return;
+                if (b.dataset.t4act === 'move-wound') {
+                    state.hlZone = null;          // a wound with no place is in no zone's list: the picker opens in the whole list
+                    trustSet(HL_T4, { what: 'move', id: hlWoundId(w.key) }, '.rpgc-movepick .rpgc-pill');
+                    render();
+                } else trustAct(HL_T4, b);
+            });
+            return el;
+        });
+    }
+    /** C2: the wound's text, as the button that opens where it came from (a wound with no provenance stays plain text). */
+    function hlWoundText(a) {
+        const text = `<span class="grow"><b>${pEsc(a.zone ? hlZn(a.zone) : 'Body')}</b> — ${pEsc(a.text)}</span>`;
+        if (!a.prov) return h('span', { class: 'grow' }, h('b', null, a.zone ? hlZn(a.zone) : 'Body'), ' — ', a.text);
+        const open = trustGet(HL_T4), el = hlHtmlEl(`<button class="rpgc-srcrow" ${srcBtnAttrs({ id: hlWoundId(a.key), name: a.text }, !!open && open.what === 'src' && open.id === hlWoundId(a.key))}>${text}</button>`);
+        el.addEventListener('click', () => trustAct(HL_T4, el, hlWoundIt(a)));
+        return el;
+    }
+    /** The pop-over, the picker or the Moved line of the wound that is open: a row of its own under it. */
+    function hlWoundPopEl(H, a) {
+        const open = trustGet(HL_T4), it = hlWoundIt(a);
+        const html = open.what === 'moved' ? movedHtml(open.moved)
+            : open.what === 'move' ? moveHtml({ kind: 'wound', name: a.text, cur: a.zone || '', groups: hlZoneGroups(H) })
+            : srcPopHtml({ id: hlWoundId(a.key), name: a.text }, a.prov, { replyN: state.hms.replyN, quote: a.prov && a.prov.quote, canMove: true, moveLabel: MOVE_TITLE.wound, previewOpen: !!open.preview,
+                moved: a.moved ? { from: a.moved.from ? hlZn(a.moved.from) : 'no body part', to: hlZn(a.moved.to) } : null });
+        const li = h('li', { class: 'pop' });
+        li.innerHTML = html;
+        li.addEventListener('click', (ev) => { const b = ev.target.closest('[data-t4act]'); if (b) trustAct(HL_T4, b, it); });
+        return li;
+    }
     function renderHealth() {
         const H = state.hms && state.hms.health;
         if (!H || (sysCfg().health || {}).enabled === false) return null;
-        hlQuad = !!(H.bio && H.bio.quad);
+        // a four-legged body names its arm zones forelegs; a centaur has hands (BP-1: bio.hands), so only a body with none does. An unset hands (a payload from before BP-1) counts as none.
+        hlQuad = !!(H.bio && H.bio.quad && H.bio.hands !== true);
         hlSlime = !!(H.bio && H.bio.plan === 'slime');
-        const out = [];
-        // how alive you are, and how long the blood lasts; then what is gone, loud
-        if (H.vital && H.vital.rank >= 1 && (!H.cfg || H.cfg.vital !== false)) out.push(h('div', { class: `rpgc-vitality v${H.vital.rank}`, role: 'status' },
+        // the card's order (B1): Resources, the figure beside Selected area and Protection, the wound list, then today's card as it was: how alive you are, and
+        // how long the blood lasts; what is gone, loud; the notes; the vitality strip; the rest; and last the closed Injury severity fold
+        const out = [], lines = [];
+        if (H.vital && H.vital.rank >= 1 && (!H.cfg || H.cfg.vital !== false)) lines.push(h('div', { class: `rpgc-vitality v${H.vital.rank}`, role: 'status' },
             h('span', { class: 'steps', 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map(i => h('i', { class: i <= H.vital.rank ? 'on' : '' }))),
-            h('b', null, H.vital.word), H.vital.clock != null ? h('span', { class: 'clock' }, ` ⏱ ${hlClock(H.vital.clock)}`) : null,
+            h('b', null, H.vital.word), H.vital.clock != null ? h('span', { class: 'clock' }, hlIcoEl('time-left', 20), ` ${hlClock(H.vital.clock)}`) : null,
             H.vital.why && H.vital.why.length ? h('small', null, H.vital.why.join(' · ')) : null));
-        if (H.gone && H.gone.length) out.push(h('div', { class: 'rpgc-hlgone', role: 'note' }, ...H.gone.map(g => h('div', null, g))));
-        if (H.shape && H.shape.form !== 'own') out.push(h('p', { class: 'rpgc-note' }, `In ${H.shape.formLabel || 'another form'} now: the chart shows this shape (the Race card sets it).`));
-        if (hlQuad) out.push(h('p', { class: 'rpgc-note' }, 'A four-legged body, drawn on the chart: the arms are your forelegs.'));
-        if (hlSlime) out.push(h('p', { class: 'rpgc-note' }, 'A slime: one body of jelly and a core. Every wound lands on the one body.'));
-        out.push(h('p', { class: 'rpgc-note' }, H.mode === 'read' ? 'Read from the HUD: the bot keeps your wounds and conditions. This card adds none; it shows what they mean for your body.' : 'Kept by the extension from the story: the injuries, a short note of what happened to your body, and the clock on the HUD.'));
+        if (H.gone && H.gone.length) lines.push(h('div', { class: 'rpgc-hlgone', role: 'note' }, ...H.gone.map(g => h('div', null, g))));
+        if (H.shape && H.shape.form !== 'own') lines.push(h('p', { class: 'rpgc-note' }, `In ${H.shape.formLabel || 'another form'} now: the chart shows this shape (the Race card sets it).`));
+        if (hlQuad) lines.push(h('p', { class: 'rpgc-note' }, 'A four-legged body, drawn on the chart: the arms are your forelegs.'));
+        if (hlSlime) lines.push(h('p', { class: 'rpgc-note' }, 'A slime: one body of jelly and a core. Every wound lands on the one body.'));
+        lines.push(h('p', { class: 'rpgc-note' }, H.mode === 'read' ? 'Read from the HUD: the bot keeps your wounds and conditions. This card adds none; it shows what they mean for your body.' : 'Kept by the extension from the story: the injuries, a short note of what happened to your body, and the clock on the HUD.'));
         const youP = state.hms && state.hms.you;
-        if (youP && youP.hpHidden && youP.hpHidden.length) out.push(h('p', { class: 'rpgc-note' }, `${youP.hpHidden.join(', ')} is not shown in this world: your body is your health here. (Settings → Body & health → HP.)`));
-        const map = h('div', { class: 'rpgc-hlmap' + (H.bio && H.bio.undead ? ' undead' : '') + (H.bio && H.bio.bones === false ? ' nobones' : '') + (H.bio && H.bio.slime ? ' gel' : '') });
-        map.innerHTML = hlBodySvg(H, state.hlZone || null);
-        const pick = (z) => { state.hlZone = state.hlZone === z ? null : z; render(); };
-        map.addEventListener('click', (e) => { const g = e.target.closest && e.target.closest('[data-zone]'); if (g) pick(g.getAttribute('data-zone')); });
-        map.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest && e.target.closest('[data-zone]'); if (g) { e.preventDefault(); pick(g.getAttribute('data-zone')); } });
+        if (youP && youP.hpHidden && youP.hpHidden.length) lines.push(h('p', { class: 'rpgc-note' }, `${youP.hpHidden.join(', ')} is not shown in this world: your body is your health here. (Settings → Body & health → HP.)`));
+        const fig = hlFigureCard(H, state.hlZone || null);
+        const pick = (z) => { state.hlZone = state.hlZone === z ? null : z; state.hlEdit = false; render(); };
+        hlFigureWire(fig, H, pick);
         const capRow = (c) => h('div', { class: 'rpgc-hlcap' + (c.value < 30 ? ' crit' : c.value < 70 ? ' low' : '') , title: c.why.length ? `Lowered by: ${c.why.join(', ')}` : 'Not lowered' },
             h('span', { class: 'lbl' }, c.name), h('span', { class: 'bar', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(c.value), 'aria-label': `${c.name} ${c.value}%` }, h('i', { style: `width:${c.value}%` })),
             h('span', { class: 'val' }, `${c.value}%`), c.why.length && c.value < 100 ? h('small', { class: 'why' }, c.why.join(', ')) : null);
         const meter = (m) => h('span', { class: 'rpgc-chip rpgc-hlmeter' + (m.bad ? ' hot' : ''), title: m.key === 'pain' && m.raw !== m.value ? `Felt ${m.value}% (really ${m.raw}%)` : m.key === 'sanity' ? '100 is sane, 0 is lost to madness' : null }, `${m.name} ${m.value}${m.unit || '%'}${m.word ? ` \u00B7 ${m.word}` : ''}`);
-        out.push(h('div', { class: 'rpgc-hlbody' }, map, h('div', { class: 'rpgc-hlside' },
+        const side = h('div', { class: 'rpgc-hlside' },
             h('div', { class: 'rpgc-hlcaps' }, ...H.capacities.map(capRow)),
             H.meters.length || H.temp ? h('div', { class: 'rpgc-row rpgc-hlmeters' }, ...H.meters.map(meter),
                 H.temp ? h('span', { class: 'rpgc-chip rpgc-hlmeter' + (H.temp.word ? ' hot' : ''), title: `Feels like, here${H.temp.inside ? ' (indoors takes the edge off)' : ''}. ${H.temp.coldMin ? `${H.temp.coldMin} min in the cold. ` : ''}${H.temp.heatMin ? `${H.temp.heatMin} min in the heat.` : ''}`.trim() },
-                    `🌡 ${Math.round(H.temp.feels)}°C${H.temp.wet ? ' · wet' : ''}${H.temp.word ? ` · ${H.temp.word}` : ''}`) : null) : null,
-            hlHasSexChart(H.bio || {}) ? h('button', { class: 'rpgc-mini', title: 'Which body chart (Settings → Body & health)', onclick: () => { const c = (S().hmsSystems = S().hmsSystems || {}); c.health = c.health || {}; c.health.figure = H.figure === 'female' ? 'male' : 'female'; saveSettings(); } },
+                    hlIcoEl('temperature', 20, H.temp.word ? 'danger' : 'ice'), ` ${Math.round(H.temp.feels)}°C${H.temp.wet ? ' · wet' : ''}${H.temp.word ? ` · ${H.temp.word}` : ''}`) : null) : null,
+            hlHasSexChart(H.bio || {}) && !hlYoung(H) ? h('button', { class: 'rpgc-mini', title: 'Which body chart (Settings → Body & health)', onclick: () => { const c = (S().hmsSystems = S().hmsSystems || {}); c.health = c.health || {}; c.health.figure = H.figure === 'female' ? 'male' : 'female'; saveSettings(); } },
                 H.figure === 'female' ? '♀ Female chart' : '♂ Male chart', H.figureSrc === 'hud' ? ' (from the HUD)' : '') : null,
-            H.buffs.length ? h('div', { class: 'rpgc-row' }, ...H.buffs.map(b => h('span', { class: 'rpgc-chip ok', title: b.text }, `💊 ${b.name} · ${b.left} min`))) : null)));
-        if (H.locks.length) out.push(h('div', { class: 'rpgc-hllocks', role: 'note' }, h('b', null, '🔒 What your body cannot do'), h('ul', null, ...H.locks.map(l => h('li', null, l.text))),
+            H.buffs.length ? h('div', { class: 'rpgc-row' }, ...H.buffs.map(b => h('span', { class: 'rpgc-chip ok', title: b.text }, hlIcoEl('medicine', 20), ` ${b.name} · ${b.left} min`))) : null);
+        const rest = [];
+        if (H.locks.length) rest.push(h('div', { class: 'rpgc-hllocks', role: 'note' }, h('b', null, hlIcoEl('lock', 24, 'danger'), ' What your body cannot do'), h('ul', null, ...H.locks.map(l => h('li', null, l.text))),
             h('small', null, 'Structure, not pain: no painkiller, adrenaline or willpower lifts these. The story is told so.')));
-        if (H.misery.length) out.push(h('div', { class: 'rpgc-set' }, h('h5', null, 'Hurting'), h('ul', { class: 'rpgc-wlist' }, ...H.misery.map(m => h('li', null, m)))));
+        if (H.misery.length) rest.push(h('div', { class: 'rpgc-set' }, h('h5', null, 'Hurting'), h('ul', { class: 'rpgc-wlist' }, ...H.misery.map(m => h('li', null, m)))));
         const under = state.hlZone ? hlZonesUnder(H, state.hlZone) : null, list = H.affl.filter(a => !under || under.includes(a.zone));
-        out.push(h('div', { class: 'rpgc-set' }, h('h5', null, state.hlZone ? `${hlZn(state.hlZone)} (${list.length})` : `Wounds (${H.affl.length})`,
+        // the zone's own controls (B6): the Treat tray, and for each of its wounds the injury buttons and the prosthetic picker. Edit is there only when the zone has one of them;
+        // while it is open they leave their places (under the Organs, in the wound rows) for the Selected area, so none shows twice. The add form stays in the wound list.
+        const tray = hlTrayRows(H);
+        const ctl = new Map(list.map(a => [a, [...(hlInjOn(H) && hlInjOf(a) ? hlInjButtons(hlInjOf(a)) : []), a.kind === 'amputated' && a.limb ? hlProsSelect(H, a) : null].flat().filter(Boolean)]));
+        const canEdit = !!(state.hlZone && (tray || list.some(a => ctl.get(a).length))), inEdit = canEdit && !!state.hlEdit;
+        if (!canEdit) state.hlEdit = false;   // the zone lost its last control: Edit does not open by itself when one comes back
+        const wounds = (h('div', { class: 'rpgc-set' }, h('h5', null, state.hlZone ? `${hlZn(state.hlZone)} (${list.length})` : `Wounds (${H.affl.length})`,
             state.hlZone ? h('button', { class: 'rpgc-mini', onclick: () => pick(state.hlZone) }, 'Show all') : null),
-            list.length ? h('ul', { class: 'rpgc-list rpgc-hlwounds' }, ...list.map(a => { const st = hlStatusOf(a); return h('li', { style: `--hz:${HL_COLOR[st]}` },
-                h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'grow' }, h('b', null, a.zone ? hlZn(a.zone) : 'Body'), ' — ', a.text),
+            list.length ? h('ul', { class: 'rpgc-list rpgc-hlwounds' }, ...list.flatMap(a => { const st = hlStatusOf(a); const li = h('li', null,
+                hlIcoEl(hlWoundIcon(a), 24), hlWoundText(a),
                 // a bleeding wound says how hard in its one chip; a tended wound that bleeds again gets a second
                 st === 'bleed' && a.bleed ? h('span', { class: 'rpgc-chip hot' }, ['', 'light bleed', 'bleeding', 'heavy bleed', 'ARTERIAL'][a.bleed]) : h('span', { class: 'rpgc-chip' }, HL_STATUS_WORD[st]),
                 a.bleed && st !== 'bleed' ? h('span', { class: 'rpgc-chip hot' }, ['', 'light bleed', 'bleeding', 'heavy bleed', 'ARTERIAL'][a.bleed]) : null,
-                a.artery ? h('span', { class: 'rpgc-chip hot', title: a.artery.junction ? 'A tourniquet cannot go here: pressure and packing' : 'A tourniquet above it stops it' }, `♥ ${a.artery.label}`) : null,
+                a.artery ? h('span', { class: 'rpgc-chip hot', title: a.artery.junction ? 'A tourniquet cannot go here: pressure and packing' : 'A tourniquet above it stops it' }, hlIcoEl('artery', 20), ` ${a.artery.label}`) : null,
                 a.prosthetic ? h('span', { class: 'rpgc-chip' + (a.prosthetic.broken ? ' hot' : '') }, `${a.prosthetic.kind}${a.prosthetic.broken ? ' · broken' : ''}`) : null,
                 a.venom ? h('span', { class: 'rpgc-chip hot' }, 'venom') : null,
                 a.dressing && a.dressing !== 'none' && a.dressing !== 'splint' ? h('span', { class: 'rpgc-chip' + (a.dressing === 'dirty' ? ' hot' : '') }, a.dressing === 'clean' ? 'clean dressing' : a.dressing) : null,
@@ -603,25 +993,177 @@
                 ...(hlInjOn(H) && hlInjOf(a) ? hlInjLines(hlInjOf(a)) : []),
                 // fix a ghost injury by hand: the story is told on the next reply
                 h('span', { class: 'rpgc-hlfix' },
-                    ...(hlInjOn(H) && hlInjOf(a) ? hlInjButtons(hlInjOf(a)) : []),
-                    a.kind === 'amputated' && a.limb ? hlProsSelect(H, a) : null,
+                    ...(inEdit ? [] : ctl.get(a)),
                     a.state === 'raw' && a.kind !== 'amputated' ? h('button', { class: 'rpgc-mini', title: 'Mark it treated (bandaged, splinted)', onclick: hlMark(H, a, 'treated', 'treat', `${a.zone ? hlZn(a.zone) : 'The'} wound (${a.text}) has been treated.`) }, 'Treated') : null,
-                    a.kind !== 'amputated' ? h('button', { class: 'rpgc-mini', title: 'Mark it healed: it leaves the body', onclick: hlMark(H, a, 'healed', 'heal', `${a.zone ? hlZn(a.zone) : 'The'} wound (${a.text}) is healed now.`) }, 'Healed') : null)); })) : (state.hlZone ? h('p', { class: 'rpgc-note' }, 'Nothing wrong here.') : emptyState('wounds', 'No wounds.')),
+                    a.kind !== 'amputated' ? h('button', { class: 'rpgc-mini', title: 'Mark it healed: it leaves the body', onclick: hlMark(H, a, 'healed', 'heal', `${a.zone ? hlZn(a.zone) : 'The'} wound (${a.text}) is healed now.`) }, 'Healed') : null)); const tw = trustGet(HL_T4); return tw && tw.id === hlWoundId(a.key) ? [li, hlWoundPopEl(H, a)] : [li]; })) : (state.hlZone ? h('p', { class: 'rpgc-note' }, 'Nothing wrong here.') : emptyState('wounds', 'No wounds.')),
             state.hlZone ? null : hlScarRows(),
             // FT-4: add a wound by hand (where the extension keeps the body; a HUD that keeps wounds owns them)
             H.mode !== 'read' && state.injuries && state.injuries.on && !state.injuries.hudOwns ? h('div', null, ...injAddRow(state.injuries)) : null,
             H.ops && H.ops.some(o => o.mark) ? h('p', { class: 'rpgc-note' }, 'Marked by hand: ', H.ops.filter(o => o.mark).slice(-2).map(o => o.say).join(' '), ' ', h('button', { class: 'rpgc-mini', onclick: () => send({ type: 'health_edit', chatId: state.chatId, op: 'undo' }) }, 'Undo the last')) : null));
-        if (H.mode === 'read' && H.conds && H.conds.length) out.push(h('div', { class: 'rpgc-set' }, h('h5', null, 'Conditions on the HUD'), h('div', { class: 'rpgc-row' }, ...H.conds.map(c => h('span', { class: 'rpgc-chip' + (c.read ? ' warm' : '') }, c.name, c.stage ? ` · ${c.stage}` : '')))));
+        if (H.mode === 'read' && H.conds && H.conds.length) rest.push(h('div', { class: 'rpgc-set' }, h('h5', null, 'Conditions on the HUD'), h('div', { class: 'rpgc-row' }, ...H.conds.map(c => h('span', { class: 'rpgc-chip' + (c.read ? ' warm' : '') }, c.name, c.stage ? ` · ${c.stage}` : '')))));
+        if (H.mode === 'read' && state.hms && state.hms.hud && !state.hms.hud.fromHtml) rest.push(h('div', { class: 'rpgc-row' }, h('button', { class: 'rpgc-btn', title: 'Wounds and conditions here are lines of the HUD: change, remove or add one', onclick: () => hudEditOpen(true) }, 'Change them on the HUD')));
         const orgs = hlOrganRows(H);
-        if (orgs) out.push(orgs);
-        const tray = hlTrayRows(H);
-        if (tray) out.push(tray);
+        if (orgs) rest.push(orgs);
+        if (tray && !inEdit) rest.push(tray);
         const meas = hlMeasureRows(H);
-        if (meas) out.push(meas);
-        if (H.bio && (H.bio.undead || !H.bio.bleeds || !H.bio.bones)) out.push(h('p', { class: 'rpgc-note' }, `Your race (${H.race || 'your body'}): ${[!H.bio.bleeds ? 'no blood to lose' : null, !H.bio.pains ? 'feels no pain' : null, !H.bio.eats ? 'no hunger or thirst' : null, !H.bio.tires ? 'never tires' : null, !H.bio.bones ? 'no bones to break' : null].filter(Boolean).join(', ')}.`));
+        if (meas) rest.push(meas);
+        if (H.bio && (H.bio.undead || !H.bio.bleeds || !H.bio.bones)) rest.push(h('p', { class: 'rpgc-note' }, `Your race (${H.race || 'your body'}): ${[!H.bio.bleeds ? 'no blood to lose' : null, !H.bio.pains ? 'feels no pain' : null, !H.bio.eats ? 'no hunger or thirst' : null, !H.bio.tires ? 'never tires' : null, !H.bio.bones ? 'no bones to break' : null].filter(Boolean).join(', ')}.`));
         const sum = H.locks.length ? `${H.locks.length} lock${H.locks.length === 1 ? '' : 's'}` : H.affl.length ? `${H.affl.length} wound${H.affl.length === 1 ? '' : 's'}` : 'fine';
-        return section('health', 'Body & health', state.open, `${sum}${H.felt ? ` · pain ${H.felt}%` : ''}`, ...out);
+        const chosen = (sysCfg().health || {}).resources;
+        const sel = state.hlZone ? hlSelectedHtml(H, state.hlZone, { canEdit, editOpen: inEdit, onEdit: () => { state.hlEdit = !state.hlEdit; render(); },
+            edit: inEdit ? [tray, ...list.filter(a => ctl.get(a).length).map(a => h('div', { class: 'rpgc-hlfix' }, h('span', { class: 'grow' }, h('b', null, a.zone ? hlZn(a.zone) : 'Body'), ' — ', a.text), ...ctl.get(a)))].filter(Boolean) : [] }) : null;
+        const res = hlResourcesHtml(H, { custOpen: !!state.hlCust, chosen: Array.isArray(chosen) ? chosen : null,
+            onCust: () => { state.hlCust = !state.hlCust; render(); }, onPick: (ids) => { const c = (S().hmsSystems = S().hmsSystems || {}); c.health = c.health || {}; c.health.resources = ids; saveSettings(); } });
+        out.push(res, h('div', { class: 'rpgc-hl2' }, fig, sel, hlProtectionHtml(H)), ...hlWoundWarnEls(), wounds, ...lines, side, ...rest, hlSeverityKeyHtml(!!state.hlKeyOpen, (o) => { state.hlKeyOpen = o; }));
+        const sec = section('health', 'Body & health', state.open, `${sum}${H.felt ? ` · pain ${H.felt}%` : ''}`, ...out);
+        trustAfter(sec, HL_T4);
+        return sec;
     }
+    // ───────── Body & Health 2 (Wave 4B, Design 2): the card around the figure (B1, B5-B8) ─────────
+    // The parts of the card's top: Resources, Selected area, Protection, the Injury severity fold and the wound list's icons. renderHealth sets their order and
+    // owns state.hlZone, state.hlEdit (Selected area's Edit is open), state.hlCust (Customize is open) and state.hlKeyOpen. The names ending in Html are the plan's; they return elements.
+    // The icon of hudIcon (a string) as an element, for h().
+    const hlIcoEl = (id, size, tone) => hlSvgEl(hudIcon(id, size, tone));
+    const hlSvgEl = (markup) => { const t = document.createElement('template'); t.innerHTML = markup; return t.content.firstChild; };
+
+    // ── B5 Resources ──
+    const HL_RES_ICON = { blood: ['blood', 'danger'], mana: ['mana', 'violet'], stamina: ['stamina', 'warn'], legStam: ['stamina', 'warn'], armStam: ['stamina', 'warn'] };
+    const hlNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+    /** The segmented meter: six diamond ticks (0, 20 ... 100%), the fill to pct, a dot there. A meter with a label is a role="meter"; without one it is only a picture. */
+    function hlSeg(pct, tone, label, valueText) {
+        const p = Math.max(0, Math.min(100, Math.round(pct) || 0));
+        return h('span', { class: `rpgc-seg t-${tone}`, style: `--v:${p}%`, ...(label ? { role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(p), 'aria-label': label, 'aria-valuetext': valueText || null } : { 'aria-hidden': 'true' }) },
+            ...[0, 20, 40, 60, 80, 100].map(t => h('b', { class: t <= p ? 'on' : null, style: `left:${t}%` })), h('i'));
+    }
+    /** B5: "4,200 mL" and "of 5,000 mL" under it for a measure with a unit; "65" and " / 100" after it for the others. The compact cards of a narrow phone hide the second
+     *  part ("Mana 65"); text is the full value, for the meter's aria-valuetext ("4,200 mL of 5,000 mL", "65 of 100"). */
+    function hlResValue(r) {
+        return r.unit ? { cur: `${hlNum(r.cur)} ${r.unit}`, max: '', sub: `of ${hlNum(r.max)} ${r.unit}`, text: `${hlNum(r.cur)} ${r.unit} of ${hlNum(r.max)} ${r.unit}` }
+            : { cur: hlNum(r.cur), max: ` / ${hlNum(r.max)}`, sub: '', text: `${hlNum(r.cur)} of ${hlNum(r.max)}` };
+    }
+    /** What Customize can put in the strip: H.resources, then every other meter the body card has (a percentage, so its max is 100; Awake counts hours, out of a day). */
+    const hlResPool = (H) => [...(H.resources || []), ...(H.meters || []).filter(m => !(H.resources || []).some(r => r.id === m.key)).map(m => ({ id: m.key, label: m.name, cur: m.value, max: m.unit === 'h' ? 24 : 100, unit: m.unit === 'h' ? 'h' : '' }))];
+    /** The Resources strip. o.custOpen: the Customize panel is open; o.chosen: the ids in hmsSystems.health.resources (null: unset, the first three of H.resources);
+     *  o.onCust(): Customize pressed; o.onPick(ids): the chips changed the choice. */
+    function hlResourcesHtml(H, o = {}) {
+        const pool = hlResPool(H), own = H.resources || [];
+        const shown = (o.chosen ? pool.filter(r => o.chosen.includes(r.id)) : own).slice(0, 3);
+        if (!shown.length && !o.chosen) return null;
+        const cards = shown.map(r => {
+            const [ic, tone] = HL_RES_ICON[r.id] || ['injured', 'accent'], v = hlResValue(r);
+            return h('div', { class: `rpgc-hlrc t-${tone}` }, hlIcoEl(ic, 36), h('span', { class: 'name' }, r.label), h('span', { class: 'val' }, v.cur, v.max ? h('span', { class: 'max' }, v.max) : null),
+                v.sub ? h('span', { class: 'sub' }, v.sub) : null, hlSeg(r.max ? 100 * r.cur / r.max : 0, tone, r.label, v.text));
+        });
+        // Customize (Q3): every meter the card has, at most three on; the fourth is disabled until one is taken off
+        const ids = shown.map(r => r.id);
+        const cust = o.custOpen ? h('div', { class: 'rpgc-hlcust' }, h('p', null, 'Show up to three meters here.'), h('div', { class: 'rpgc-hlchips' }, ...pool.map(c => {
+            const on = ids.includes(c.id);
+            return h('button', { type: 'button', class: 'rpgc-check', 'data-res': c.id, 'aria-pressed': String(on), disabled: !on && ids.length >= 3 ? true : null,
+                onclick: () => o.onPick && o.onPick(on ? ids.filter(x => x !== c.id) : [...ids, c.id]) }, h('span', { class: 'box', 'aria-hidden': 'true' }, hlIcoEl('check', 16)), h('span', null, c.label));
+        }))) : null;
+        // a name with a word over 8 letters does not fit the compact cards: the strip keeps its row layout (.long)
+        const long = shown.some(r => String(r.label).split(/\s+/).some(w => w.length > 8));
+        return h('section', { class: 'rpgc-hlres' }, h('h5', null, 'Resources', h('button', { type: 'button', class: 'rpgc-hlact', 'aria-expanded': String(!!o.custOpen), onclick: o.onCust }, 'Customize')),
+            cust, h('div', { class: 'rpgc-hlrcs' + (long ? ' long' : '') }, ...cards));
+    }
+
+    // ── B6 Selected area ──
+    /** The Selected area's picture: the drawn body cut to the part. The part and its bones are in its step's colour, what is beside it faint;
+     *  a lost part is hatched. A part this body does not draw: the whole body, faint. */
+    function hlZonePic(H, z, gone) {
+        const F = hlFigureOf(H), steps = hlZoneSteps(H, F, gone), t = F.target(z), id = `rpgc-zp-${++hlFigN}`;
+        const pix = hlBodyPix(F, id, Object.fromEntries(Object.keys(F.shapes).map(k => [k, HL_STEP_CLS[steps[k] || 0]])), gone), body = pix.behind + pix.skin + pix.front;
+        const [vx, vy, vw, vh] = F.vb.split(' ').map(Number), [x0, y0, x1, y1] = t ? hlBox(F.shapes[t]) : [vx, vy, vx + vw, vy + vh], k = Math.max(x1 - x0, y1 - y0) * 1.12;
+        const piece = F.pieces.find(p => p.zone === t);   // a wing or a tail put on this body: its own picture, not the body where they cross
+        const part = !t ? '' : gone.has(t) ? `<g class="out" fill="url(#${id}-hatch)">${F.shapes[t]}</g>`
+            : `<g clip-path="url(#${id}-cut)">${piece ? (piece.front ? pix.front : pix.behind) : body + (hlLayersOf(H).includes('bones') ? hlBonesSvg(F, id, steps, gone) : '')}</g>`;
+        return hlSvgEl(`<svg class="gfig g2" viewBox="${[(x0 + x1 - k) / 2, (y0 + y1 - k) / 2, k, k].map(hlR).join(' ')}" width="58" height="58" aria-hidden="true" focusable="false"><defs>${pix.defs}`
+            + `${t ? `<clipPath id="${id}-cut">${F.shapes[t]}</clipPath>` : ''}<pattern id="${id}-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><path class="hatch" d="M0 0V5"/></pattern></defs>`
+            + `<g class="beside">${body}</g>${part}</svg>`);
+    }
+    // the pill word of a wound kind (W3, W4 by degree; an illness or a poison by its HUD_LEX name when the text has one)
+    const HL_KIND_WORD = { cut: 'Cut', deep: 'Deep cut', bite: 'Bite', lodged: 'Embedded', fracture: 'Fracture', dislocated: 'Dislocated', sprain: 'Sprain', strain: 'Strain', bruise: 'Bruise',
+        concussion: 'Concussion', internal: 'Internal', infection: 'Infection', venom: 'Venom', sick: 'Sick', necrotic: 'Necrotic', other: 'Injured' };
+    function hlKindPill(a) {
+        const icon = hudIconFor('wound', a);
+        if (a.kind === 'sick' || a.kind === 'venom') { const lx = hudLex(a.text); if (lx) return { icon: lx[2], label: lx[1] }; }
+        if (a.necrotic) return { icon, label: HL_KIND_WORD.necrotic };
+        if (a.piece || a.kind === 'burn' || a.kind === 'frostbite') return { icon, label: HUD_ICONS[icon].name };
+        return { icon, label: HL_KIND_WORD[a.kind] || HL_KIND_WORD.other };
+    }
+    const hlPill = (icon, label, tone, extra = '') => h('span', { class: `rpgc-chip rpgc-pill t-${tone || HUD_ICONS[icon].tone}${extra}` }, hlIcoEl(icon, 20, tone), label);
+    /** The most urgent of a zone's wounds (as the Treat tray picks it): bleeding, then raw, then any. */
+    const hlUrgent = (list) => list.find(a => a.bleed) || list.find(a => a.state === 'raw') || list[0] || null;
+    /** The Selected area for zone z (state.hlZone). o.canEdit: the zone has controls to show (without it there is no Edit); o.editOpen: Edit is open; o.onEdit(): Edit pressed; o.edit: the nodes Edit shows (the zone's controls). */
+    function hlSelectedHtml(H, z, o = {}) {
+        if (!z) return null;
+        const under = hlZonesUnder(H, z), gone = hlGoneOf(H);
+        const open = (H.affl || []).filter(a => under.includes(a.zone) && a.state !== 'healed');
+        const flesh = open.filter(a => a.kind !== 'amputated' || (a.piece && !a.prosthetic));   // not a limb that is gone: the step says that
+        const step = gone.has(z) ? 5 : Math.max(0, ...open.map(hlStepOf)), tone = HL_STEP_CLS[step];
+        const pills = step || !flesh.some(a => a.piece) ? [hlPill('step', HL_STEP_WORD[step], tone)] : [];   // a head without an eye is not "Fine"
+        if (open.some(a => a.bleed)) pills.push(hlPill('bleeding', 'Bleeding', 'danger', ' pulse'));
+        if (open.some(a => a.infected)) pills.push(hlPill('infected', 'Infected', 'lime'));
+        const seen = new Set();
+        for (const a of [...flesh].sort((x, y) => hlStepOf(y) - hlStepOf(x))) {
+            const k = hlKindPill(a); if (seen.has(k.label)) continue; seen.add(k.label);
+            pills.push(hlPill(k.icon, k.label));
+        }
+        for (const c of [...new Set(open.map(hlCareOf).filter(Boolean))]) { const icon = hudIconFor('care', c); if (icon) pills.push(hlPill(icon, HUD_ICONS[icon].name)); }
+        const u = hlUrgent(flesh) || hlUrgent(open);
+        return h('section', { class: `rpgc-hlsel t-${tone}` },
+            h('header', null, h('span', { class: 'rpgc-hlzg' }, hlZonePic(H, z, gone)), h('span', { class: 'ttl' }, h('span', { class: 'lbl' }, 'Selected area'), h('h5', null, hlZn(z))),
+                o.canEdit ? h('button', { type: 'button', class: 'rpgc-hlact', 'aria-expanded': String(!!o.editOpen), onclick: o.onEdit }, hlIcoEl('edit', 16), 'Edit') : null),
+            h('div', { class: 'rpgc-hlpills' }, ...pills), u ? h('p', { class: 'rpgc-hlline' }, u.text) : null,
+            o.editOpen && o.edit && o.edit.length ? h('div', { class: 'rpgc-hledit' }, ...o.edit) : null);
+    }
+
+    // ── B7 Protection ──
+    const HL_PROT_GROUP = [['Head', 'No head protection'], ['Torso & arms', 'No torso or arm protection'], ['Legs & feet', 'No leg or foot protection']];
+    const hlZoneGroup = (z) => /^(head|neck)$/.test(z) ? 0 : /(thigh|shin|foot)$/.test(z) ? 2 : 1;
+    const HL_BOTH = { upper_arm: 'Both upper arms', forearm: 'Both forearms', hand: 'Both hands', thigh: 'Both thighs', shin: 'Both shins', foot: 'Both feet', wing: 'Both wings' };
+    /** "Chest, stomach", "Left forearm", "Both shins": the item's zones in words. */
+    function hlZonesWord(zones) {
+        const z = [...new Set(zones)], out = [];
+        for (const k of z) {
+            const b = k.replace(/^[rl]_/, '');
+            if (k.startsWith('l_') && z.includes('r_' + b)) continue;
+            out.push(k.startsWith('r_') && z.includes('l_' + b) && HL_BOTH[b] ? HL_BOTH[b] : hlZn(k));
+        }
+        return out.map((w, i) => i ? w.charAt(0).toLowerCase() + w.slice(1) : w).join(', ');
+    }
+    /** An item's picture: the piece of armour the body wears, in its tint. id, seen: the list's, so the pictures are in the page once. */
+    function hlArmourPic(P, id, slot, tone, seen) {
+        const sheet = seen.size ? '' : `<defs>${hlSheet(id, 'arm', P.arm, P.armHi, P.armC)}</defs>`, [, , w, h, X, Y] = P.armC.cells[slot], k = Math.max(w, h) * 1.06;
+        return hlSvgEl(`<svg class="hico armpic t-${tone}" viewBox="${[X + (w - k) / 2, Y + (h - k) / 2, k, k].map(hlR).join(' ')}" width="44" height="44" aria-hidden="true" focusable="false">${sheet}${hlCell(id, 'arm', P.armC, slot, seen)}</svg>`);
+    }
+    /** The Protection card: H.protection in three groups by each item's first zone; a row is its picture, "Name · Zone", the meter and the percentage (or the condition word). */
+    function hlProtectionHtml(H) {
+        const items = H.protection || [], P = hlLayerPix(hlFigureOf(H)) || HL_PIX.m, id = `rpgc-prot-${++hlFigN}`, seen = new Set();
+        const groups = HL_PROT_GROUP.map(([title, none], g) => {
+            const rows = items.filter(it => hlZoneGroup((it.zones || [])[0] || 'chest') === g).map(it => {
+                const tone = HL_TINT_TONE[it.tint] || 'accent', zw = hlZonesWord(it.zones || []);
+                return h('div', { class: `rpgc-hlprow t-${tone}` }, hlArmourPic(P, id, it.slot || 'cuirass', tone, seen), h('span', { class: 'nm' }, it.name, zw ? h('span', { class: 'zn' }, ` \u00B7 ${zw}`) : null),
+                    it.pct != null ? [hlSeg(it.pct, tone, it.name, `${it.pct}%`), h('span', { class: 'pct' }, `${it.pct}%`)] : it.word ? h('span', { class: 'word' }, it.word) : null);
+            });
+            return [h('h6', null, title), rows.length ? rows : h('p', { class: 'none' }, none)];
+        });
+        return h('section', { class: 'rpgc-hlprot' }, h('h5', null, hlIcoEl('shield', 24), 'Protection'), groups, h('p', { class: 'foot' }, 'Ordinary clothing is not listed'));
+    }
+
+    // ── B8 Injury severity (the key), a closed fold ──
+    function hlSeverityKeyHtml(open, onToggle) {
+        const steps = [...HL_STEP_CLS.map(c => h('span', { class: `sw s-${c}`, 'aria-hidden': 'true' })), h('span', { class: 'bar', 'aria-hidden': 'true' }), ...HL_STEP_WORD.map(w => h('span', { class: 'w' }, w))];
+        const care = ['clean', 'splint', 'tourniquet', 'stitched', 'cauterized'].map(c => hlPill(c, HUD_ICONS[c].name));
+        const det = h('details', { class: 'rpgc-subdet rpgc-hlkey', open: open ? true : null }, h('summary', null, 'Injury severity'), h('div', { class: 'rpgc-hlsteps' }, ...steps),
+            h('div', { class: 'rpgc-hlpills' }, hlPill('bleeding', 'Bleeding', 'danger', ' pulse'), hlPill('infected', 'Infected', 'lime')), h('div', { class: 'rpgc-hlpills' }, ...care));
+        det.addEventListener('toggle', () => onToggle && onToggle(det.open));
+        return det;
+    }
+
+    // ── the wound list (B1 item 3): the dot is the wound's icon ──
+    const hlWoundIcon = (a) => a.bleed && a.state === 'raw' && a.kind !== 'fracture' ? hudIconFor('bleed', a.bleed) : hudIconFor('wound', a);
+
     function renderHealthSettings() {
         const s = S();
         if (!s.hmsSystems) s.hmsSystems = {};
@@ -1039,7 +1581,9 @@
     const SPELL_CHIP = { known: ' sknown', reach: ' sreach', next: ' snext' };
     function renderSpellList(L) {
         const edit = (p) => send({ type: 'spell_edit', chatId: state.chatId, ...p });
-        const judged = !!L.mode;                    // the HUD says what you can use
+        // QA-7: the HUD says what you can use only when a reading names a school, element or tradition of this list as yours
+        // (a Magic line that names none, such as "Magic School: None", is a reading that reports nothing)
+        const judged = !!L.mode && L.schools.some(g => g.yours === true);
         const filter = state.spellFilter || (judged ? 'usable' : 'all');
         const shown = (sp) => filter === 'all' || sp.status === 'known' || sp.status === 'reach' || sp.status === 'next' || (L.study && L.study.key === sp.key);
         const out = [h('h4', null, `Spell list (${L.total})`)];
@@ -1119,16 +1663,17 @@
 
     // Every feature in one place. Each switch writes the setting the feature already obeys.
     const MODULES = [
-        ['Trackers', [['You', 'hmsSystems.you.enabled'], ['Magic', 'hmsSystems.magic.enabled'], ['Spell list (in Magic)', 'hmsSystems.magic.spellList'], ['Powers (in Magic)', 'hmsSystems.magic.powers'], ['Body & health (in You)', 'hmsSystems.health.enabled'], ['Race card (in You)', 'hmsSystems.you.race'], ['On you (in You)', 'showOnYou'], ['Statuses (in People)', 'hmsSystems.statuses.enabled'], ['Party bodies (in People)', 'hmsSystems.party.trackBody'], ['Study a spell', 'hmsSystems.magic.study'], ['Party (in People)', 'hmsSystems.party.enabled'], ['People', 'hmsSystems.relations.enabled'], ['Gates (in People)', 'hmsSystems.gates.enabled'], ['Profiles (people without a card)', 'hmsSystems.characters.profiles'], ['Phone', 'hmsSystems.comms.enabled'],
+        ['Trackers', [['You', 'hmsSystems.you.enabled'], ['Magic', 'hmsSystems.magic.enabled'], ['Spell list (in Magic)', 'hmsSystems.magic.spellList'], ['Powers (in Magic)', 'hmsSystems.magic.powers'], ['Power Forge (in Magic)', 'hmsSystems.powerForge.enabled'], ['Body & health (in You)', 'hmsSystems.health.enabled'], ['Race card (in You)', 'hmsSystems.you.race'], ['On you (in You)', 'showOnYou'], ['Statuses (in People)', 'hmsSystems.statuses.enabled'], ['Party bodies (in People)', 'hmsSystems.party.trackBody'], ['Study a spell', 'hmsSystems.magic.study'], ['Party (in People)', 'hmsSystems.party.enabled'], ['People', 'hmsSystems.relations.enabled'], ['Gates (in People)', 'hmsSystems.gates.enabled'], ['Profiles (people without a card)', 'hmsSystems.characters.profiles'], ['Phone', 'hmsSystems.comms.enabled'],
             ['Vitals (in You)', 'hmsSystems.vitals.enabled'], ['Wounds', 'hmsSystems.body.wounds'], ['Conditions', 'hmsSystems.body.conditions'], ['Abilities', 'hmsSystems.abilities.enabled'], ['Quest details', 'hmsSystems.quests.details'], ['Survival clock', 'hmsSystems.survival.enabled', false]]],
         ['Story tools', [['Fights', 'encounterSettings.enabled'], ['Present characters (in People)', 'showCharacterThoughts'], ['Quests', 'showQuests'], ['D&D', 'dnd.enabled'], ['Weather', 'enableDynamicWeather', false], ['Portraits', 'enableAvatars', false], ['Thoughts in chat', 'showThoughtsInChat', false], ['Atlas (the location book)', 'showAtlas'], ['Chronicle', 'chronicle.enabled'], ['New game builder', 'showNewGame'], ['OOC guide', 'showOoc']]],
         ['Minds (from FrankenSIM)', [['Minds and feelings', 'hmsSystems.minds.enabled'], ['Agendas', 'hmsSystems.minds.agendas'], ['Who knows what', 'hmsSystems.minds.knowledge'], ['Chekhov\u2019s gun', 'hmsSystems.minds.chekhov'], ['Building maps', 'hmsSystems.minds.buildings']]],
-        ['Extras', [['World card', 'worldCard'], ['Atlas (in Map)', 'showAtlas'], ['Picture prompt (in Story)', 'showPicPrompt'], ['Injuries', 'hmsSystems.injuries.enabled'], ['Chapters', 'chapters.enabled'], ['Lorebook context', 'lore.enabled'], ['Long-term memory', 'memory.enabled'], ['Test zone button', 'uiTestZone'], ['Recover a HUD from the model\u2019s thinking', 'recoverFromThinking']]]
+        ['Living world', [['Hidden events (in Quests)', 'hmsSystems.minds.hidden', false], ['Reputation (in You)', 'hmsSystems.renown.enabled', false], ['Family tree (in People)', 'hmsSystems.family.enabled', false], ['Rivals (in People)', 'hmsSystems.rivals.enabled'], ['Relationships (in People)', 'hmsSystems.ties.enabled'], ['Character Forge (in People)', 'hmsSystems.forge.enabled'], ['Ask Perch (in the guide)', 'askPerch']]],
+        ['Extras', [['World card', 'worldCard'], ['Drawn map (in Map)', 'showAtlas'], ['Picture prompt (in Story)', 'showPicPrompt'], ['Injuries', 'hmsSystems.injuries.enabled'], ['Chapters', 'chapters.enabled'], ['Lorebook context', 'lore.enabled'], ['Long-term memory', 'memory.enabled'], ['Test zone button', 'uiTestZone'], ['Recover a HUD from the model\u2019s thinking', 'recoverFromThinking']]]
     ];
     /** Which settings section holds the details of a module switch. */
     function modSection(path) {
         const p = String(path);
-        const T = [[/^showAtlas$|^hmsSystems\.plans\./, 's-maps'], [/^hmsSystems\.(magic|abilities)\./, 's-magic'], [/^hmsSystems\.health\./, 's-health'], [/^hmsSystems\.minds\./, 's-minds'], [/^hmsSystems\.gates|^gates\./, 's-gates'], [/^hmsSystems\.quests/, 's-quests'], [/^hmsSystems\.characters/, 's-characters'], [/^hmsSystems\./, 's-hmssys'], [/^encounterSettings\./, 's-enc'], [/^dnd\./, 's-dnd'],
+        const T = [[/^showAtlas$|^hmsSystems\.plans\./, 's-maps'], [/^hmsSystems\.(magic|abilities|powerForge)\./, 's-magic'], [/^hmsSystems\.health\./, 's-health'], [/^(hmsSystems\.(minds\.hidden$|renown\.|family\.|rivals\.|ties\.|forge\.)|askPerch$)/, 's-living'], [/^hmsSystems\.minds\./, 's-minds'], [/^hmsSystems\.gates|^gates\./, 's-gates'], [/^hmsSystems\.quests/, 's-quests'], [/^hmsSystems\.characters/, 's-characters'], [/^hmsSystems\./, 's-hmssys'], [/^encounterSettings\./, 's-enc'], [/^dnd\./, 's-dnd'],
             [/^showCharacterThoughts$/, 's-chars'], [/^showQuests$/, 's-quests'], [/^(enableDynamicWeather|enableAvatars|showThoughtsInChat)$/, 's-display'], [/^chapters\./, 's-chapters'], [/^chronicle\./, 's-chronicle'],
             [/^lore\./, 's-lore'], [/^memory\./, 's-engine'], [/^characters\./, 's-characters'], [/^hmsSystems\.(statuses\.|party\.trackBody)/, 's-characters']];
         const hit = T.find(([re]) => re.test(p));
@@ -1166,8 +1711,13 @@
         if (!secs.length) { out.push(h('p', { class: 'rpgc-note' }, 'The guide is missing from this build. GUIDE.md in the extension folder has the same text.')); return out; }
         const box = h('input', { type: 'search', placeholder: 'Find in the guide', 'aria-label': 'Find in the guide', value: state.guideFind || '', style: 'width:100%;box-sizing:border-box' });
         box.addEventListener('input', () => { state.guideFind = box.value; clearTimeout(state.guideT); state.guideT = setTimeout(() => { const had = root.ownerDocument.activeElement === box; render(); const b = had && root.querySelector('input[aria-label="Find in the guide"]'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, FIND_PAUSE_MS); });
+        if (!root.querySelector('.rpgc-guide')) state.perchReply = null;      // Ask Perch: the tick for chat text is off each time the guide opens
         const wrap = h('div', { class: 'rpgc-guide' });
-        if (!find) wrap.appendChild(perchCard('Hi, I am Perch', 'This is the guide. Short words, one thing at a time. Use the box below to find something.'));
+        if (!find) {
+            wrap.appendChild(perchCard('Hi, I am Perch', 'This is the guide. Short words, one thing at a time. Use the box below to find something.'));
+            const ask = safe(renderPerchAsk);
+            if (ask) wrap.appendChild(ask);
+        }
         wrap.appendChild(h('div', { class: 'rpgc-guide-intro' }, guideBlocks(intro, null)));
         wrap.appendChild(box);
         wrap.appendChild(h('p', { class: 'rpgc-note rpgc-fieldhint' }, 'For example: pin, OOC, emoji'));
@@ -1191,11 +1741,17 @@
         // QA-4: the report lives in the panel's state, not only in the box, so a repaint (a reply landing, the notice after a
         // copy) draws it again instead of an empty box; making it and copying it are two buttons. The copy's notice is shown
         // under the buttons, where the player is looking (this section is at the foot of Settings, far from the top bar).
+        // a question whose report was copied without its answer stays for one made with the tick, but not once Settings is opened anew (Q99-13)
+        if (state.diagAsked?.copied && !root.querySelector('details[data-open-key="s-help"]')) { state.diagAsked = null; state.diagReport = ''; }
         const inc = h('input', { type: 'checkbox', 'aria-label': 'Include the latest reply' });
         inc.checked = !!state.diagInc;
         inc.addEventListener('change', () => { state.diagInc = inc.checked; });
         const out = h('textarea', { rows: '6', readonly: true, 'aria-label': 'Bug report', placeholder: 'Your report appears here.', style: 'width:100%;font-family:ui-monospace,monospace;font-size:11px' });
         out.value = state.diagReport || '';
+        // the question and answer "Make a bug report" came with stay in a report made again, until the report has been copied
+        const asked = state.diagAsked && state.diagAsked.chatId === state.chatId ? state.diagAsked.asked : null;
+        // Q99-12: the report without the tick leaves out an answer that can quote the story, and says so in its place
+        const leftOut = /^  "a": "\(left out: Perch had the latest reply before him; \d+ characters\)",?$/m.test(state.diagReport || '');
         const copyReport = () => {
             const txt = state.diagReport;
             if (!txt) return;
@@ -1203,7 +1759,7 @@
             const failed = () => { state.diagNote = { kind: 'warning', text: 'This browser did not let the panel copy. The report is selected in the box: copy it from there.' }; render(); selectBox(); };
             try {
                 if (!navigator.clipboard || !navigator.clipboard.writeText) { failed(); return; }
-                navigator.clipboard.writeText(txt).then(() => { state.diagNote = { kind: 'ok', text: 'Bug report copied. Paste it in the Discord.' }; render(); }, failed);
+                navigator.clipboard.writeText(txt).then(() => { if (!leftOut) state.diagAsked = null; else if (state.diagAsked) state.diagAsked.copied = true; state.diagNote = { kind: 'ok', text: 'Bug report copied. Paste it in the Discord.' }; render(); }, failed);
             } catch { failed(); }
         };
         return section('s-help', 'Help & bug report', closedByDefault('s-help'), state.version ? 'v' + state.version : null,
@@ -1217,9 +1773,12 @@
             h('p', { class: 'rpgc-note' }, 'Found a bug? Generate a report, copy it and paste it in the Discord (The Appa Stand). It holds the version, your settings, what the extension read from the latest reply and recent problems \u2014 no chat text unless you tick the box.'),
             h('label', { class: 'rpgc-row' }, inc, h('span', null, 'Include the latest reply')),
             h('div', { class: 'rpgc-row' },
-                h('button', { class: 'rpgc-btn primary', onclick: () => { state.diagNote = null; send({ type: 'diagnostics', chatId: state.chatId, includeReply: inc.checked }); } }, 'Generate report'),
+                h('button', { class: 'rpgc-btn primary', onclick: () => { state.diagNote = null; send({ type: 'diagnostics', chatId: state.chatId, includeReply: inc.checked, ...(asked && { asked }) }); } }, 'Generate report'),
                 h('button', { class: 'rpgc-btn', disabled: state.diagReport ? null : true, onclick: copyReport }, 'Copy')),
             state.diagNote ? h('div', { class: 'rpgc-status ' + state.diagNote.kind, role: 'status' }, state.diagNote.text) : null,
+            /^ "asked": \{$/m.test(state.diagReport || '') ? h('p', { class: 'rpgc-note' }, leftOut
+                ? 'Your question to Perch is in this report. The answer is left out, because it can quote your story. To add it, tick the box and generate the report again.'
+                : 'Your question to Perch and the answer are in this report.') : null,
             out);
     }
     function onDiagnostics(msg) {

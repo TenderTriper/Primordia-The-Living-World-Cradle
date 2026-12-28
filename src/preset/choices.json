@@ -1,0 +1,252 @@
+[
+  {
+    "id": "34898189-7d5c-571f-acf8-612f166b1b6c",
+    "name": "mode",
+    "label": "Mode",
+    "type": "select",
+    "description": "Start here: one dial for how much the model does, the same five steps as Primordia's play styles. Every other choice starts on 'Follow the Mode', so this one is enough. Potato: short rules, no long plan, for small or cheap models. Light: a short plan and a digest of the characters. Medium: a full plan and every character block. Heavy: a deep plan and a whole-sheet look at each person. Max: Radiant's full rules, planning pass and writing style on top; many more tokens, for big models with big contexts.",
+    "defaultValue": "37b66939-1550-5eea-a1ec-d48cb00699a0",
+    "options": [
+      {
+        "id": "7ef39adf-46a0-5e6e-af47-d1b0abb58be6",
+        "label": "Potato — short rules, no long plan (small or cheap models)",
+        "value": "potato"
+      },
+      {
+        "id": "6b07405c-fd80-5b9e-a606-a1dcf84db050",
+        "label": "Light — a short plan, a digest of the characters",
+        "value": "light"
+      },
+      {
+        "id": "37b66939-1550-5eea-a1ec-d48cb00699a0",
+        "label": "Medium — a full plan, every character block (default)",
+        "value": "medium"
+      },
+      {
+        "id": "c6eb98e5-53bd-52a7-a322-4dd1f8300a99",
+        "label": "Heavy — a deep plan, a whole-sheet look at each person",
+        "value": "heavy"
+      },
+      {
+        "id": "fb6a1843-1645-57de-aef3-ecc1b7c935a9",
+        "label": "Max — Radiant's full rules on top (many more tokens)",
+        "value": "max",
+        "parts": [
+          "radiant"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "d9f923bd-77b2-5f8b-a253-8c83135f05f9",
+    "name": "style",
+    "label": "Writing style",
+    "type": "select",
+    "description": "How the story below the *** line is written. One style at a time. This version's own style: Ultimate in the Ultimate version, Radiant in the Radiant version, Vexa in the Vexa version; in Max it is always Radiant, and Potato sends none. HMS: short, concrete, a reporter on the ground. Radiant: natural talk, bodies and places that behave, with short examples (about 6,000 tokens). Vexa: lively, talk-heavy, everyday words, people cutting in on each other. Your bot still decides the genre, the tone, 'you' or 'I' or the name, and voices with their own marks.",
+    "defaultValue": "7715f0f3-d3f9-513f-aa2e-02928d03d821",
+    "options": [
+      {
+        "id": "7715f0f3-d3f9-513f-aa2e-02928d03d821",
+        "label": "This version's own style (default)",
+        "value": "follow"
+      },
+      {
+        "id": "0a6b7f1e-77f4-5c39-8f0a-6b1d0f3c9e21",
+        "label": "Ultimate — the best of all three",
+        "value": "ultimate",
+        "parts": [
+          "ultimate"
+        ]
+      },
+      {
+        "id": "0d9d2b7b-84d2-5dcc-ac7c-1b212e94b5ff",
+        "label": "HMS — the reporter on the ground",
+        "value": "hms"
+      },
+      {
+        "id": "34a05eb6-15a6-56fe-a1ea-9c56be5d5858",
+        "label": "Radiant — natural talk, solid bodies and places",
+        "value": "radiant",
+        "parts": [
+          "radiant"
+        ]
+      },
+      {
+        "id": "0a4c2a60-5ef9-57f1-a32b-d2216281213d",
+        "label": "Vexa — lively, talk-heavy, everyday words (by Ryan)",
+        "value": "ryan",
+        "parts": [
+          "ryan"
+        ]
+      }
+    ],
+    "parts": [
+      "radiant",
+      "ryan"
+    ]
+  },
+  {
+    "id": "04b41553-3fbc-5938-a8b1-f3013ae89710",
+    "name": "you",
+    "label": "Your character",
+    "type": "select",
+    "description": "Who writes your character. 'Follow the bot' leaves it to the bot: normally you write them, and the bot's own modes work as always (type 'Switch to Storyteller Mode', First Person, Actor's Path or Eco in the chat). Strict Agency and Co-Pilot are the same as typing 'Switch to Strict Agency Mode' or 'Switch to Co-Pilot Mode' in a bot that has them; the bot's own rules say what they do, and its HUD shows them. In a bot without a Co-Pilot Mode nothing is written for you.",
+    "defaultValue": "fbb52b3a-46df-591f-a684-b3a4f6d45cd9",
+    "options": [
+      {
+        "id": "fbb52b3a-46df-591f-a684-b3a4f6d45cd9",
+        "label": "Follow the bot (default)",
+        "value": "follow"
+      },
+      {
+        "id": "4f69d3fe-cc3e-5ac6-a6c4-13e0f95a4da0",
+        "label": "Strict Agency — not one word or step you did not write",
+        "value": "strict"
+      },
+      {
+        "id": "3e2136e1-3a8f-5873-abd3-1e358018e23e",
+        "label": "Co-Pilot — the bot writes your character from a nudge, or from nothing",
+        "value": "copilot"
+      }
+    ]
+  },
+  {
+    "id": "5dc8075a-622a-540e-a412-539c27eda992",
+    "name": "think",
+    "label": "Planning",
+    "type": "select",
+    "description": "How much the model plans before it writes. Off is quickest; Deep plans many moves ahead and takes longest. In Max, 'Follow the Mode' uses Radiant's planning pass. A model with built-in thinking (GLM, Claude with thinking on) still thinks on Off: lower its reasoning in the connection to make it quick.",
+    "defaultValue": "b00aad17-532a-53c8-afe4-5ca6c2f5356b",
+    "options": [
+      {
+        "id": "b00aad17-532a-53c8-afe4-5ca6c2f5356b",
+        "label": "Follow the Mode (default)",
+        "value": "follow"
+      },
+      {
+        "id": "fa59ea74-98d5-5272-a23d-d45b87b959ed",
+        "label": "Off — quick replies",
+        "value": "off"
+      },
+      {
+        "id": "a34b5fc9-17b1-5a9c-a890-c0d1d4e69ae9",
+        "label": "Light — a short plan",
+        "value": "light"
+      },
+      {
+        "id": "5edc9309-e8d8-571d-abab-246fb68a6bcb",
+        "label": "Normal — takes the time it needs",
+        "value": "normal"
+      },
+      {
+        "id": "a495216c-19be-5dcd-ae38-aff3f7694fc2",
+        "label": "Deep — plans many moves ahead",
+        "value": "deep"
+      }
+    ]
+  },
+  {
+    "id": "db802d31-8782-5b2f-aef6-c9e5563f2122",
+    "name": "people",
+    "label": "Character depth",
+    "type": "select",
+    "description": "How much the preset says about playing the people of the story. Light: one short paragraph. Standard: every block under People, and Comings and goings. Full: also a whole-sheet look at each person in the plan (it needs Planning on Normal or Deep, or a Mode that has them).",
+    "defaultValue": "78fd3629-ccff-5132-a17d-6a505f417e46",
+    "options": [
+      {
+        "id": "78fd3629-ccff-5132-a17d-6a505f417e46",
+        "label": "Follow the Mode (default)",
+        "value": "follow"
+      },
+      {
+        "id": "56b822f1-8c6b-5955-a91c-ba9bba160e4e",
+        "label": "Light — a short digest (saves about 2,300 tokens)",
+        "value": "light"
+      },
+      {
+        "id": "cf45fde4-1763-5414-a423-c48f2f79dd06",
+        "label": "Standard — every character block",
+        "value": "standard"
+      },
+      {
+        "id": "04c96b2e-c8f8-5b86-a589-9ee22abd72bd",
+        "label": "Full — and a whole-sheet look at each person in the plan",
+        "value": "full"
+      }
+    ]
+  },
+  {
+    "id": "17a7e679-de47-5bde-a594-2cf2d65cefb5",
+    "name": "length",
+    "label": "Prose length",
+    "type": "select",
+    "description": "How long the prose below the wall should run. The HUD never counts. In Potato, Scene-led runs shorter: about 150–350 words. Very long may need a higher max response length on some connections.",
+    "defaultValue": "555534f6-0347-516e-93d8-58289e21423e",
+    "options": [
+      {
+        "id": "3a530e96-8871-5669-832c-80f6e70f2018",
+        "label": "Brief (about 150–300 words)",
+        "value": "Prose length below the wall: brief, about 150–300 words. One exchange or action and its result, little description. The HUD does not count."
+      },
+      {
+        "id": "555534f6-0347-516e-93d8-58289e21423e",
+        "label": "Scene-led (about 300–700 words)",
+        "value": "Prose length below the wall: let the beat decide, usually 300–700 words. A quick exchange stays short; an arrival, a reveal or a fight runs longer. Length comes from more happening, never from more words about the same thing. The HUD does not count."
+      },
+      {
+        "id": "a02545df-ba92-5910-ab73-6041eb2f69ac",
+        "label": "Long (about 700–1200 words)",
+        "value": "Prose length below the wall: long, about 700–1200 words, built from more happening (more exchanges, more of the place reacting, more characters) and never from more words about the same thing. Stop when the beat resolves. The HUD does not count."
+      },
+      {
+        "id": "a7f5932f-cd8c-58d2-af54-1d182df959c6",
+        "label": "Very long (2000+ words)",
+        "value": "Prose length below the wall: very long, 2000 words or more. Fill it with more happening: several exchanges, the place and the people in it reacting, more than one beat carried through to its end, and never more words about the same thing. Do not stop early: stop when this turn's events have fully played out, and never take the player's next choice for them. The HUD does not count."
+      }
+    ]
+  },
+  {
+    "id": "68245479-9067-5ac3-a5b7-1e7f91971f8d",
+    "name": "model_habits",
+    "label": "Watch the model's habits",
+    "type": "switch",
+    "description": "A few lines against the known habits of GLM (staircase paragraphs, lists of three) and Gemini (rushing the story). Loads only while you use one of those two; on every other model it costs nothing.",
+    "defaultValue": 1,
+    "parts": [
+      "ryan"
+    ]
+  },
+  {
+    "id": "d18a5ed1-c452-5b13-b973-e25f1b25aa4d",
+    "name": "think_aloud",
+    "label": "Think out loud",
+    "type": "switch",
+    "description": "For models that do not think on their own (Gemini Flash with reasoning off, say): the plan is written first inside thinking tags, then the reply. In Lumiverse, turn on Auto-parse thoughts (Preset Manager, Reasoning / CoT) so the plan is folded away as thinking. Leave this off for models that already think.",
+    "defaultValue": 0
+  },
+  {
+    "id": "e138959f-9bf0-5522-add2-a086a36f60e3",
+    "name": "hud_opening",
+    "label": "Start replies with the HUD header",
+    "type": "select",
+    "description": "Auto writes '### WORLD STATE ###' at the start of replies only on Kimi and DeepSeek, which continue a started reply cleanly. Claude, GLM and Gemini start the HUD on their own, and a forced opening there can come out twice (GLM) or be refused while thinking is on (Claude). Never on OOC messages. 'Always' forces it on every model; use it only if a model keeps skipping the HUD, with thinking off.",
+    "defaultValue": "e0923396-ffd5-5648-a233-c12252dc362b",
+    "options": [
+      {
+        "id": "e0923396-ffd5-5648-a233-c12252dc362b",
+        "label": "Auto (recommended)",
+        "value": "auto"
+      },
+      {
+        "id": "865c2ac8-09dd-58be-88d1-a995bc3591fa",
+        "label": "Always, every model",
+        "value": "always"
+      },
+      {
+        "id": "156c7d05-cf0d-5467-aa3f-a8f6f2ebfe73",
+        "label": "Never",
+        "value": "never"
+      }
+    ]
+  }
+]

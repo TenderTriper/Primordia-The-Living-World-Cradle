@@ -72,7 +72,11 @@ function commsContacts(chat, st) {
     }
     const manual = st && isPlainObject(st.comms) && Array.isArray(st.comms.contacts) ? st.comms.contacts : [];
     for (const c of manual) if (c && c.name && !map.has(lockKey(c.name))) map.set(lockKey(c.name), { name: c.name, how: c.how || null, from: 'you' });
-    return [...map.values()];
+    const list = [...map.values()];
+    if (!list.some(c => relHotText(c.how))) return list;
+    const K = relKnow(chat, st);      // "how" you know somebody guarded is told without a romance word
+    const plain = (how) => { const left = relPlain(how); return left && !relHotText(left) ? left : null; };   // what is left once the bond words are out
+    return list.map(c => (relHotText(c.how) && (K.minor(c.name) || K.family(c.name) || K.you()) ? { ...c, how: plain(c.how) } : c));
 }
 
 /** Threads rebuilt from the chat itself, so a swipe or an edit is always reflected. */
@@ -120,14 +124,14 @@ function commsRequest(chat, st, userName, cfg) {
     if (!cc.on) return null;
     const out = {
         json: `"contacts": [{"name": "who", "how": "phone number, mirror link or the like"}]`,
-        rules: `"contacts": only when ${userName} obtained a way to reach someone in this reply (swapped numbers, got a paired mirror); else [].`
+        rules: `"contacts": only when ${userName} got a way to reach someone in this reply (swapped numbers, a paired mirror).`
     };
     // the device's inbox: only when there is a device that can receive messages
     let device = null;
     try { device = cc.k.text ? commsDeviceFor(chat, st, cc) : null; } catch { device = null; }
     if (device) {
         out.json += `, "inbox": [{"from": "who or which app or group", "kind": "person|group|app", "text": "the message, shortened"}]`;
-        out.rules += ` "inbox": messages that reached ${userName}'s ${device.name} in this reply — texts, group chats, app or school notices, mail — from whom and what they say; [] when none.`;
+        out.rules += ` "inbox": messages that reached ${userName}'s ${device.name} in this reply (texts, group chats, app or school notices, mail): from whom, and what they say.`;
     }
     return out;
 }
@@ -238,7 +242,7 @@ async function hmsCommsSend(chatId, p) {
         if (!amount) return;
         content = `\uD83D\uDCB8 [Transfer ${amount} to ${to}]${body.trim() ? ' ' + body : ''}`;
     } else return;
-    await chatApi.appendMessage(chatId, { role: 'user', content, metadata: { source: 'rpg_companion_hms' } }, { triggerGeneration: true });
+    if (await chatApi.appendMessage(chatId, { role: 'user', content, metadata: { source: 'rpg_companion_hms' } }, { triggerGeneration: true }) === null) return;   // TZ-1: not added; the test zone said why
     setStatus(chatId, 'ok', p.op === 'call' ? `Calling ${to}\u2026` : p.op === 'pay' ? `Transfer to ${to} sent to the story.` : `Text sent to ${to}. Watch the chat.`);
 }
 
@@ -302,7 +306,7 @@ function hmsYouPanel(chat, st, cfg, sys) {
     return { mood: lastWith('mood'), stress: lastWith('stress'), sanity: lastWith('sanity'), xp,
         vitals: sys ? sys.vitals.filter(v => /^(hp|mp|health|mana|stamina|sp)$/i.test(v.label)) : [],
         equipment: sys && sys._lines ? (sys._lines.find(l => /^\s*equipment\s*:/i.test(l.text)) || {}).text || null : null,
-        carried: pocketsNow(rs, st), standard: si ? { items: si.items, note: si.note } : null };
+        carried: pocketsNow(rs, st, storyChain(chat)), standard: si ? { items: si.items, note: si.note } : null };
 }
 
 /** A message that reached a phone is not a thing in your pocket ("pairing notification on phone"). */
@@ -322,8 +326,9 @@ function pocketList(v) {
  * What the player carries that the HUD does not list: everything the story reported handed over,
  * minus what it reported gone, plus and minus the player's own edits. Read from the replies
  * themselves, so a swiped-away reply takes its items with it.
+ * `chain` is storyChain(chat): an item you added after a reply (4C, Q87-1b) holds while that reply and swipe are on the shown chain.
  */
-function pocketsNow(readings, st) {
+function pocketsNow(readings, st, chain = null) {
     const items = new Map();
     const same = (a, b) => a === b || (a.length > 3 && b.length > 3 && (a.includes(b) || b.includes(a)));
     const drop = (name) => { const k = lockKey(name); for (const key of [...items.keys()]) if (same(key, k)) items.delete(key); };
@@ -337,7 +342,15 @@ function pocketsNow(readings, st) {
         // H2S-14: a removal belongs to the swipe it was made after, like every hand mark (a removal from before swipes were recorded holds on every swipe)
         for (const x of removed) if (x.after === r.msgId && (!Number.isInteger(x.swipeId) || x.swipeId === r.swipeId)) items.delete(x.key);
     }
-    for (const n of Array.isArray(pk.added) ? pk.added : []) if (!items.has(lockKey(n))) items.set(lockKey(n), { name: n, from: 'you' });
+    // 4C (Q87-1b): an add made after a reply holds while that reply and swipe are on the shown chain, whatever the replies read; an older entry (a plain name) holds always
+    const shown = new Map((Array.isArray(chain) ? chain : []).map(e => [e.msgId, e.swipeId]));
+    for (const x of Array.isArray(pk.added) ? pk.added : []) {
+        const n = typeof x === 'string' ? x : x && x.name;
+        if (typeof n !== 'string' || !n) continue;
+        const after = isPlainObject(x) && x.after ? x.after : null;
+        if (after && !(shown.has(after) && (!Number.isInteger(x.swipeId) || shown.get(after) === x.swipeId))) continue;
+        if (!items.has(lockKey(n))) items.set(lockKey(n), { name: n, from: 'you', ...(after ? { msgId: after } : {}) });
+    }
     for (const x of removed) if (!x.after || (!Number.isInteger(x.swipeId) && !ids.has(x.after))) items.delete(x.key);
     return [...items.entries()].map(([key, v]) => ({ key, ...v })).slice(-40);
 }
@@ -347,20 +360,99 @@ function youReminder(you, userName) {
     return `[RPG Companion: experience] ${userName} has ${you.xp.total} experience — enough for level ${(you.xp.level || you.xp.derivedLevel) + 1} by this story's curve. The engine decides whether and how a level-up happens; do not print this as a HUD line.`;
 }
 
-function hmsMagicPanel(chat, st, cfg, sys) {
-    const c = cfg || hmsCfg();
-    if (!magicCfg(c).on || !sys) return null;
-    const pools = sys.vitals.filter(v => /\b(mp|mana|od|focus|slots?|pool|qi|ki|chakra|essence|aether|prana)\b/i.test(v.label));
-    const meters = sys.meters.filter(m => /\b(od|mana|magic|corruption|integrity)\b/i.test(m.label));
-    const arts = sys.abilities.filter(g => /magic|tradition|spell/i.test(g.category));
-    const cooldowns = (sys._lines || []).filter(l => /cooldown|recharg/i.test(l.text)).map(l => l.text.trim()).slice(0, 4);
+/**
+ * The spellbook as the Magic card shows it (4C, C2): each entry with its prov. A story spell came from the story text, first in the
+ * reply that named it on the shown chain; a spell seen in a fight, from the reply that fight followed (its `after`). `chain` is
+ * storyChain(chat) (the caller's, or read here).
+ */
+function spellbookView(chat, st, chain = null) {
     const book = st && Array.isArray(st.spellbook) ? st.spellbook.slice(-60) : [];
-    if (!pools.length && !meters.length && !arts.length && !cooldowns.length && !book.length) return null;
-    return { pools, meters, arts, cooldowns, spellbook: book };
+    if (!book.length) return book;
+    const story = Array.isArray(chain) ? chain : storyChain(chat);
+    const first = new Map();
+    for (const e of story) {
+        const sp = e.d && e.d.survival && e.d.survival.spells;
+        if (Array.isArray(sp)) for (const n of sp) { const k = lockKey(String(n && n.name || n || '').trim().slice(0, 60)); if (k && !first.has(k)) first.set(k, e.msgId); }
+    }
+    return book.map(x => {
+        const msgId = x && x.from === 'story' ? first.get(lockKey(x.name)) || null : x && typeof x.after === 'string' ? x.after : null;
+        return { ...x, prov: provOf('story', null, null, msgId, story) };
+    });
 }
 
+// T87-1 (P4): the broad words (od, focus, slots, pool, qi, ki, essence; the corruption and integrity meters) count as magic only beside a sure
+// sign of it. The sure pool words are the one list of 130 (HMS_MAGIC_POOL_SURE, T89-1); the signed ones are its HMS_MAGIC_POOL_SIGNED.
+const hmsLabelRe = (words) => new RegExp('\\b(' + words.join('|') + ')\\b', 'i');
+const HMS_POOL_SURE_RE = hmsLabelRe(HMS_MAGIC_POOL_SURE);
+const HMS_POOL_SIGNED_RE = hmsLabelRe(HMS_MAGIC_POOL_SIGNED);
+const HMS_METER_SURE_RE = /\b(mana|magic)\b/i;
+const HMS_METER_SIGNED_RE = /\b(od|corruption|integrity)\b/i;
+const HMS_ART_RE = /magic|tradition|spell/i;
+
+/** A sure sign that the world has magic: a sure pool, a sure meter, a magic art, or a known spell (`spellKnown`: the chat's spellbook is not empty). */
+function hmsMagicSign(sys, spellKnown = false) {
+    return !!spellKnown || sys.vitals.some(v => HMS_POOL_SURE_RE.test(v.label)) || sys.meters.some(m => HMS_METER_SURE_RE.test(m.label)) || sys.abilities.some(g => HMS_ART_RE.test(g.category));
+}
+
+/**
+ * The parts of a HUD's systems the Magic card shows: its pools, meters, arts and cooldowns. The one rule for "a magic line": the card's and the
+ * warning's. `sign` says the world has a sure sign of magic from outside `sys` (a known spell; the warning reads one dropped line alone).
+ */
+function hmsMagicParts(sys, sign = false) {
+    const signed = hmsMagicSign(sys, sign);
+    return {
+        pools: sys.vitals.filter(v => HMS_POOL_SURE_RE.test(v.label) || (signed && HMS_POOL_SIGNED_RE.test(v.label))),
+        meters: sys.meters.filter(m => HMS_METER_SURE_RE.test(m.label) || (signed && HMS_METER_SIGNED_RE.test(m.label))),
+        arts: sys.abilities.filter(g => HMS_ART_RE.test(g.category)),
+        cooldowns: (sys._lines || []).filter(l => /cooldown|recharg/i.test(l.text)).map(l => l.text.trim()).slice(0, 4)
+    };
+}
+
+function hmsMagicPanel(chat, st, cfg, sys, chain = null) {
+    const c = cfg || hmsCfg();
+    if (!magicCfg(c).on || !sys) return null;
+    const book = st && Array.isArray(st.spellbook) ? st.spellbook.slice(-60) : [];
+    const { pools, meters, arts, cooldowns } = hmsMagicParts(sys, book.length > 0);
+    if (!pools.length && !meters.length && !arts.length && !cooldowns.length && !book.length) return null;
+    return { pools, meters, arts, cooldowns, spellbook: spellbookView(chat, st, chain) };
+}
+
+/**
+ * C1, the Magic card's warning: a line of the latest HUD that dropped with no cause the story gave (hudGuard.missing, the lines that end
+ * by their own rules already left out) and that the Magic card would show: read as a HUD of that line alone, the card's own readers find
+ * a pool, a meter, an art or a cooldown (hmsMagicParts), a power (powersPanel) or a spirit (spiritPanel). Dismiss takes the line out of
+ * hudGuard.missing, so the HUD card's guard row drops it too (240 fmWarnDismiss); Restore is hud_restore as today.
+ */
+function hmsIsMagicLine(chatId, chat, x, sign = false) {
+    const hud = parseHud(`### WORLD STATE ###\n${String(x.text || '').replace(/\n/g, ' ')}\n***\n`);
+    if (!hud || !hud.lines.length) return false;
+    const p = hmsMagicParts(hmsReadSystems(hud), sign);
+    if (p.pools.length || p.meters.length || p.arts.length || p.cooldowns.length) return true;
+    const pw = hmsCfg().magic && hmsCfg().magic.powers === false ? null : powersPanel(chatId, hud);
+    if (pw && pw.items.some(i => i.family !== 'grade' || i.entries.length)) return true;
+    return !!spiritPanel(chatId, chat, hud, userNameCache.get(chatId) || null);
+}
+function hmsMagicWarn(ctx) {
+    const g = ctx && ctx.hms && ctx.hms.guard;
+    if (!g || !Array.isArray(g.missing) || !magicCfg().on) return [];
+    // one line whose check throws is left out alone; the others still warn
+    // the line is read alone, so the world's sign of magic (T87-1) comes from the HUD it was dropped from (the reply before, where it still stood:
+    // a sign that vanished in the same reply counts), a spell the chat knows, or what the Magic card shows now
+    const m = ctx.hms.magic;
+    let sign = !!(m && ((m.pools || []).length || (m.meters || []).length || (m.arts || []).length || (m.spellbook || []).length));
+    if (!sign) {
+        try {
+            const latest = latestHudMessage(ctx.chat), pm = latest ? previousHudMsg(ctx.chat, latest.id) : null, prev = pm ? parseHud(textOf(pm.content)) : null;
+            sign = !!(prev && hmsMagicSign(hmsReadSystems(prev), Array.isArray(ctx.st && ctx.st.spellbook) && ctx.st.spellbook.length > 0));
+        } catch { /* the card's own sign stays */ }
+    }
+    const magic = (x) => { try { return hmsIsMagicLine(ctx.chatId, ctx.chat, x, sign); } catch (e) { logW(`[RPG Companion HMS] A dropped line could not be read as magic: ${e?.message || e}`); return false; } };
+    return g.missing.filter(x => x && typeof x.key === 'string' && magic(x)).map(x => ({ key: x.key, text: String(x.text || ''), carrier: !!x.carrier }));
+}
+warnList('magic', hmsMagicWarn);
+
 /** Adds spells to the chat's spellbook: from fights, and from what the story reports you learned or cast. */
-function spellbookAdd(st, spells, from) {
+function spellbookAdd(st, spells, from, after = null) {
     if (!Array.isArray(spells) || !spells.length) return false;
     if (!Array.isArray(st.spellbook)) st.spellbook = [];
     let changed = false;
@@ -370,7 +462,13 @@ function spellbookAdd(st, spells, from) {
         const k = lockKey(name);
         const have = st.spellbook.find(x => lockKey(x.name) === k);
         if (have) { have.seen = (have.seen || 1) + 1; if (sp.cost && !have.cost) have.cost = String(sp.cost).slice(0, 40); continue; }
-        st.spellbook.push({ name, cost: sp && sp.cost ? String(sp.cost).slice(0, 40) : null, note: sp && sp.note ? String(sp.note).slice(0, 100) : null, from, seen: 1 });
+        const entry = { name, cost: sp && sp.cost ? String(sp.cost).slice(0, 40) : null, note: sp && sp.note ? String(sp.note).slice(0, 100) : null, from, seen: 1 };
+        // L6-1: an entry records the reply it was made after (the newest kept reply when it is added), so the ledger fold (226 spellbook)
+        // can place it in chat order. The caller says which (`after`); without it, the reply the running fight follows (st.encounter.anchor,
+        // set when the turn-based fight starts). With neither, the entry has no `after` and the fold places it behind everything saved before it.
+        const at = after || (st.encounter && st.encounter.anchor && st.encounter.anchor.msgId) || null;
+        if (at) entry.after = at;
+        st.spellbook.push(entry);
         changed = true;
     }
     if (st.spellbook.length > 120) st.spellbook = st.spellbook.slice(-120);
@@ -396,18 +494,50 @@ function questNormalize(list) {
     return out.length ? out : null;
 }
 
-/** An in-world time written freely ("Day 5, 18:00", "May 15, 00:00", "18:00") as HUD-clock minutes. */
+const HMS_COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const HMS_DAYS_AHEAD_RE = new RegExp('\\bin\\s+(\\d{1,3}|an?|' + HMS_COUNT_WORDS.join('|') + ')\\s+(day|week)s?\\b(?!\\s+or\\b)', 'i');          // not "in a day or two"
+// The months of the Elder Scrolls calendar, which the clock does not place. A number beside one of these names a day.
+const HMS_TES_MONTHS = "(?:Morning Star|Sun['’]?s Dawn|First Seed|Rain['’]?s Hand|Second Seed|Mid ?Year|Sun['’]?s Height|Last Seed|Hearthfire|Frostfall|Sun['’]?s Dusk|Evening Star)";
+// Wordings that clearly name a day: a weekday, "next week", a number beside one of those months, "6th of <Name>", "6th day of the <Name>",
+// "the 6th" on its own. A number and a capitalised word ("2 Guards") names none.
+const HMS_DAY_NAMED_RE = new RegExp('\\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|morndas|tirdas|middas|turdas|fredas|loredas|sundas|next\\s+(?:day|week|month))\\b'
+    + '|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+' + HMS_TES_MONTHS + '\\b|\\b' + HMS_TES_MONTHS + '\\s+\\d{1,2}\\b', 'i');
+const HMS_ORDINAL_DAY_RE = /\b\d{1,2}(?:st|nd|rd|th)\s+(?:day\s+of\s+(?:the\s+)?|of\s+)\p{Lu}|(?:^|,|\b(?:the|on|by|The|On|By))\s*\d{1,2}(?:st|nd|rd|th)(?=\s*(?:,|$))/u;
+
+/** How many days ahead a relative wording points ("tomorrow", "in 3 days", "in a week"); null when it has none. */
+function hmsDaysAhead(t) {
+    if (/\btomorrow\b/i.test(t)) return /\bday\s+after\s+tomorrow\b/i.test(t) ? 2 : 1;
+    const m = t.match(HMS_DAYS_AHEAD_RE);
+    if (!m) return null;
+    const word = m[1].toLowerCase();
+    const n = /^\d/.test(word) ? Number(word) : /^an?$/.test(word) ? 1 : HMS_COUNT_WORDS.indexOf(word) + 1;
+    return n * (m[2].toLowerCase() === 'week' ? 7 : 1);
+}
+
+/** A day written without a year: its first occurrence from 90 days before \`now\` on (the 90 days simReplies gives a clock without a year). */
+function hmsInStoryYear(minutes, now) {
+    if (now >= 0 && now < 365 * 1440) return minutes;          // a "Day N" clock or a bare time: there is no year to take
+    const day = new Date(minutes * 60000), year = new Date(now * 60000).getUTCFullYear();
+    const inYear = (y) => Date.UTC(y, day.getUTCMonth(), day.getUTCDate(), day.getUTCHours(), day.getUTCMinutes()) / 60000;
+    return [year - 1, year, year + 1].map(inYear).find(m => m >= now - 90 * 1440);
+}
+
+/**
+ * An in-world time written freely ("Day 5, 18:00", "May 15, 00:00", "tomorrow, 18:00", "18:00") as HUD-clock minutes, read from \`now\`.
+ * Null when there is no time to read, and when the text names a day the clock cannot place ("6th of Last Seed, 20:00").
+ */
 function hmsParseWhen(text, now) {
     if (!text) return null;
     const t = String(text);
-    const c = hmsClock({ lines: [{ text: t.replace(/,/, ' |') }] });
-    if (!c) {
-        const d = t.match(/\bDay\s*(\d+)/i);
-        if (d) return (Number(d[1]) - 1) * 1440 + 23 * 60 + 59;
-        return null;
-    }
-    if (c.dated) return c.minutes;
-    if (now === null || now === undefined) return null;
+    const c = hmsClock({ lines: [{ text: t.replace(/,(?!\d{3}(?!\d))/, ' |') }] });       // not the comma of "Day 2,210"
+    const known = now !== null && now !== undefined;
+    if (c && c.dated) return c.yearKnown || !known ? c.minutes : hmsInStoryYear(c.minutes, now);
+    const d = c ? null : hudDay(t, /\bDay\s*(\d{1,3}(?:,\d{3})+(?!\d)|\d+)/i);
+    if (d) return (Number(d) - 1) * 1440 + 23 * 60 + 59;
+    if (!known) return null;
+    const ahead = hmsDaysAhead(t);
+    if (ahead !== null) return (Math.floor(now / 1440) + ahead) * 1440 + (c ? c.minutes : 23 * 60 + 59);
+    if (!c || HMS_DAY_NAMED_RE.test(t) || HMS_ORDINAL_DAY_RE.test(t)) return null;
     let m = Math.floor(now / 1440) * 1440 + c.minutes;
     if (m < now) m += 1440;
     return m;
@@ -443,8 +573,52 @@ function dndScaleEnemies(enemies) {
     return enemies;
 }
 
-async function hmsDiagnostics(chatId, includeReply) {
+// ── the bug report ──
+// T99-1: without the tick for chat text the report holds no text of the story, and Ask Perch is sent exactly that report (216 perchReport).
+
+/** A piece of the story as a report may carry it: without the side-panel block while hidden events are on or a chat has a rival, cleaned first, cut after. */
+function diagQuote(text, max) { return (hiddenOn() || rivalKept() ? hiddenBlockless(text) : String(text)).slice(0, max); }
+
+/** HUD labels and module tags the extension knows: they name a kind of line, not the story. The player's own lists count too. */
+const DIAG_HUD_LABELS = 'abilities, adventurer, affliction, age, arc, armor, at, audience, banner, birth, blessing, blessings, bloodstain, bonfire, bounties, bounty, casting method, classes, cohort, condition, conditions, contracts, covenant, curse, date, day, deaths, decree, demon eye, dragon souls, equipment, estus flask, exam, exp, extra spells, factions, form, game mode, gamemode, gender, gear, gold, hollowing, house, house points, household, hp, humanity, injuries, inventory, items, karma, kills, languages, level, location, lv, magic, magic school, mana capacity, martial style, memory, mode, money, now playing, oaa, origin, party, perk, perks, private points, protection point, quest, quests, race, racial lvl, reckoning, resets, role, route, save, save point, default save point, screen star, shout, shouts, skills, soul, spirit affinity, standing stone, standings, stats, studies, super-tier slots, surveillance, system, temperature, term, time, touki, wand, weapon, weapons, weather, weissnacht, witch\'s scent, worker, world item, year';
+const DIAG_HUD_TAGS = 'adventurer, armor, authority, blessing, blessings, casting method, contract, contracts, curse, d&d character sheet, demon eye, divine protection, event, hitogami, letter, magic, magic school, main quest, mental council, note, quest, reel, school database, side quest, spirit contract, status, the godmother, warning, world item';
+/** A HUD word without the marks a bot puts in front of it, in small letters. */
+const diagHudWord = (w) => String(w || '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+
+/** A HUD line in a report without the tick: its label or module tag when the extension knows it, else only its kind. */
+function diagHudKey(line) {
+    if (line.kind === 'location') return 'location';
+    const hs = isPlainObject(settings.hmsSystems) ? settings.hmsSystems : {};
+    const own = [hs.vitals?.pools, hs.vitals?.healthPools, hs.vitals?.invertedMeters, hs.body?.conditionFields, hs.abilities?.attributes,
+        hs.quests?.labels, hs.carriers, hs.selfClearing, hs.comms?.balanceLabels].flatMap(v => String(v || '').split(',')).map(w => w.trim());
+    if (line.kind === 'module') {
+        const tag = diagHudWord(String(line.tag || '').split(/[:|]/)[0]);
+        const known = DIAG_HUD_TAGS.split(', ').includes(tag) || own.some(w => /^\[.+\]$/.test(w) && diagHudWord(w.slice(1, -1)) === tag);
+        return known ? `module:${tag.toUpperCase()}` : 'module';
+    }
+    const key = diagHudWord(String(line.key).split('#')[0]);
+    if (DIAG_HUD_LABELS.split(', ').includes(key) || own.some(w => diagHudWord(w) === key)) return key;
+    return line.fields?.[0]?.label ? 'field' : 'line';
+}
+
+/** An error inside a report: whole, but for what a JSON error quotes. */
+const diagError = (e) => jsonErrSafe(e?.message || e);
+
+/** What the player asked Perch and what he answered, as the panel hands it back for the report ("Make a bug report"). An answer given
+ *  with the latest reply before him can quote it: without the tick it is left out, with the tick it is cleaned as the last reply is
+ *  (Q99-12). A question asked in another chat than the report's is marked; no chat is named. */
+function diagAsked(asked, chatId, includeReply) {
+    if (!isPlainObject(asked)) return undefined;
+    const a = String(asked.a || '');
+    return { q: String(asked.q || '').slice(0, 1000),
+        a: includeReply ? diagQuote(a, 6000) : asked.withReply ? `(left out: Perch had the latest reply before him; ${a.length} characters)` : a.slice(0, 6000),
+        verdict: ['intended', 'bug', 'unsure'].includes(asked.verdict) ? asked.verdict : 'unsure',
+        ...((asked.chat || null) !== (chatId || null) ? { otherChat: true } : {}) };
+}
+
+async function hmsDiagnostics(chatId, includeReply, asked = null) {
     const chat = chatId ? await chatApi.getMessages(chatId) : [];
+    if (chatId) await getChatState(chatId);          // diagQuote asks the states in memory
     const hms = chatId ? isHmsChat(chatId, null, chat) : false;
     const hudMsg = [...chat].reverse().find(m => m.role === 'assistant');
     const hud = hudMsg ? parseHud(textOf(hudMsg.content)) : null;
@@ -452,8 +626,9 @@ async function hmsDiagnostics(chatId, includeReply) {
     const slim = JSON.parse(JSON.stringify(settings, (k, v) => (/^custom.*Prompt$/.test(k) && typeof v === 'string' ? `(custom, ${v.length} chars)` : k === 'npcAvatars' ? '(portraits)' : trim(v))));
     return {
         extension: 'rpg_companion_hms', version: RPGC_VERSION, at: new Date().toISOString(),
+        asked: diagAsked(asked, chatId, includeReply),
         chat: { hmsDetected: hms, testZone: chatId === SANDBOX_ID, messages: chat.length, lastReplyHasHud: !!hud, hudLines: hud ? hud.lines.length : 0,
-            hudKeys: hud ? hud.lines.map(l => l.key).slice(0, 40) : [], lastReplyHasRawBlock: !!(hudMsg && /<rpg_companion>/i.test(textOf(hudMsg.content))),
+            hudKeys: hud ? hud.lines.map(includeReply ? (l => l.key) : diagHudKey).slice(0, 40) : [], lastReplyHasRawBlock: !!(hudMsg && /<rpg_companion>/i.test(textOf(hudMsg.content))),
             lastReplyReasoningHasHud: !!(hudMsg && hudMsg.extra && typeof hudMsg.extra.reasoning === 'string' && HUD_HEAD_RE.test(hudMsg.extra.reasoning)) },
         lastInjection: lastInjection.get(chatId) || null,
         features: await (async () => {
@@ -472,16 +647,17 @@ async function hmsDiagnostics(chatId, includeReply) {
                     dnd: { enabled: !(settings.dnd && settings.dnd.enabled === false), ownSheet: !!st.dnd },
                     lore: { watching: loreWatching, pool: (lorePool.get(chatId) || { entries: [] }).entries.length, booksDenied: loreBooksDenied },
                     memoriesDenied,
-                    characters: (() => { try { const c = charPanel(chatId, chat, st); return c ? { cards: c.cards, profiles: c.profiles, need: c.need.length, cfg: c.cfg } : { cards: 0, profiles: 0 }; } catch (e) { return { error: String(e?.message || e) }; } })(),
-                    spells: (() => { try { const c = spellCatalog(chatId); return { on: spellCfg().on, listed: c ? c.spells.length : 0, studying: !!(isPlainObject(st.spells) && st.spells.study) }; } catch (e) { return { error: String(e?.message || e) }; } })(),
-                    gates: (() => { try { const g = gatePanel(chatId, chat, st); return g ? { on: true, cfg: g.cfg, cards: g.cards, moved: g.people.filter(x => x.moved).length, waiting: g.pending, undone: g.undone, where: g.people.map(x => `${x.name}: ${x.cur.id}`).slice(0, 40) } : { on: false }; } catch (e) { return { error: String(e?.message || e) }; } })(),
-                    minds: (() => { try { if (!simWanted()) return { on: false }; const f = simFold(chat, st, {}); return { on: true, cfg: simCfg(), minds: f.minds.size, pairs: f.pairs.size, agendas: f.agendas.size, knows: f.knows.size, planted: f.chekhov.filter(b => b.status === 'live').length, replies: f.rep.all.length, undone: f.undone, reportedInLast: !!(f.latest && Array.isArray(f.latest.d.minds)) }; } catch (e) { return { error: String(e?.message || e) }; } })()
+                    characters: (() => { try { const c = charPanel(chatId, chat, st); return c ? { cards: c.cards, profiles: c.profiles, need: c.need.length, cfg: c.cfg } : { cards: 0, profiles: 0 }; } catch (e) { return { error: diagError(e) }; } })(),
+                    spells: (() => { try { const c = spellCatalog(chatId); return { on: spellCfg().on, listed: c ? c.spells.length : 0, studying: !!(isPlainObject(st.spells) && st.spells.study) }; } catch (e) { return { error: diagError(e) }; } })(),
+                    gates: (() => { try { const g = gatePanel(chatId, chat, st); return g ? { on: true, cfg: g.cfg, cards: g.cards, moved: g.people.filter(x => x.moved).length, waiting: g.pending, undone: g.undone, where: g.people.map(x => includeReply ? `${x.name}: ${x.cur.id}` : x.cur.id).slice(0, 40) } : { on: false }; } catch (e) { return { error: diagError(e) }; } })(),
+                    living: livingDiag(livingCtx({ chatId, chat, st, userName: userNameCache.get(chatId) || null })),
+                    minds: (() => { try { if (!simWanted()) return { on: false }; const f = simFold(chat, st, {}); return { on: true, cfg: simCfg(), minds: f.minds.size, pairs: f.pairs.size, agendas: f.agendas.size, knows: f.knows.size, planted: f.chekhov.filter(b => b.status === 'live' && !hiddenSecret(b)).length, replies: f.rep.all.length, undone: f.undone, reportedInLast: !!(f.latest && Array.isArray(f.latest.d.minds)) }; } catch (e) { return { error: diagError(e) }; } })()
                 };
-            } catch (e) { return { error: String(e?.message || e) }; }
+            } catch (e) { return { error: diagError(e) }; }
         })(),
-        recentProblems: diagLog.slice(-40),
+        recentProblems: diagLog.slice(-40).map(({ said, ...p }) => includeReply && said ? { ...p, said: diagQuote(said, 300) } : p),
         settings: slim,
-        lastReply: includeReply && hudMsg ? textOf(hudMsg.content).slice(0, 3000) : undefined
+        lastReply: includeReply && hudMsg ? diagQuote(textOf(hudMsg.content), 3000) : undefined
     };
 }
 const lastInjection = new Map();
@@ -491,7 +667,7 @@ const lastInjection = new Map();
 // model writes back in the hidden block. One generation's parts arrive within seconds of each other; a part
 // more than 20 s after the last one starts a new reading.
 const costLog = new Map();   // chatId → { at, parts: [{ key, name, tokens, where }], out, outAt }
-const COST_WHERE = { request: 'added to the prompt', context: 'added to the prompt', slot: 'in the preset\u2019s slot', out: 'written by the model' };
+const COST_WHERE = { request: 'added to the prompt', context: 'added to the prompt', slot: 'in the preset\u2019s slot', out: 'written by the model', before: 'before the chat' };
 function costTokens(text) { return Math.round(String(text || '').length / 4); }
 function costPart(chatId, key, name, text, where = 'context', tokens = null) {
     if (!chatId || chatId === SANDBOX_ID) return;
@@ -532,21 +708,26 @@ function costView(chatId, st = null) {
     return { at: c.at || c.outAt, kept, parts, input, out: c.out ?? null, total: input + (c.out || 0),
         separate: genMode(chatId) === 'separate',
         side: ['A fight round: one call each (the fight window and the immersive fight).', 'The OOC guide: one call per question.',
-            'A chapter summary: one call when a chapter closes.', 'A forgotten side-panel block: one quick call to fetch it.'] };
+            'A chapter summary: one call when a chapter closes.', 'A forgotten side-panel block: one quick call to fetch it.',
+            'The Character Forge: one call per card.', 'Ask Perch: one call per question.'] };
 }
 
-async function updateGuard(chatId, msg, mutate) {
-    const data = getSwipeData(msg) || {};
-    const g = data.hudGuard || { missing: [], restored: [], noHud: false, swapped: false };
-    mutate(g);
-    await setSwipeData(chatId, msg, { ...data, hudGuard: g });
+async function updateGuard(chatId, chat, msg, mutate) {
+    // T77-1: changed in the record stored now, so keys written since `msg` was read stay
+    // T85-1: changed as the panel shows it: a guard measured again since it was saved (H2J-3) is stored with the reply it was measured against
+    await swipeRecordWrite(chatId, msg, (data) => {
+        const now = hmsGuardNow(chat, msg, data);
+        const g = now || { missing: [], restored: [], noHud: false, swapped: false };
+        mutate(g);
+        return { ...(data || {}), hudGuard: g, ...(now && typeof data.guardOf === 'string' ? { guardOf: guardKey(previousHudMsg(chat, msg.id)) } : {}) };
+    });
 }
 
 async function hmsRestore(chatId, keys) {
     const chat = await chatApi.getMessages(chatId);
     const msg = latestHudMessage(chat);
     if (!msg) return;
-    const g = getSwipeData(msg)?.hudGuard;
+    const g = hmsGuardNow(chat, msg);             // T85-1: the lines the row shows, measured again when the reply before changed
     if (!g || !g.missing) return;
     const wanted = g.missing.filter(x => !keys || keys.includes(x.key));
     if (!wanted.length) return;
@@ -560,8 +741,64 @@ async function hmsRestore(chatId, keys) {
         await chatApi.updateMessage(chatId, msg.id, { content: r.content });
         msg.content = r.content;
     }
-    await updateGuard(chatId, msg, gg => { gg.missing = (gg.missing || []).filter(x => !wanted.some(w => w.key === x.key)); });
+    await updateGuard(chatId, chat, msg, gg => { gg.missing = (gg.missing || []).filter(x => !wanted.some(w => w.key === x.key)); });
     setStatus(chatId, 'ok', `Restored ${wanted.length} HUD line${wanted.length === 1 ? '' : 's'} in the saved reply.`);
+}
+
+/**
+ * The World State card's "Edit the HUD" (task 106): lines of the newest reply's HUD changed, removed or added by the player. The reply's own
+ * text is what changes, so the story and every card read it as if the bot had written it. `p`: messageId (the reply the player had open),
+ * set [{ key, was, text }], remove [{ key, was }], add [text]. All of it or nothing: returns null when done, or why nothing was changed.
+ */
+async function hmsEditHud(chatId, p) {
+    if (isGenerating(chatId)) return 'A reply is being written. Wait until it is done, then save again.';      // it would be saved over the edit
+    const chat = await chatApi.getMessages(chatId);
+    const msg = latestHudMessage(chat);
+    if (!msg || msg.id !== p.messageId) return 'A newer reply came in, so the HUD you edited is not the newest one. Nothing was changed.';
+    const list = (v) => (Array.isArray(v) ? v.slice(0, 80) : []), obj = (v) => list(v).filter(x => isPlainObject(x) && typeof x.key === 'string');
+    const clean = (v) => String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim();
+    const set = obj(p.set), remove = obj(p.remove), add = list(p.add).map(clean).filter(Boolean);
+    const gone = [], renamed = [], want = [];           // keys that leave the HUD; [old key, new text]; every line as it must read back
+    let why = null, lines = 0;
+    const r = rewriteHud(textOf(msg.content), items => {
+        const at = (x) => items.findIndex(i => !i.block && i.key === x.key && hudLinesEqual(i.text, x.was));
+        for (const x of [...set, ...remove]) if (at(x) < 0) { why = 'The HUD changed while you were editing it, so nothing was saved. Press Cancel and open the edit again.'; return false; }
+        for (const x of set) {
+            const it = items[at(x)], text = clean(x.text);
+            if (!text) { why = 'An empty line cannot be saved. Use Remove to take a line out.'; return false; }
+            it.next = it.text.match(/^\s*/)[0] + text;
+        }
+        for (const x of remove) { items.splice(at(x), 1); gone.push(x.key); }
+        for (const it of items) if (it.next !== undefined) { renamed.push([it.key, it.next]); want.push(it.next); it.text = it.next; it.key = classifyHudLine(it.next).key; }
+        for (const text of add) {
+            const l = classifyHudLine(text);
+            if (!insertHudItem(items, { key: l.key, text, kind: l.kind, after: null })) { why = `The HUD already has a line "${l.key.replace(/^module:/, '')}". Change that one instead.`; return false; }
+            want.push(text);
+        }
+        lines = items.length;
+        return set.length + remove.length + add.length > 0;
+    });
+    if (why) return why;
+    if (!r.changed) return r.hud && r.hud.find.fromHtml ? 'This HUD was written in HTML, so its lines cannot be changed here.' : 'Nothing was changed.';
+    // a line that opens a block or closes the HUD ("***", "───") would swallow the lines after it: read back before it is written
+    if (!r.hud || r.hud.lines.length !== lines || !want.every(t => r.hud.lines.some(l => !l.block && hudLinesEqual(l.text, t)))) return 'One of those lines would break the HUD (it reads as a divider or a heading). Nothing was changed.';
+    await chatApi.updateMessage(chatId, msg.id, { content: r.content });
+    msg.content = r.content;
+    // a pin follows its line: the new words are what is carried forward, and a removed line is no longer pinned
+    const st = await getChatState(chatId), pins = isPlainObject(st.pins) ? st.pins : {};
+    const pinOf = (key) => Object.keys(pins).find(k => k === key || hudLabelKey(k) === key);
+    let pinned = false;
+    for (const key of gone) { const k = pinOf(key); if (k) { delete pins[k]; pinned = true; } }
+    for (const [key, text] of renamed) {
+        const k = pinOf(key), l = r.hud.lines.find(x => hudLinesEqual(x.text, text));
+        if (k && l) { const pin = pins[k]; delete pins[k]; pins[l.key] = { ...pin, text: l.text, kind: l.kind }; pinned = true; }
+    }
+    if (pinned) await saveChatState(chatId, st);
+    // taken out on purpose: the dropped-lines guard does not ask for it back
+    const now = new Set(r.hud.lines.map(l => l.key));
+    const left = [...gone, ...renamed.map(([key]) => key)].filter(k => !now.has(k));
+    if (left.length) await updateGuard(chatId, chat, msg, g => guardDismiss(g, left));
+    return null;
 }
 
 async function hmsInsertLastHud(chatId) {
@@ -578,7 +815,7 @@ async function hmsInsertLastHud(chatId) {
     const next = hudToBlock(prevHud) + '\n\n' + content.replace(/^\s+/, '');
     await chatApi.updateMessage(chatId, msg.id, { content: next });
     msg.content = next;
-    await updateGuard(chatId, msg, gg => { gg.noHud = false; });
+    await updateGuard(chatId, chat, msg, gg => { gg.noHud = false; });
     setStatus(chatId, 'ok', 'The last HUD was put back at the top of the reply. Update any values the reply changed.');
 }
 
@@ -607,7 +844,7 @@ async function hmsWorldMoves(chatId) {
     const text = (settings.customWorldMovesPrompt || '').trim() || DEFAULT_WORLD_MOVES_PROMPT;
     // The chat shows only a short marker; the full nudge is added to that one generation's prompt.
     void text;
-    await chatApi.appendMessage(chatId, { role: 'user', content: WORLD_MOVES_MARK, metadata: { source: 'rpg_companion_hms' } }, { triggerGeneration: true });
+    if (await chatApi.appendMessage(chatId, { role: 'user', content: WORLD_MOVES_MARK, metadata: { source: 'rpg_companion_hms' } }, { triggerGeneration: true }) === null) return;   // TZ-1: not added; the test zone said why
     setStatus(chatId, 'ok', 'The world is moving. Watch the chat.');
 }
 
@@ -619,9 +856,14 @@ function pinsReminder(st) {
 
 // ═════════════════════════════ END HMS EDITION ═════════════════════════════
 
-// Separate mode for HMS chats: only the companion block comes from an extra call.
+// Separate mode for HMS chats: only the companion block comes from an extra call. null when the request names no key: no call is made.
 async function hmsCompanionCall(chatId, chat, target, committed, locks) {
     const userName = await getUserName(chatId);
+    const cst = await getChatState(chatId);
+    // Q89-1: the side-panel rules are the same every call, so they open the system message (P2.2: the message starts with their head line;
+    // a prompt cache keeps them), ahead of the lore and memory of this reply; the last message is only this reply's request
+    const req = buildCompanionInstruction(committed, userName, locks, immStView(cst, target.id), chat, true, { excludeId: target.id, split: true });
+    if (!req.turn) return null;
     const depth = Math.max(1, Number(settings.updateDepth) || 4);
     const targetIdx = chat.findIndex(m => m.id === target.id);
     const history = chat.slice(0, targetIdx + 1).filter(m => m.role !== 'system' && (m.extra?.hidden !== true || m.id === target.id)).slice(-depth);
@@ -630,17 +872,17 @@ async function hmsCompanionCall(chatId, chat, target, committed, locks) {
     const compScene = compHud ? (compHud.lines || []).map(l => l.text).join('\n') : '';
     const compLore = loreCfg().inTracker ? await buildLoreBlock(chatId, { chat, sceneText: compScene, where: 'companion block' }) : '';
     const compMem = memCfg().inTracker ? await buildMemoryBlock(chatId, { queryText: compScene, where: 'companion block' }) : '';
-    const msgs = [{ role: 'system', content: 'You read a roleplay and report who is present in the latest scene, for the player\'s side panel. You reply with the requested data block only.\n\n' + compLore + compMem }];
+    const msgs = [{ role: 'system', content: req.rules + '\n\nYou read a roleplay and report who is present in the latest scene, for the player\'s side panel. You reply with the requested data block only.\n\n' + compLore + compMem }];
     for (const m of history) msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: stripCompanion(textOf(m.content)) });
-    const cst = await getChatState(chatId);
-    const instr = buildCompanionInstruction(committed, userName, locks, immStView(cst, target.id), chat, true, { excludeId: target.id });
-    msgs.push({ role: 'user', content: instr + '\n\nRespond with ONLY the <rpg_companion> block, nothing else.' });
+    msgs.push({ role: 'user', content: req.turn });
     const request = { messages: msgs, ...userOpt() };
     if (!settings.trackerThinking) request.reasoning = { source: 'off' };
     const timeoutMs = Math.max(20, Number(settings.trackerTimeoutSec) || 180) * 1000;
     const res = await quietCall(request, timeoutMs, typeof chatId !== 'undefined' ? chatId : null);
-    const comp = parseCompanion(res?.content || '', partyRoster(cst), cst, immActive(cst) ? cst.immersive : null, relMinorKeys(chat, cst, target.id));
+    const comp = parseCompanion(res?.content || '', partyRoster(cst), cst, immActive(cst) ? cst.immersive : null, (reply) => relKnow(chat, cst, target.id, reply),
+        (obj) => livingScrub(obj, livingCtx({ chatId, chat, st: cst, excludeId: target.id })));
     if (comp.found && comp.characters) enforceLocks(comp, committed, locks);
+    comp.studyAsked = req.study;
     return comp;
 }
 

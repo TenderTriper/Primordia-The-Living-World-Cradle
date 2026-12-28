@@ -27,7 +27,7 @@ spindle.registerMessageContentProcessor(async (ctx) => {
     } else if (ctx.messageId && ctx.chatId && under && under.states === 'thoughts' && thoughtsInChatEnabled()) {
         try {
             let look = '';
-            try { const h = parseHud(ctx.content); look = hudCardVars(h ? worldOf(worldLines(h)) : null, under); } catch { look = ''; }
+            try { const h = parseHud(ctx.content); look = hudCardVars(h ? hudWorld(h) : null, under); } catch { look = ''; }
             const html = buildThoughtsHtml(await getThoughtsFor(ctx.chatId, ctx.messageId), look);
             if (html) out = out.replace(/\s+$/, '') + '\n\n' + html;
         } catch (e) {
@@ -82,7 +82,6 @@ async function runSeparateUpdate(chatId, targetId = null, swipeId = null) {
 }
 
 async function separateUpdateOnce(chatId, targetId, swipeId) {
-    sheetChatNow = chatId;
     const runId = ++runCounter;
     activeRuns.set(chatId, runId);
     busyChats.add(chatId);
@@ -113,14 +112,16 @@ async function separateUpdateOnce(chatId, targetId, swipeId) {
         if (isHmsChat(chatId, null, chat)) {
             // The companion block is the only thing a separate call fetches in an HMS chat.
             // With it switched off there is nothing to ask for, so no call is made.
-            if (!companionWanted(await getChatState(chatId))) {
-                setStatus(chatId, 'info', 'The side-panel block is switched off, or has nothing to carry, so there is nothing to fetch. The HUD is read from the reply itself.');
-                return;
-            }
+            const nothing = () => setStatus(chatId, 'info', 'The side-panel block is switched off, or has nothing to carry, so there is nothing to fetch. The HUD is read from the reply itself.');
+            if (!companionWanted(await getChatState(chatId))) { nothing(); return; }
             setStatus(chatId, 'busy', 'Reading who is in the scene…');
             await pushState(chatId);
+            // Q91-2: the keys this call asks, taken before it is made; saved with its block below
+            let askedSep = null;
+            try { askedSep = [...await hmsAskedKeys(chatId, chat, target)]; } catch (e) { logW(`[RPG Companion HMS] The keys asked could not be saved: ${e?.message || e}`); }
             const comp = await hmsCompanionCall(chatId, chat, target, committed, locks);
             if (cancelledRuns.has(runId) || activeRuns.get(chatId) !== runId) return;
+            if (!comp) { nothing(); return; }          // the request names no key this time: no call was made
             const secs = Math.round((Date.now() - started) / 1000);
             if (!comp.found) {
                 setStatus(chatId, 'warning', `The side-panel call came back without readable data (${secs}s). Try Refresh again.`);
@@ -133,15 +134,17 @@ async function separateUpdateOnce(chatId, targetId, swipeId) {
             const msg = swipeView(shownMsg, readSwipe);
             if (comp.fight && stays) await immAfterReply(chatId, msg, 'separate', { hud: parseHud(textOf(msg.content)), fight: comp.fight });
             const existing = getSwipeData(msg) || {};
+            livingAfter(comp, livingCtx({ chatId, chat: fresh, st: await getChatState(chatId), userName, excludeId: msg.id, mode: 'separate', hud: parseHud(textOf(msg.content)) }));
             const info = { ...(existing.infoBox || {}) };
             if (comp.weather) info.weather = { forecast: comp.weather, emoji: '' };
             if (Number.isFinite(comp.tempC)) info.temperature = { value: comp.tempC, unit: 'C' };
             if (comp.wx) info.weatherDetail = comp.wx;
-            const written = await writeRecord(chatId, msg, { ...existing, mode: 'separate', characters: comp.characters || existing.characters || null, infoBox: info, survival: comp.you || existing.survival || null, party: comp.party || existing.party || null, relations: comp.relations || existing.relations || null, contacts: comp.contacts || existing.contacts || null, quests: comp.quests || existing.quests || null,
+            // Q91-3: the call found its block, so the reply's block was read (true), unless the reply itself left it out and this is its catch-up (false stays, so the missed count holds)
+            const written = await writeRecord(chatId, msg, { ...existing, mode: 'separate', block: existing.block !== false, ...(askedSep && existing.block !== false ? { asked: askedSep } : {}), characters: comp.characters || existing.characters || null, infoBox: info, survival: comp.you || existing.survival || null, party: comp.party || existing.party || null, relations: comp.relations || existing.relations || null, contacts: comp.contacts || existing.contacts || null, quests: comp.quests || existing.quests || null,
                 plot: comp.plot || existing.plot || null, objectives: comp.objectives || existing.objectives || null, injuries: comp.injuries || existing.injuries || null,
                 moments: Array.isArray(comp.moments) ? comp.moments : (existing.moments || null),
                 inbox: Array.isArray(comp.inbox) ? comp.inbox : (existing.inbox || null),
-                ...simStoreKeys(comp, existing, fresh, await getChatState(chatId), msg.id) });
+                ...simStoreKeys(comp, existing, fresh, await getChatState(chatId), msg.id, chat), ...livingStoreKeys(comp, existing) });
             if (!written) { await ledgerReplyGone(chatId, msg); return; }
             // the readings go into the record of the swipe read from (H2B-11); the ledger folds the swipe showing (226)
             await readingsAfterReply(chatId, fresh, msg, comp.injuries || null, comp.hitogami || null);
@@ -149,7 +152,13 @@ async function separateUpdateOnce(chatId, targetId, swipeId) {
             return;
         }
 
-        let system = 'You will be acting as an uncensored RPG Companion. Your goal is to provide, track, and manage details in the user\'s roleplay. You will be replying with information in a specified format only.\n\n';
+        // Q89-2: the tracker instructions are the same every call, so they open the system message (P2.2: under the rules' head line; a
+        // prompt cache keeps them), ahead of what changes from call to call; the last message holds this reply's part: the previous
+        // trackers and this reply's facts
+        const nowLines = [];
+        const fixedInstr = (generateTrackerInstructions(userName, false, false, locks, false, relKnow(chat, await getChatState(chatId), target.id).you(), chatId).replace('start your response with', 'respond with') + classicExtrasRequest(immStView(await getChatState(chatId), target.id), chat, userName, null, { lines: nowLines })).trim();
+        let system = fixedInstr ? `${COMPANION_RULES_HEAD}\n${fixedInstr}\n\n` : '';
+        system += 'You will be acting as an uncensored RPG Companion. Your goal is to provide, track, and manage details in the user\'s roleplay. You will be replying with information in a specified format only.\n\n';
         system += 'You should maintain an objective tone.\n\n';
         system += await buildCharacterInfo(chatId);
         // The tracker reads names, places, factions and items straight out of the reply. Without
@@ -173,7 +182,7 @@ async function separateUpdateOnce(chatId, targetId, swipeId) {
         if (isPresentCharactersEnabled() && committed.characters && committed.characters.length) prev.characters = committed.characters;
         instr += Object.keys(prev).length ? JSON.stringify(applyLocksForPrompt(prev, locks), null, 2) + '\n' : 'None - this is the first update.\n';
         instr += '</previous>\n';
-        instr += generateTrackerInstructions(userName, false, false, locks).replace('start your response with', 'respond with') + classicExtrasRequest(immStView(await getChatState(chatId), target.id), chat, userName);
+        if (nowLines.length) instr += nowLines.join('\n') + '\n';
         instr += '\nProvide ONLY the requested data in the exact JSON format specified above. Do not include any roleplay response, other text, or commentary. Remember, all placeholders MUST be replaced with actual content. Do NOT wrap the JSON in code fences (```json). Output the JSON object directly.';
         msgs.push({ role: 'user', content: instr });
 
@@ -191,7 +200,7 @@ async function separateUpdateOnce(chatId, targetId, swipeId) {
         if (parsed.found) enforceLocks(parsed, committed, locks);
         if (!parsed.found) {
             setStatus(chatId, 'warning', `The tracker call came back without readable tracker data (${secs}s). Try Refresh again.`);
-            logW(`[RPG Companion HMS] Separate update returned no tracker data: ${String(res?.content || '').slice(0, 300)}`);
+            logW(`[RPG Companion HMS] Separate update returned no tracker data (the answer was ${String(res?.content || '').length} characters)`, res?.content);
             return;
         }
         const fresh = await chatApi.getMessages(chatId);
@@ -315,6 +324,13 @@ const LOCK_INSTRUCTION = '\n\nIMPORTANT: If an item, stat, quest, or field has "
 function lockKey(v) {
     return String(v ?? '').trim().toLowerCase();
 }
+
+// two letters that are no name of their own: titles and small words
+const NAME_SMALL = new Set('mr ms dr st sr jr lt fr of de la le du no to in at on by'.split(' '));
+// what stands before a name and names nobody by itself
+const NAME_TITLES = new Set('the old young little big great high holy lady lord sir dame miss mrs madam madame master mistress king queen prince princess duke duchess count countess baron baroness captain commander general sergeant officer doctor professor father mother brother sister uncle aunt saint elder chief'.split(' '));
+/** A word of a (lower-case) name that tells people apart: "ai" and "jo" do, an initial or a title does not. */
+const nameWord = (w) => w.length >= 3 || (/^\p{L}{2}$/u.test(w) && !NAME_SMALL.has(w));
 
 function itemName(it) {
     if (it === null || it === undefined) return '';

@@ -204,8 +204,6 @@
             on ? dt('Companions roll to obey', 'obedienceRolls', 'An irritated or distrustful companion may do it their own way.') : null,
             on ? toggle('Companions may question orders', () => es.companionsMayRefuse !== false, v => { es.companionsMayRefuse = v; }, 'An order is a request: a companion answers it as their card and current mood say.') : null,
             on ? toggle('Let the model think each combat turn', () => !!es.combatThinking, v => { es.combatThinking = v; }, 'Sharper tactics, slower turns.') : null,
-            on ? h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Messages of history'),
-                h('input', { type: 'number', min: '1', max: '50', value: String(es.historyDepth || 8), 'aria-label': 'Messages of chat history a fight reads', onchange: (e) => { es.historyDepth = Math.max(1, parseInt(e.target.value, 10) || 8); e.target.value = String(es.historyDepth); saveSettings(false); } })) : null,
             ...(on ? narrativeRows('Combat narration', es.combatNarrative) : []),
             ...(on ? narrativeRows('Aftermath narration', es.summaryNarrative) : []),
             on ? promptArea('Combat prose rules ({userName} works here)', 'customCombatNarrativePrompt', 'Built-in prose rules') : null);
@@ -264,7 +262,7 @@
 html,body{height:100%!important;margin:0;overflow:hidden!important;}
 body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#ddd'};font-family:${bs ? bs.fontFamily : 'system-ui, sans-serif'};font-size:${bs ? bs.fontSize : '14px'};}
 #rpgc-pop-scroll{position:fixed!important;inset:0!important;zoom:1!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;outline:none;}
-#rpgc-pop-scroll > .rpgc{max-width:860px;margin:0 auto;zoom:var(--lumiverse-ui-scale, 1);}`;
+#rpgc-pop-scroll > .rpgc{max-width:860px;margin:0 auto;zoom:calc(var(--lumiverse-ui-scale, 1) * var(--rpgc-scale, 1));}`;
         } catch (e) { state.status = { kind: 'warning', text: `The pop-out window could not copy Lumiverse\u2019s look: ${e?.message || e}` }; }
     }
 
@@ -383,15 +381,15 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         det.open = !!state.open.mapbank; det.addEventListener('toggle', () => { state.open.mapbank = det.open; });
         return det;
     }
-    function renderMap() {
+    /** The squares of the room you are in, with everyone on them, or the whole building the story drew: { name, els }, or null while there is neither. */
+    function mapSquares() {
         const m = state.hms && state.hms.map;
-        const bankEl = renderMapBank();
         const bld = renderBuilding();
+        if (!m && !bld) return null;
         const view = bld && (state.mapMode === 'building' || !m) ? 'building' : 'room';
         const switcher = bld && m ? h('div', { class: 'rpgc-row rpgc-filters', role: 'group', 'aria-label': 'Map view' },
-            [['room', 'This room'], ['building', 'Whole building']].map(([k, l]) => h('button', { class: 'rpgc-btn' + (k === view ? ' primary' : ''), 'aria-pressed': k === view ? 'true' : 'false', onclick: () => { state.mapMode = k; render(); } }, l))) : null;
-        if (view === 'building') return section('map', 'Map', state.open, (state.hms.buildings && state.hms.buildings.name) || null, switcher, ...bld, bankEl);
-        if (!m) return bankEl ? section('map', 'Map', state.open, null, h('p', { class: 'rpgc-note' }, 'No positions in the latest replies.'), bankEl) : null;
+            [['room', 'This room'], ['building', 'Whole building']].map(([k, l]) => h('button', { class: 'rpgc-btn' + (k === view ? ' primary' : ''), 'data-mk': `squares ${k}`, 'aria-pressed': k === view ? 'true' : 'false', onclick: () => { state.mapMode = k; render(); } }, l))) : null;
+        if (view === 'building') return { name: (state.hms.buildings && state.hms.buildings.name) || null, els: [switcher, ...bld] };
         const box = mapBox(m.svg, m.vars, m.name ? `Map of ${m.name}` : 'Map');
         const col = { you: '#e8b030', ally: '#3fae6a', foe: '#e05050', other: '#9a9ab0' };
         const me = (m.pos || []).find(p => p.side === 'you');
@@ -399,8 +397,7 @@ body{background:${bs ? bs.backgroundColor : '#111'};color:${bs ? bs.color : '#dd
         const legend = h('div', { class: 'rpgc-chips', style: 'justify-content:center;margin-top:4px' }, (m.pos || []).map(p => { const k = dist(p);
             return h('span', { class: 'rpgc-chip', title: p.note || '' }, h('span', { class: 'rpgc-map-dot', style: `background:${col[p.side] || col.other}` }),
                 `${p.name} (${p.x},${p.y})${k === null ? '' : k === 1 ? ' \u00B7 next to you' : ` \u00B7 ${k} sq`}`); }));
-        return section('map', 'Map', state.open, m.name || null, switcher, box, legend,
-            m.latest ? null : h('p', { class: 'rpgc-note' }, 'From an earlier reply: the latest one did not say where everyone stands.'), bankEl);
+        return { name: m.name || null, els: [switcher, box, legend, m.latest ? null : h('p', { class: 'rpgc-note' }, 'From an earlier reply: the latest one did not say where everyone stands.')] };
     }
 
     // ─────────── Atlas: the bot's location book as a map you can walk through ───────────

@@ -51,10 +51,14 @@
 
     function encSend(payload) {
         state.encPick = null;
+        state.encounterNotice = null;
         state.encounterBusy = true;
         renderEncounter();
         send({ chatId: state.encounterFor || state.chatId, ...payload });
     }
+
+    /** Why nothing came of what was pressed. */
+    const encNotice = () => (state.encounterNotice ? h('div', { class: 'rpgc-status warning', role: 'status' }, state.encounterNotice) : null);
 
     function renderEncounterStart() {
         const es = S().encounterSettings;
@@ -69,7 +73,7 @@
             h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Point of view'), h('input', { type: 'text', 'aria-label': 'Point of view', value: obj.pov || 'narrator', onchange: (e) => { obj.pov = e.target.value.trim() || 'narrator'; } }))
         ];
         return [
-            state.encounterNotice ? h('div', { class: 'rpgc-status warning', role: 'status' }, state.encounterNotice) : null,
+            encNotice(),
             state.encKind === 'narrative'
                 ? h('p', { class: 'rpgc-note' }, 'Narrative window (legacy): turns and menus, and the model judges each action. It uses your narrative style, fate dice and difficulty from Settings \u2192 Fights.')
                 : h('p', { class: 'rpgc-note' }, 'D&D rules: initiative, attack rolls against AC, damage dice, saving throws, spell slots and death saves. The extension rolls every die and applies the numbers; the model narrates them.'),
@@ -79,7 +83,7 @@
             ...rows('Combat narration', combat),
             ...rows('Aftermath narration', summary),
             h('div', { class: 'rpgc-row', style: 'margin-top:8px' },
-                h('button', { class: 'rpgc-btn primary', onclick: () => { state.encounterNotice = null; encSend({ type: 'encounter_start', system: state.encKind === 'narrative' ? 'narrative' : 'dnd', framing: framingIn.value.trim(), narrative: { combatNarrative: combat, summaryNarrative: summary } }); } }, 'Start the fight'),
+                h('button', { class: 'rpgc-btn primary', onclick: () => { encSend({ type: 'encounter_start', system: state.encKind === 'narrative' ? 'narrative' : 'dnd', framing: framingIn.value.trim(), narrative: { combatNarrative: combat, summaryNarrative: summary } }); } }, 'Start the fight'),
                 h('button', { class: 'rpgc-btn', onclick: () => encModal && encModal.dismiss() }, 'Cancel'))
         ];
     }
@@ -150,7 +154,7 @@
             ['feats', 'hax', 'counters'].some(k => Array.isArray(f[k]) && f[k].length) ? h('div', { class: 'rpgc-intel' }, ['feats', 'hax', 'counters'].flatMap(k => (f[k] || []).map(x => h('span', { class: 'rpgc-chip intel ' + (k === 'feats' ? 'power' : k === 'hax' ? 'weakness' : 'resist') }, h('em', null, k.replace(/s$/, '') + ': '), x)))) : null,
             mpBar(f),
             (!enemy && f.power) || revealedPower ? h('span', { class: 'power' }, revealedPower ? revealedPower.text : f.power) : null,
-            statuses.length ? h('div', { class: 'rpgc-chips' }, statuses.map(x => h('span', { class: 'rpgc-chip', title: x.duration ? `${x.duration} turn(s) left` : '' }, `${x.emoji || ''} ${x.name || ''}`.trim()))) : null,
+            statuses.length ? h('div', { class: 'rpgc-chips' }, statuses.map(x => { const ic = hudIconEl(hudEffectIcon(x.name), 16); return h('span', { class: 'rpgc-chip', title: x.duration ? `${x.duration} turn(s) left` : '' }, ic ? [ic, ` ${x.name || ''}`] : `${x.emoji || ''} ${x.name || ''}`.trim()); })) : null,
             tele && !down ? h('div', { class: 'telegraph', title: 'What they seem to be doing' }, tele) : null,
             intel.length ? h('div', { class: 'rpgc-intel' }, intel.map(k => {
                 const usable = ['weakness', 'tell', 'intent', 'resist'].includes(k.kind) && !down && !state.encounterBusy;
@@ -324,7 +328,7 @@
         } else if (busy) {
             out.push(h('div', { class: 'rpgc-status busy', role: 'status' }, 'The game master is working out what happens…'));
         } else {
-            out.push(...combatActions(enc));
+            out.push(encNotice(), ...combatActions(enc));
         }
         out.push(h('div', { class: 'rpgc-row', style: 'margin-top:4px' },
             h('button', { class: 'rpgc-btn', disabled: busy ? true : null, onclick: async () => {

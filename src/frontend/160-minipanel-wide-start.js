@@ -59,7 +59,8 @@
         } else if (mode === 'popout') {
             if (!popWin || popWin.closed) {
                 popWin = window.open('', 'rpgc_popout', 'width=460,height=860');
-                if (!popWin) { state.status = { kind: 'warning', text: 'The browser blocked the pop-out window. Allow pop-ups for Lumiverse and try again.' }; const s = S(); s.uiPanelMode = 'drawer'; return applyPanelMode(); }
+                if (!popWin) { state.status = { kind: 'warning', text: 'The browser blocked the pop-out window. Allow pop-ups for Lumiverse and try again.', act: { label: 'Open it now', run: () => { state.status = null; setPanelMode('popout'); } } };   // a tap is what a browser wants before it opens a window
+                    const s = S(); s.uiPanelMode = 'drawer'; return applyPanelMode(); }
                 popWin.document.title = 'Primordia — The Living World Cradle';
                 syncPopoutLook(popWin);
                 try { if (!popLookObs) { popLookObs = new MutationObserver(() => syncPopoutLook(popWin)); popLookObs.observe(document.documentElement, { attributes: true }); if (document.body) popLookObs.observe(document.body, { attributes: true, attributeFilter: ['class'] }); } } catch { /* optional */ }
@@ -184,7 +185,7 @@
     function themeSurface(el) {
         if (!el) return;
         const want = themeClass().split(' ').filter(Boolean);
-        const have = [...el.classList].filter(c => /^(theme-|density-|text-)/.test(c) || c === 'rpgc-easy');
+        const have = [...el.classList].filter(c => /^(theme-|density-|text-|pscale-)/.test(c) || c === 'rpgc-easy');
         if (have.join(' ') === want.join(' ')) return;
         el.classList.remove(...have);
         if (want.length) el.classList.add(...want);
@@ -319,7 +320,7 @@
     }
     function floatMinH() {
         const barH = (floatBox.firstChild && floatBox.firstChild.offsetHeight) || 34;
-        return floatBox.classList.contains('min') ? barH : 160;
+        return floatBox.classList.contains('min') ? barH : (parseFloat(getComputedStyle(floatBox).minHeight) || 160);   // UIS-1: the CSS min-height, which follows the panel size
     }
     function clampFloatTo(r) {
         if (!floatBox || !floatBox.isConnected) return;
@@ -364,10 +365,6 @@
                 'Lets fights and the tracker pull entries the chat itself never triggered \u2014 an enemy\u2019s own entry, an ability\u2019s rules. The cost: while any extension watches world info, Lumiverse builds every prompt on its main thread instead of its faster worker pool, for every chat on this server. Turning it off takes effect when the extension restarts (disable and enable it in the Extensions panel); turning it on works at once.'),
             toggle('Also match the scene itself', () => L().matchSceneTerms !== false, v => { L().matchSceneTerms = v; },
                 'Lumiverse matches lore against the chat. A fight happens outside the chat, so its enemies and abilities would never pull their own entries without this.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Most entries'),
-                h('input', { type: 'number', min: '1', max: '80', value: String(L().maxEntries ?? 20), 'aria-label': 'Most entries', onchange: (e) => { L().maxEntries = Math.max(1, parseInt(e.target.value) || 20); e.target.value = String(L().maxEntries); saveSettings(false); } })),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Character budget'),
-                h('input', { type: 'number', min: '500', max: '60000', step: '500', value: String(L().maxChars ?? 6000), 'aria-label': 'Character budget', onchange: (e) => { L().maxChars = Math.max(500, parseInt(e.target.value) || 6000); e.target.value = String(L().maxChars); saveSettings(false); } })),
             toggle('Report what was sent', () => L().showInPanel !== false, v => { L().showInPanel = v; }, 'The panel lists which entries each call carried, so a missing entry is easy to spot.'),
             h('p', { class: 'rpgc-note' }, note),
             rep && rep.names && rep.names.length ? h('p', { class: 'rpgc-note' }, rep.names.join(' · ')) : null,
@@ -384,9 +381,6 @@
             h('p', { class: 'rpgc-note' }, 'Your bot keeps its combat law in the card — the rank hierarchy, STATE IS GOD, the lethality gate, how power is actually compared. The fight calls always received the card, but as "information about the characters", so a rules engine read as flavour. It is now sent as the engine, and binding.'),
             toggle('Run the core in fights', () => C().inCombat !== false, v => { C().inCombat = v; },
                 'The setup, every round and the aftermath. The aftermath renders the HUD; the JSON calls are told not to.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Core budget (chars)'),
-                h('input', { type: 'number', min: '2000', max: '200000', step: '1000', value: String(C().maxChars ?? 80000), 'aria-label': 'Core budget', onchange: (e) => { C().maxChars = Math.max(2000, parseInt(e.target.value) || 80000); e.target.value = String(C().maxChars); saveSettings(false); } })),
-            h('p', { class: 'rpgc-note' }, 'The cores run roughly 30–52k characters (~8–13k tokens), so the default carries the largest whole. It is real cost on every fight call — but it is the same core the chat itself runs on every turn. Lowering it truncates the core, which is worse than leaving it off.'),
 
             h('h4', null, 'Long-term memory'),
             h('p', { class: 'rpgc-note' }, 'Lumiverse feeds the chat\'s own reply from the Memory Cortex and the vectorised chunk store. A fight got neither, so it knew only the last few messages. This retrieves what is relevant to the fight rather than widening the history window.'),
@@ -395,13 +389,67 @@
             toggle('In the tracker and companion block', () => !!M().inTracker, v => { M().inTracker = v; }, 'Off by default: the tracker reads the latest reply, where recall rarely helps.'),
             toggle('Memory Cortex (entities, relations, arc)', () => M().cortex !== false, v => { M().cortex = v; }, 'Who is who and how they relate, from Lumiverse\u2019s Memory Cortex.'),
             toggle('Long-term chat chunks', () => M().longTerm !== false, v => { M().longTerm = v; }, 'Passages from far back in this chat that match the scene.'),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'How many to recall'),
-                h('input', { type: 'number', min: '1', max: '30', value: String(M().topK ?? 6), 'aria-label': 'How many to recall', onchange: (e) => { M().topK = Math.max(1, parseInt(e.target.value) || 6); e.target.value = String(M().topK); saveSettings(false); } })),
-            h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, 'Memory budget (chars)'),
-                h('input', { type: 'number', min: '500', max: '40000', step: '500', value: String(M().maxChars ?? 4000), 'aria-label': 'Memory budget', onchange: (e) => { M().maxChars = Math.max(500, parseInt(e.target.value) || 4000); e.target.value = String(M().maxChars); saveSettings(false); } })),
             rep && rep.memory && rep.memory.length ? h('p', { class: 'rpgc-note' }, `Last call recalled: ${rep.memory.join(' · ')}.`)
                 : rep && rep.memoryOn === false ? h('p', { class: 'rpgc-note' }, 'Memory is off, or the "memories" permission has not been granted.')
                 : h('p', { class: 'rpgc-note' }, 'Nothing recalled yet.'));
+    }
+
+    // Settings → Limits (Prompt 1, P6): every cap on what is sent to the model or kept by the panel, in one section, in the order of the list.
+    // The backend keeps its own table of the ones with a reader there (010 LIMITS); tests/regress/pw-limits-panel.test.mjs holds the two to the same keys, defaults and ranges.
+    // mode: how a typed value is taken, as each control did where it lived: 0 only the lowest end is kept, 1 both ends, 2 both ends, rounded, and the section repaints, 3 any number as typed. block: the note is a paragraph under the row, not beside the box.
+    /* LIMITS:BEGIN */
+    const LIMITS = [
+        { key: 'lore.maxEntries', label: 'Lorebook entries per reply', def: 20, min: 1, max: 80, mode: 0 },
+        { key: 'lore.maxChars', label: 'Lorebook text per reply (characters)', def: 6000, min: 500, max: 60000, step: 500, mode: 0 },
+        { key: 'lore.scanDepth', label: 'Messages scanned for lorebook keys', def: 6, min: 1, max: 20, mode: 1 },
+        { key: 'hmsCore.maxChars', label: 'HMS engine card text (characters)', def: 80000, min: 2000, max: 200000, step: 1000, mode: 0, note: 'The cores run roughly 30–52k characters (~8–13k tokens), so the default carries the largest whole. It is real cost on every fight call — but it is the same core the chat itself runs on every turn. Lowering it truncates the core, which is worse than leaving it off.', block: true },
+        { key: 'memory.topK', label: 'Memories recalled per reply', def: 6, min: 1, max: 30, mode: 0 },
+        { key: 'memory.maxChars', label: 'Memory text per reply (characters)', def: 4000, min: 500, max: 40000, step: 500, mode: 0 },
+        { key: 'chapters.budget', label: 'Story-so-far text (characters)', def: 4000, min: 500, max: 40000, step: 500, mode: 0, note: 'When the summaries run past this limit, the newest chapters are kept.', block: true },
+        { key: 'chapters.fightBudget', label: 'Story-so-far text in fights (characters)', def: 3000, min: 500, max: 20000, step: 500, mode: 1 },
+        { key: 'chronicle.macroMax', label: 'Chronicle entries sent to the model', def: 12, min: 1, max: 60, mode: 1 },
+        { key: 'updateDepth', label: 'Messages read by the separate tracker call', def: 4, min: 1, max: 50, mode: 0 },
+        { key: 'encounterSettings.historyDepth', label: 'Messages read by fight calls', def: 8, min: 1, max: 50, mode: 0 },
+        { key: 'hmsSystems.characters.tellMax', label: 'Profiles sent with each reply', def: 6, min: 1, max: 20, mode: 1 },
+        { key: 'hmsSystems.characters.askMax', label: 'New profiles asked for per reply', def: 3, min: 1, max: 6, mode: 1 },
+        { key: 'hmsSystems.forge.storyChars', label: 'Story text sent with a forged card (characters)', def: 16000, min: 4000, max: 60000, step: 1000, mode: 1 },
+        { key: 'hmsSystems.minds.tellFull', label: 'People whose minds are sent in full', def: 4, min: 1, max: 12, mode: 1 },
+        { key: 'hmsSystems.minds.maxHidden', label: 'Hidden events open at once', def: 3, min: 1, max: 6, mode: 1 },
+        { key: 'hmsSystems.rivals.max', label: 'Rivals at once', def: 3, min: 1, max: 5, mode: 1 },
+        { key: 'hmsSystems.quests.maxThreads', label: 'Plot threads asked for', def: 6, min: 2, max: 8, mode: 1 },
+        { key: 'hmsSystems.quests.maxObjectives', label: 'Objectives asked for', def: 5, min: 1, max: 6, mode: 1 },
+        { key: 'positions.maxFeatures', label: 'Map features per room', def: 12, min: 4, max: 16, mode: 1 },
+        { key: 'hmsSystems.minds.maxStep', label: 'How far a feeling may move in one reply', def: 2, min: 1, max: 4, mode: 1, note: 'FrankenSIM: 2.' },
+        { key: 'hmsSystems.relations.maxStep', label: 'How far a relation bar may move in one reply', def: 15, min: 1, max: 100, mode: 3 },
+        { key: 'hmsSystems.relations.keep', label: 'People whose relations are kept', def: 60, min: 10, max: 300, mode: 3, note: 'The most recently seen are kept.' },
+        { key: 'hmsSystems.injuries.maxText', label: 'Injury text length', def: 80, min: 40, max: 300, mode: 2, note: 'How many characters a wound you add by hand may have in \u201CWhat happened\u201D (40 to 300, 80 as shipped). Longer text goes to the story too, when \u201CTell the story about them\u201D is on.' },
+        { key: 'immersive.logSize', label: 'Fight log lines kept', def: 12, min: 3, max: 50, mode: 1 },
+        { key: 'trackerTimeoutSec', label: 'Seconds before a tracker call gives up', def: 180, min: 20, max: 1800, mode: 0 }
+    ];
+    /* LIMITS:END */
+    const LIMITS_INTRO = 'Caps on what is sent to the model with each reply and what the panel keeps. The defaults are the tested values; larger numbers send more text and cost more.';
+    function limitRow(L) {
+        const s = S();
+        const cur = pathGet(s, L.key);
+        const put = (v) => pathSet(s, L.key, v);
+        const take = (e) => {
+            const v = Number(e.target.value);
+            if (L.mode === 3) { if (Number.isFinite(v)) { put(v); saveSettings(false); } return; }
+            if (L.mode === 2) { if (Number.isFinite(v) && e.target.value !== '') { put(Math.min(L.max, Math.max(L.min, Math.round(v)))); saveSettings(false); render(); } return; }
+            const n = parseInt(e.target.value, 10) || L.def;
+            put(L.mode === 0 ? Math.max(L.min, n) : Math.max(L.min, Math.min(L.max, n)));
+            e.target.value = String(pathGet(s, L.key));
+            saveSettings(false);
+        };
+        const attrs = { type: 'number', min: String(L.min), max: String(L.max), value: String(typeof cur === 'number' ? cur : L.def), 'aria-label': L.label, onchange: take };
+        if (L.step) attrs.step = String(L.step);
+        const row = h('div', { class: 'rpgc-row' }, h('span', { class: 'lbl' }, L.label), h('input', attrs), L.note && !L.block ? h('span', { class: 'rpgc-note' }, L.note) : null);
+        return L.note && L.block ? [row, h('p', { class: 'rpgc-note' }, L.note)] : [row];
+    }
+    function renderLimitsSettings() {
+        return section('s-limits', 'Limits', closedByDefault('s-limits'), null,
+            h('p', { class: 'rpgc-note' }, LIMITS_INTRO),
+            ...LIMITS.flatMap(limitRow));
     }
 
     function renderHmsSettings() {
@@ -439,7 +487,10 @@
         document.removeEventListener('keydown', onEscKey);
         window.removeEventListener('resize', onWinResize);
         try { if (popLookObs) { popLookObs.disconnect(); popLookObs = null; } } catch { /* gone */ }
+        if (cardRO) cardRO.disconnect();
         for (const t of ['setFindT', 'guideT', 'ngTimer', 'ngF']) clearTimeout(state[t]);
+        mapCardStop();
+        mapDrawStop();
         try { if (immModal) immModal.dismiss(); } catch { /* ignore */ }
         try { if (chooserModal) chooserModal.dismiss(); } catch { /* ignore */ }
         evUnsubs.forEach(u => { try { u(); } catch { /* ignore */ } });

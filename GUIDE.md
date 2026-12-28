@@ -1,6 +1,6 @@
 # HMS Guide
 
-**Primordia — The Living World Cradle** 2.9 beta (formerly RPG Companion HMS Edition) and **HMS Reporter beta 1.7**
+**Primordia — The Living World Cradle** 3.0.0 (formerly RPG Companion HMS Edition) and **HMS Reporter beta 1.9**
 
 This guide explains how an HMS game works, how to set it up, and what every part does.
 Read **Start here** first. Use the other parts when you need them.
@@ -14,8 +14,8 @@ An HMS game has three parts. Each part has one job.
 | Part | What it is | Its job |
 | --- | --- | --- |
 | **The bot** | The character card and its lorebooks: Re:Zero, Mushoku Tensei, Classroom of the Elite, Overlord, Harry Potter, SCP-4666, Undertale, Dark Souls or Skyrim | The world and its rules. It writes the **WORLD STATE HUD** at the top of every reply. |
-| **HMS Reporter beta** | A preset: the prompt Lumiverse sends | How the story under the HUD is written: style, voices, length, thinking. |
-| **Primordia — The Living World Cradle** 2.9 beta | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |
+| **HMS Reporter beta** | A preset: the prompt Lumiverse sends | How the story under the HUD is written: style, voices, length, planning. |
+| **Primordia — The Living World Cradle** 3.0.0 | An extension: the side panel | It reads the HUD and shows it as cards. It tracks people, how they feel and what they know, quests, fights and more. It helps you start a game and ask questions. |
 
 ### Who is in charge
 
@@ -52,7 +52,8 @@ The story...
 | OOC answers | Bot (its guide character) | The OOC card asks that same guide. |
 | Injuries in Re:Zero and Mushoku Tensei | Bot | These bots keep wounds on their HUD. The extension stays out. |
 | Injuries in Classroom of the Elite and Overlord | Extension | These bots keep no wounds. The Injuries card tracks them. |
-| How the story reads, its length, thinking | Preset | Set them under the sliders icon. |
+| How the story reads, its length, planning | Preset | Set them under the sliders icon. |
+| Who writes your character | Bot (its Narrative Modes) | You can pick Strict Agency or Co-Pilot in the preset, or type the command. The bot says what it does. |
 | Emoji and dialogue colours | Extension | Drawn on your screen. The preset never writes emoji. |
 | Side panel, map, Chronicle, people, quests | Extension | Read from the HUD and the hidden block. |
 | Who a character is | Bot (its character cards) | The cards always win. |
@@ -85,15 +86,15 @@ If you have the original RPG Companion extension, disable or remove it. Both wou
 | interceptor | Adds the extension's small request to your prompt. |
 | generation | The extension's own model calls: fights, the OOC guide, chapter summaries, a missed side-panel block. |
 | chat_mutation | Keeps the hidden block out of saved replies, puts back HUD lines, and posts your new-game, phone and Move the world turns. |
-| world_books | Reads your lorebooks: the Atlas, the Arc line check, the OOC guide, lore for fights. |
+| world_books | Reads your lorebooks: the places on the map, the Arc line check, the OOC guide, lore for fights. |
 | memories | Uses Lumiverse's Memory Cortex: the Chronicle writes to it, fights read from it. |
 | image_gen | Character portraits only. |
 
 ### Step 3: Import the preset
 
 1. Open the **Preset Manager** in Lumiverse.
-2. Import the file `HMS_Reporter_beta.json`. It comes with the extension, in its `preset` folder.
-3. Choose **HMS Reporter beta** as the preset for your HMS chats.
+2. Import the file `HMS_Reporter_Ultimate.json`. It comes with the extension, in its `preset` folder. It has everything; part 5 shows the three other versions.
+3. Choose **HMS Reporter beta (Ultimate)** as the preset for your HMS chats.
 
 ### Step 4: Open the panel
 
@@ -108,7 +109,7 @@ There you also pick **How much**: **Light**, **Medium** or **Heavy**. Light is c
 
 ### Good settings to start with
 
-- Preset sliders: **Thinking: Normal**, **Prose length: Scene-led**, **Start replies with the HUD header: Auto**.
+- Preset sliders: pick a **Mode** (Medium is a good start) and leave the rest as it is.
 - Lumiverse: switch on the **Memory Cortex** if you want the Chronicle to remember key moments.
 - Extension: keep **Together** mode (Settings → General).
 - Want emoji or coloured dialogue? Settings → **Chat display** → **Dialogue**. They are off at first.
@@ -222,48 +223,100 @@ The card puts the bot's Continuer line first, as the bot asks.
 
 HMS Reporter beta tells the model how to write the story under the wall. It always puts the bot first. It says: the core and its lorebook entries outrank everything in this preset.
 
-### One dial: Mode
+It is made for the HMS bots together with this extension, and for nothing else.
 
-Open the sliders icon (Prompt Variables). **Mode** is on the Frame block. It has the same steps as the extension's play styles, so you can pick the same word in both.
+**The lock.** The first text of every version says what no rule of the preset may ever do: touch the HUD, decide who wins or dies, hurry or hold back the bot's clock, speak for your character, use a name too early, or change the bot's tone and voices. It counts for every part, whoever wrote it.
+
+### Which version do I pick?
+
+There are four, all from the same text. Each one starts in its own style, so you can import it and play.
+
+| Version | File | Starts with | For you if |
+| --- | --- | --- | --- |
+| **Ultimate** | `HMS_Reporter_Ultimate.json` | The Ultimate style, Bolder people, Stricter knowledge and Living places. Has Max and every single style too. | You want the best of all three. The best start. |
+| **HMS** | `HMS_Reporter_HMS_only.json` | The HMS style. No Max, no choice of style. | You want it plain and short. |
+| **Radiant** | `HMS_Reporter_HMS_Radiant.json` | Radiant's style and Living places. Has Max. | You want Radiant's prompt. |
+| **Vexa** | `HMS_Reporter_HMS_Vexa.json` | The Vexa style (by Ryan), Bolder people and Stricter knowledge. No Max. | You want Vexa. |
+
+About how many tokens the preset itself sends, without the bot, the chat and the side panel:
+
+| Mode | HMS | Radiant | Vexa | Ultimate |
+| --- | --- | --- | --- | --- |
+| Potato | 1,600 | 1,600 | 1,600 | 1,600 |
+| Light | 4,200 | 10,400 | 5,400 | 5,700 |
+| Medium | 7,100 | 13,300 | 8,300 | 8,600 |
+| Heavy | 7,400 | 13,700 | 8,600 | 8,900 |
+| Max | – | 35,700 | – | 36,400 |
+
+A new version of the preset is a new preset in Lumiverse: import it, choose it, and set your choices once more.
+
+### Start with one dial: Mode
+
+Open the sliders icon (Prompt Variables). All choices sit on the first block, **Choices (start here)**. **Mode** has the same steps as the extension's play styles, so you can pick the same word in both. Every other choice says **Follow the Mode** until you change it.
 
 | Mode | What the model does | For |
 | --- | --- | --- |
-| **Potato** | Short rules. No long plan. The long craft blocks step aside. About 5,000 tokens less than Medium. | Small or cheap models. |
-| **Light** | A short plan, and one short paragraph about the characters. About 2,900 tokens less than Medium. | Fast play. |
+| **Potato** | Short rules. No long plan, no style of its own. The long craft blocks step aside. | Small or cheap models. |
+| **Light** | A short plan, and one short paragraph about the characters. | Fast play. |
 | **Medium** (default) | A full plan and every character block. | Most games. |
 | **Heavy** | A deep plan (the world off screen, the player's action ten steps out) and a whole-sheet look at each person. | Long campaigns. |
-| **Max** | Heavy, plus **Radiant's R. Prompt**: the Core Engine v3.1.7 with its planning pass, and the Writing Style v3.1.5. About 29,000 tokens more. | Big models with big contexts. |
-| **Custom** | The **Thinking** and **Character depth** dials decide, as in 1.5. | Tweaking by hand. |
+| **Max** (Ultimate and Radiant) | Radiant's full rules, planning pass and writing style. Many more tokens. | Big models with big contexts. |
 
-Radiant's prompt is used with Radiant's permission. In Max it runs inside the HMS bot: the bot's HUD is the "RPG panel" Radiant talks about, and the extension's hidden block takes the place of Megumin's HUD. Radiant's intimacy section is left out (the HMS bots have characters under 18 and it has no age guard). Radiant's gore section is its own block, off at first.
+### Then, if you like, the rest
+
+| Choice | What you can pick | Tip |
+| --- | --- | --- |
+| Writing style | This version's own style (default), Ultimate, HMS, Radiant, Vexa | One at a time. **Ultimate**: the best of all three in one style, about 1,100 tokens. **HMS**: short and concrete, a reporter on the ground, about 650. **Radiant**: natural talk, solid bodies and places, about 6,500. **Vexa** (by Ryan): lively, talk-heavy, everyday words, about 1,100. A version only offers the styles it has. In Max the version's own style is Radiant's. |
+| Your character | Follow the bot (default), Strict Agency, Co-Pilot | See below. |
+| Planning | Follow the Mode, Off, Light, Normal, Deep | Off is quickest. In Max, Follow the Mode uses Radiant's planning pass. |
+| Character depth | Follow the Mode, Light, Standard, Full | **Light** saves about 2,300 tokens. |
+| Prose length | Brief, Scene-led (default), Long, Very long | The HUD never counts toward the length. In Potato, Scene-led means about 150 to 350 words. |
+| Watch the model's habits | On (default) or off | A few lines against the habits of GLM and Gemini. On any other model it sends nothing. |
+| Think out loud | On or off (default) | For models that cannot think by themselves. Also switch on Auto-parse thoughts in Lumiverse, so the plan folds away. |
+| Start replies with the HUD header | Auto (default), Always, Never | Auto helps Kimi and DeepSeek, from the first turn. Use Always only if a model keeps skipping the HUD, with thinking off. |
+
+### Who writes your character
+
+Many HMS bots have **Narrative Modes**: Strict Agency, Co-Pilot, Storyteller, First Person, Actor's Path, Eco. The bot owns them and shows them on its own HUD line.
+
+- **Follow the bot**: normally you write your character. Any mode you switch on in the chat works as always.
+- **Strict Agency**: the same as typing `Switch to Strict Agency Mode`. Not one word or step you did not write. It also holds in a bot that has no such mode.
+- **Co-Pilot**: the same as typing `Switch to Co-Pilot Mode`. The bot writes your character from a nudge, or from an empty message if you just want to watch. How far it goes is the bot's own rule. In a bot without a Co-Pilot Mode nothing is written for you.
+- A command you type in the chat later wins over this choice. The other modes are commands only. Some can only be picked at the start.
 
 ### The blocks, top to bottom
 
 | Block | On at first? | What it does |
 | --- | --- | --- |
-| Frame | On | Says who is in charge and the reply shape: HUD, wall, story, then the hidden block if one is asked for. Explains OOC messages. Holds the **Mode** and **Start replies with the HUD header** dials. |
+| Choices (start here) | On | All the choices above. Says who is in charge, holds the lock, and gives the reply shape: HUD, wall, story, then the hidden block if one is asked for. |
 | Game card | On | The bot's description and its system prompt. |
 | HMS core (personality field) | On | The bot's engine: its rules and its HUD. |
 | Scenario | On | The card's scenario, if it has one. |
 | Player persona | On | Your persona. |
 | Example messages | On | Style examples only. |
 | Potato mode: the short rules | On | Only in Potato: the short version of everything below. |
-| Reporter: how the prose reads | On | Lead with what changed. Use exact details. Show only what you can see. End where the world hands it back. Cut stock phrases. Clothes stay put, small physical friction, no saying a thing twice, fix a slip quietly (ideas from Radiant). |
-| The player's character | On | The model never writes your choices, words or thoughts. A Narrative Mode from the bot can change this. |
-| Pacing | On | A reply is not a whole scene. Ordinary life first. No rushed days and no invented deadlines. The bot's clock and arcs still fire on time. |
-| Written things (letters, notes, texts) | On | New in 1.7: exam papers (a mark out of 100, a stamp), contracts (terms, the price of breaking one, signatures) and seals. A letter, a note, a book page or a phone thread is shown as its own block, in the writer's own voice: their words, their schooling, what they share with you, their state when they wrote it, their own sign-off. |
-| Character depth | Medium | The digest for Light (one short paragraph about people). Holds the **Character depth** dial for Custom. |
+| The report (every style) | On | Lead with what changed. Use exact details. Show only what you can see. End where the world hands it back. Leave the bot's own marks and voices alone. Fix a slip quietly. |
+| Style: Ultimate, Style: HMS, Style: Radiant, Style: Vexa (by Ryan) | One at a time | How the sentences sound. The **Writing style** choice picks the one that is sent. |
+| The player's character | On | The model never writes your choices, words or thoughts, unless a Narrative Mode of the bot says so. |
+| Character depth | Light | The digest for Light: one short paragraph about people. |
 | Voices and groups | On | People speak briefly and in their own voice. Nobody reads minds. Each person feels from their own state; someone busy answers late; people talk past each other (ideas from Radiant). |
 | Minds (from FrankenSIM) | On | How to play each character from the inside. See part 7. |
 | Staying who they are (growth and change) | On | People stay themselves. Change is slow and earned. A card is a baseline, not a cage: who they are depends on who they are with. |
 | Reading a character card (Creation Kit) | On | How a card built in sections fits together. |
-| Comings and goings (the world off screen) | On | People have their own day. Arriving needs a reason, and so does staying. |
 | New people (minor characters) | On | A shopkeeper or a guard gets a real person. |
+| Bolder people (Vexa) | On in Ultimate and Vexa | People act on their card fully: they hold their ground, say no, walk out. Bold is not cruel. Not in Potato. |
+| Pacing | On | A reply is not a whole scene. Ordinary life first. No rushed days and no invented deadlines. The bot's clock and arcs still fire on time. |
+| Comings and goings (the world off screen) | On | People have their own day. Arriving needs a reason, and so does staying. |
+| Written things (letters, notes, texts) | On | A letter, a note, a book page, a phone thread, an exam paper or a contract is shown as its own block, in the writer's own voice, with seals, marks and terms. |
+| Living places (Radiant, short) | On in Ultimate and Radiant | Places are full of what they are for, and what happened to them stays. Not in Potato; in Max the full rules do it. |
+| Stricter knowledge (Vexa) | On in Ultimate and Vexa | Nobody knows what never reached them, and wrong ideas stay wrong until something corrects them. What the bot lets someone sense or foresee counts. Not in Potato. |
 | How Radiant's prompt fits HMS (Max) | Max only | The note that maps Radiant's rules onto an HMS bot. |
-| Radiant: Critical Rules, Meta-rules, World and knowledge, People and bodies, OOC and boundaries, Writing Style (Max) | Max only | Radiant's R. Prompt, read as it is from `preset/radiant/`. |
-| Radiant: Gore (Max, off by default) | Off | Radiant's gore section. |
-| Mature content (adults only) | Off | Adult scenes between adults only. Minors and family bonds always stay non-explicit. |
+| Radiant: Critical Rules, Meta-rules, World and knowledge, People and bodies, Boundaries (Max) | Max only | Radiant's R. Prompt 3.2.9, fitted to the HMS bots. |
+| Big fights (Vexa) | Off | Fights as spectacle, as big as the people in them really are. The bot still decides who can hurt whom. |
 | Gore | Off | Shows violence without softening it. |
+| Gore, the long version (Radiant, Max) | Off | Radiant's gore section. Only in Max. |
+| Mature content (adults only) | Off | Adult scenes between adults only. Minors and family bonds always stay non-explicit. |
+| Side panel rules (RPG Companion) | On | The extension's standing rules for its hidden block. Empty without the extension. |
 | World info (before) and (after) | On | Your lorebook entries. |
 | Memory (Chat Memory and Memory Cortex) | On | Lumiverse's long-term memory. |
 | Story summary (Loom Summary) | Off | Lumiverse's own summary. Turn it on only if you use it instead of Chapters. |
@@ -277,18 +330,10 @@ Radiant's prompt is used with Radiant's permission. In Max it runs inside the HM
 | Radiant: planning pass (Max) | Max only | Radiant's planning pass. |
 | Fight craft | Fights only | Loads by itself during fights: on attack words (attacking, blocking, casting a named spell) or a fight on the HUD. |
 | Side panel (RPG Companion) | On | The extension's request goes here. Empty without the extension and on OOC turns. |
-| Before you write | On | The plan for this Mode, the length, and the dialogue marker reminder. On an OOC turn: answer out of character. |
+| Model habits (GLM and Gemini only) | On | What **Watch the model's habits** sends. |
+| Before you write | On | The plan, the length, and the dialogue marker reminder. On an OOC turn: answer out of character. |
 
-### Your settings: the sliders icon
-
-| Setting | Choices | Tip |
-| --- | --- | --- |
-| Mode | Potato, Light, Medium (default), Heavy, Max, Custom | See the table above. Pick the same step as the extension's play style. |
-| Thinking | Off, Light, Normal, Deep | Used only when Mode is Custom. |
-| Character depth | Light, Standard, Full | Used only when Mode is Custom. **Light** saves about 2,300 tokens. |
-| Think out loud | On or off | For models that cannot think by themselves. Also switch on Auto-parse thoughts in Lumiverse, so the plan folds away. |
-| Prose length | Brief, Scene-led (default), Long, Very long | The HUD never counts toward the length. |
-| Start replies with the HUD header | Auto (default), Always, Never | Auto helps Kimi and DeepSeek, from the first turn. Use Always only if a model keeps skipping the HUD, with thinking off. |
+Radiant's parts and Ryan's Vexa are used with their permission. Every line was read against the eight HMS bots and changed where it could work against one: the bot's HUD, genre, dice, clock and rules always win. Left out: their own HUDs and panels, dialogue colours and HTML, their dice, and everything sexual (the HMS bots have characters under 18).
 
 ### Using another preset
 
@@ -296,15 +341,16 @@ The extension works with any preset. Without HMS Reporter, it adds its own short
 
 ### Model tips
 
-- **Small or cheap models:** Potato in both the preset and the extension. Thinking stays off by itself.
+- **Small or cheap models:** Potato in both the preset and the extension. The long plan stays off by itself.
 - **GLM, DeepSeek, Kimi:** Medium. Turn the model's own reasoning down if replies are slow; the preset's plan is enough.
 - **Claude, Gemini, big models:** Heavy, or Max for long campaigns with room for 30,000 more tokens.
-- If a model keeps skipping the HUD, set **Start replies with the HUD header** to Always and thinking off.
+- If a model keeps skipping the HUD, set **Start replies with the HUD header** to Always and **Planning** to Off.
 
 ### OOC messages
 
 Start a message with the bot's OOC trigger, like `[OOC: ...]` or `OOC guide: ...`.
-The preset then asks for an answer out of character: no HUD, no story, no hidden block, and no time passes.
+The preset then asks for an answer out of character: no story, no hidden block, and no time passes.
+The HUD stands above the answer exactly as it was, because the bot finds its lorebook entries by it. Only a bot whose own guide wants no HUD there (Overlord) leaves it out.
 
 ---
 
@@ -324,9 +370,10 @@ The HUD, line by line.
 - Lines that end by their own rules (a healed injury, a passed exam) show as **cleared**, with a put-back button.
 - If a reply has no HUD at all, press **Put the last HUD back**.
 - The **Arc line check** warns when the Arc line loads no arc lore, and fixes it in one click.
+- **Edit the HUD** (new) opens every line of the newest reply's HUD: change it, remove it, or add a line such as `Condition: Fever (mild)`. **Save to the reply** changes the reply itself, so the story and every card follow. This is also how you correct a wound or a condition the bot keeps.
 
 ### The world card
-One card per world: **Re:Zero**, **Overlord**, **Classroom of the Elite**, **Mushoku Tensei**, **SCP-4666**, **Harry Potter**, **Undertale**, **Dark Souls** and **Skyrim**.
+One card per world: **Re:Zero**, **Overlord**, **Classroom of the Elite**, **Mushoku Tensei**, **SCP-4666**, **Harry Potter**, **Undertale**, **Dark Souls**, **Skyrim** and **Tensura** (new).
 It shows that world's own stats from the HUD, explained from your lorebooks. Some examples:
 
 - Re:Zero: deaths and the save point. Authorities, Divine Protections, curses, spirit contracts and affinity are in the **Magic** card.
@@ -338,21 +385,54 @@ It shows that world's own stats from the HUD, explained from your lorebooks. Som
 - Undertale: LV, EXP and NEXT, gold, your SOUL's colour and trait, the route and kills, the SAVE point, AT and DF.
 - Dark Souls: level and souls, Estus, humanity or hollowing, your bloodstain, the last bonfire, your covenant and deaths.
 - Skyrim: level and the next level, race and standing stone, dragon souls and perks, shouts, skills, bounties, factions, gold and carry weight.
+- Tensura: your EP with the way to the next rank, a warning when your magicules run low, your class and titles, who named you, your followers and nation, your Free Guild rank, your spirits, and the bot's own Perch line. That Perch is the bot's level system, not the fish who answers your questions here.
 
 ### Map
-Where everyone stands in the room. It is off at first: Settings → **Maps** → **Track positions**. (The test zone always draws it.)
+One card for every place, from the whole world down to the room you stand in. It is new: before, this was three cards (Map, Atlas and Floor plan). It opens where you are and follows the story.
+
+- **The trail** on top and the arrow on the picture lead out. The gold pin is you; the pin button brings you back.
+- **Press a place** to read about it: what it is, opening hours, who is usually there, how watched it is, what lies next to it. Press it again, or **Look closer**, to go in.
+- **+** and **−** make the picture bigger and smaller. A bigger one is moved by dragging. With the keyboard: Tab, then the arrow keys from place to place, Enter to choose.
+- **The list** under the picture has every place, also one without a spot on it.
+- **You were there:** the card says when you first came to a place, and the road you took is marked.
+- **No spoilers:** a place that only comes later in the story is hidden, also its name, until the story reaches it. **Show it** shows it sooner.
+- A town that grows with the story (Tensura) is drawn as it stands now. **How far it has grown** sets it by hand.
+
+The panel draws all of this itself. It costs no tokens and needs no internet. The first time a picture takes a few seconds.
+
+**Five worlds have a standard map.** It is the same for every player: every place has its spot, from the first status line on, also in a chat without a location book.
+
+| World | What is drawn |
+| --- | --- |
+| **Re:Zero**, **Mushoku Tensei** | The known world map, its cities, villages, estates, houses and tombs. |
+| **Overlord** | The New World, its cities and strongholds, and the Great Tomb of Nazarick floor by floor. |
+| **Tensura** | The world with all its kingdoms, Rimuru's town in four stages, and the Dungeon. |
+| **Classroom of the Elite** | The campus and its parts, the school building floor by floor, the ship, the class trips, and places in the city. |
+| **Any other world** | A land the panel lays out from the words of the book: what lies next to what, and in which direction. The card then says **Laid out from your book**. |
+| **No location book** | The places the story has named so far. The map grows with them. |
+
+On a standard map:
+
+- **The texts** about a place still come from the location book of the chat. Without one, the card shows the place and says that it has no text.
+- **A place that only your book has** is added. The card says **Added by your book**. No other place moves for it.
+- **A place you moved by hand** stays where you put it.
+- Roads and places outside the world, such as dreams, have no spot. They stand in the list.
+- A story that plays only at places of its own in one of these worlds keeps its own map.
+
+If a line in the location book cannot be read, that line is left out and the rest of the map still shows. The card says how many.
+
+**Move places.** Is a place in the wrong spot? Press **Move places**, then drag it. Or press the place, then the spot. With the keyboard: Tab to a place, then the arrow keys, with Shift further. Places the book gives no spot stand in a list under the picture; press one to put it on the map. What you move stays so in every chat of that world. **Put it back** undoes one; another button puts all of them back.
+
+**My picture.** You have a map picture of your own? Press **My picture** and choose it (PNG, JPEG or WebP). Put three places where they stand on it, and all the others find their own spot. A slider sets how strong the picture shows, and **Drawn map** goes back to the drawing. The picture stays in your Lumiverse and is never sent to a model.
+
+### Where everyone stands
+In a room, **Positions** shows who stands where. It is off at first: Settings → **Maps** → **Track positions**. (The test zone always draws it.)
 A room is drawn once, then only people move. The **map bank** keeps every drawn room for that world, so a place is never paid for twice.
 
 **Whole building.** When two or more rooms of one building are drawn, press **Whole building**. The extension joins the rooms by their doors, floor by floor. It costs no tokens. People not in your room show where their agenda puts them. A room no door leads to yet is drawn with a dashed line. See part 7.
 
-### Atlas
-The bot's location book as a map. It shows where you are, the rooms around you, and details for any place: how watched it is, opening hours, who is usually there.
-Click a place to go in, **Up** to go out.
-If a line in the location book cannot be read, that line is left out and the rest of the map still shows. The card says how many were left out.
-The **Re:Zero** test zone has a small Atlas too: the capital, the market square, Roswaal's mansion and its rooms.
-
 ### Floor plans
-New in 2.8. A plan of the rooms, after the room atlas of **Ryah | Wireless**. It is on the **Map** page. Pick how much in Settings → **Maps** → **How much to keep**:
+The rooms of a house as the story has told them, after the room atlas of **Ryah | Wireless**. They show in the **Map** card when you are in a house. If the location book has the same house, the story's plan comes first and **From the book** shows the other. Pick how much in Settings → **Maps** → **How much to keep**:
 
 | Choice | What you see |
 | --- | --- |
@@ -381,6 +461,18 @@ Level and experience show only in worlds that have levels.
 ### On you
 New in 2.8. Your bag, in one card on the **You** page: money first, then weapons, armour, clothes, tools, food and the rest, each in its group.
 It reads the HUD's own lines (Inventory, Items, Equipment, Weapons, Pockets, Gold). It costs no tokens. The **Treat** buttons on the Body & health card use the same list.
+
+- **Money** (3.0): if your world's HUD has no money line, press **Set your money**. The story is told it in one short line. When the HUD has a money line, that line counts.
+
+### Reputation
+New in 3.0. How known you are, place by place, and what for. A deed counts only if somebody outside your party saw it or was told of it and can talk. What nobody saw, nobody knows.
+
+- Five steps: Unknown, Known to a few, Known, Well known, Famous. Beside it: liked, disliked or mixed.
+- **What people say** are rumours about you, the people close to you or your work. They do not have to be true.
+- Bounties are read from the HUD.
+- Press ✕ to take out a deed or a rumour that does not fit.
+- Return by Death takes back what people saw in the replies it undid.
+- Off at first: Settings → Living world, or the Heavy and Max levels.
 
 ### Race
 Your race, from the `Race:` line on the HUD, explained from the bot's race book.
@@ -417,6 +509,7 @@ Everyone you have met. Each person shows:
 - **Not in this scene.** A living-world bot also reports what people far away feel and do. They are not shown as standing next to you. Someone you have never dealt with folds away under **Elsewhere** at the bottom. Someone you know keeps their card, marked **not in this scene**, with where they are.
 - **Inside, feelings and what they know**: open it for the rest. See part 7.
 - **In the scene**: how they look and act now, and their thoughts.
+- **Opinion** (3.0): what they think of you in a sentence or two, from their strongest feelings. It costs nothing.
 
 The classic bars (Affection, Trust and the rest) come back if you set Settings → Minds → **Feelings toward you** to Classic bars.
 
@@ -454,6 +547,100 @@ New in 2.9. Press the **☆** on a person's card in **People** to star them. Sta
 - The **Off screen** card on the People page shows each one: where they are, what they are doing, until when, what they mean to do next, and where they were before.
 - When what they were doing is over, or nothing was said about them for six replies, the story is asked what they do next. The story is told about them first, marked ★.
 - Up to 12 people. Press the ★ again to stop.
+- **Between them** (3.0): what has changed between the people you starred and others, newest first. It costs nothing.
+
+### Family
+New in 3.0. Who belongs to whom, as a tree with a portrait for everybody. Where the tree fits, as in the wide window, it is drawn. Otherwise it is a list by generation, and **Tree** shows the tree there too: swipe it sideways.
+
+- It is read from the lorebook cards, the bonds on the People card and the story, and from what you add. Your own changes count most.
+- **Portraits**: somebody's picture when they have one, else a drawn face that fits their age. The small number is the age. 🕯️ is dead, ⚔️ a rival, 🌱 a newborn.
+- **Colours**: each family has its own, yours and your partner's first, up to four in all. You are gold, or ice blue where the theme itself is gold. Grey is somebody who married in or whose family is not known. A child of two families has the colour of the first, yours before others.
+- Someone with only a name and a relation has a dashed frame. Pets stand at the lower right.
+- Press a person to see where the tie comes from, to change it, to take it out or to forge a card.
+- **Add someone** adds a tie by hand.
+- Return by Death undoes a birth or a marriage in the replies it undid. It does not undo what you added by hand.
+- Off at first: Settings → Living world, or the Heavy and Max levels.
+
+### Relationships
+New in 3.0. How the others stand with each other: who is with whom, who are friends, who has fallen out. The card is on the **People** page. You are not on it: how everyone stands with you is on their own card.
+
+- **The map** shows people and lines. A full line is a tie, a broken amber one is in trouble, a dotted one is felt by only one of the two, a thin grey one is only on a character card. When the people do not fit, it is a list.
+- **Press a line**: how the two stand and why, what each of them feels and wants, and **How they got here**, step by step. Press a step to see its reply.
+- **Press a person**: only their ties. **Show everybody** goes back.
+- **All, Love, Friends** and **In trouble** choose which ties you see.
+
+**Where it comes from.**
+- **The story**: the feelings Minds read when two people deal with each other in a scene. A couple far away stays as last seen. The card needs Minds and **Feelings between the others** (tracking level Full), and is filled at once in a chat you already have.
+- **The Family tree**, when it is on: who is married, and what somebody is to you.
+- **Character cards** with a [RELATIONSHIPS] part, V7.0, V8.0 and the Character Forge's. The card must be in a lorebook of this chat, and both people must have been in the story. It says how they stood on the first day; the story counts more.
+
+**When it is wrong.** Press the line, then **Change**: your word counts from there on, the story is told, and it can move on from there. **Take my change back** undoes it. **Add a tie** does the same for two who have none yet. A marriage is changed on the Family card.
+
+**What your character knows.** Off at first: Settings → Living world. With it on, the card has a second view with only what your character saw or heard, and it can be out of date or wrong. The whole story then also says what your character knows of a tie. Under **Change** you can set that by hand.
+
+- Family and anyone under 18 are never shown as a couple.
+- A swipe takes back what that reply brought. After Return by Death the others stand as they stood before; what your character learned stays, marked "before the return".
+- The card adds nothing to a reply. **What your character knows** costs about 120 tokens of rules, the same every reply, and about 25 when they learn something.
+
+### Rivals
+New in 3.0. People who work against you on their own time, with a reason and one scheme at a time. The card is on the **People** page.
+
+**How somebody becomes a rival.** Nobody does before you press something.
+- **Name a rival**: pick someone the story knows, or type a name. Say how far they go and, if you like, what it is about.
+- **An offer**: when somebody has turned against you, the card asks if they should become a rival. Not on the first day, and never for someone in your party.
+- **Let the story choose**: the story picks someone in its next reply, and you are not told who. The card says "Someone you do not know" until a clue gives them away.
+
+| How far | What they do |
+| --- | --- |
+| **Contest** | They want to beat you by fair means: the better grade, the title, the post. |
+| **Opponent** | Also tricks, rumours, bribes and pressure. No lasting harm. This is what you get when you do not choose. |
+| **Enemy** | Whatever it takes in this world. |
+
+**A scheme.** They plan, prepare and strike, one step about every sixth reply, or at once when a day or more goes by. While they stand in the scene, or cannot move, they do nothing out of sight. They know only what they saw or were told.
+- You see **how many steps** they have taken and **what you have found out**, never the plan.
+- **Reveal their plan** asks first, then shows it until it is over. The next scheme is hidden again.
+- When a scheme is over, the card names it if you had a clue or if it worked. Otherwise it says "One you never heard of".
+
+**Family.** With the family tree on, a rival has ⚔️ in the tree, and the card shows their own family. When a rival dies or is beaten, someone close to them could take up the feud: you are asked, and **No** ends it.
+
+**The end.** Peace, defeat, leaving or death ends a rivalry in the story. **End it** ends it by hand, **Take it up again** brings it back.
+- A swipe takes back what that reply brought. Return by Death makes the rival forget; your clues stay, marked "before the return".
+- It costs nothing before the first rival. Then about 350 tokens of rules, the same every reply, and 35 to 220 for who they are.
+- Settings → Living world: the switch, how often they take a step, and **Always show their plans**. How many at once is in Settings → Limits (3).
+
+### Character Forge
+New in 3.0. It writes a lorebook card for someone who has none: your child, your spouse, a friend the story made up.
+
+1. Pick who and check the age.
+2. Pick what kind of card it is, then how much goes on it. Below stands what it costs: to write it, in the story, and how much context your model should take.
+3. Press **Forge the card**, then read it. **Save to the lorebook** keeps it, **Copy card** copies the text, **Throw away** drops it.
+4. Once for each chat, attach the lorebook in Lumiverse: Lorebook tab → **This Chat Only** → **Add** → the book whose name starts with **Primordia:**. The Forge shows its full name. From then on Lumiverse adds a card when its name comes up.
+
+**The kinds.** The numbers are thousands of tokens.
+
+| Kind | For | Lite | Mid | Full |
+|---|---|---|---|---|
+| **Minor canon** | a known face, seen once or twice | 0.3–1 | 1.5–3 | 3–5 |
+| **Standard canon** | a known character who matters | 1–1.5 | 3–6 | 6–9 |
+| **Key character** | a known lead, always there | 2.5–4 | 6–12 | 12–19 |
+| **Cross-world** | a known character in another world | 2–3.5 | 6–12 | 12–19 |
+| **Original** | somebody made up for this story | 2–3.5 | 7–13 | 13–19.5 |
+| **Split personality** | two people in one body | 3–5 | 7–13 | 13–19.5 |
+| **Complex original** | made up, with masks and more than one way to go | 3–5 | 8–14 | 14–19.5 |
+| **Maximalist** | a lead: the full spell list, or the full inner life | – | – | 20–30 |
+| **Ultimate** | the same, with their ties and the rules of their world | – | – | 30–40 |
+
+- **Which one?** Original, Mid is right for most people close to you, and Original, Lite for the rest. The Forge starts there, and you can change that in Settings → Living world. Take a known kind only when your model knows the story they come from.
+- **Big cards are written in parts**, one model call each: one part for every Lite, up to four for a Full, five for a Maximalist, seven for an Ultimate. You can go on playing meanwhile: the next part waits until your reply is there. If your provider takes only one request at a time, wait with your message until a part is done.
+- **Stop after this part** and **Cancel** keep the parts that are written. So does a provider that does not answer. **Go on with part 3** writes only what is missing, today or later. **Read what is there** shows the parts, and you can save them as they are.
+- A long card costs its length in every reply where the name came up lately. If you set a world info token budget in Lumiverse, it must have room for the whole card, for an entry that does not fit is left out. That budget is off at first.
+- Steps of change come from Mid on for Key character, Cross-world and the made-up kinds. A child's card then also has the stages of growing up.
+- What the Power Forge made for somebody goes on their card.
+- A card can grow later into any longer one: open it and pick what it should become. The old one stays until you save the new one. You can also edit it in Lumiverse.
+- Cards from before stay as they are and keep the names Small, Medium and Big. They can grow too.
+- The Forge offers a card after a birth or a marriage, and offers to bring a card up to date after a big change. It never writes one by itself.
+- It never touches the bot's lorebooks and writes no second card for someone who has one.
+- It never writes sexual or intimate details, for anyone. For someone under 18 the looks are plain hair, eyes, height, build and clothes. A card that breaks this is thrown away unseen.
 
 ### History
 New in 2.9. Each person's card has a **📜 History** fold:
@@ -468,7 +655,7 @@ New in 2.9. Each person's card has a **📜 History** fold:
 New in 2.8. Your party members get a body chart, like yours. Open their card in **People** → **🩺 Body**.
 
 - Their wounds and **lost limbs**, drawn on the chart. A lost limb is not drawn: you see it is gone.
-- **Male or female** chart, from what the story says. Press **♂ Male chart** or **♀ Female chart** to switch. In 2.9 the female chart's organs sit inside her narrower waist.
+- **Male or female** chart, from what the story says. Press **♂ Male chart** or **♀ Female chart** to switch. In 2.9 the female chart's organs sit inside her narrower waist. Somebody under 18 has one plain chart, without the button.
 - **How they died.** A dead person's chart shows the cause. Beheaded: the head is missing from the chart.
 - The model reports their wounds only when they change.
 - Switch it off in Settings → **Characters** → **Their bodies**.
@@ -547,6 +734,7 @@ It is made from how these games do it: Escape from Tarkov, Gray Zone Warfare, Pr
 
 - **Two ways.** Where the bot keeps wounds on its own HUD (Re:Zero, Mushoku Tensei), the card only **reads** them. It adds no wound and runs no clock. Where the bot keeps none (Classroom of the Elite, Harry Potter, SCP, classic chats), the extension **keeps** the body from the story.
 - **The body map.** An X-ray of your body. Each part is coloured by how hurt it is: red is raw, bright red is bleeding, blue is splinted, green is tended, orange is infected. A lock mark shows a part that stops you. Press a part to see only its wounds.
+- **The drawn body** (new in 3.0). A body of glass with lit edges, and inside it the bones, the organs and the armour. Every kind of body has its own: a person, a naga, a centaur, a spirit, a beast, a dragon, a serpent, an insect and a slime. A part takes the colour of its wound. A lost part is gone: only its dashed outline is left. Somebody under 18 has one plain figure, with no male or female button.
 - **What you can do.** Six bars, like RimWorld: Consciousness, Moving, Manipulation (hands), Breathing, Sight and Hearing. Hover a bar to see why it is low.
 - **Locks.** Things your body **cannot** do. Two broken legs: no standing, walking, running or jumping. A splinted leg: you limp, and you cannot run or jump. A broken hand cannot grip a sword. A hurt wing cannot fly. These come from **structure**, not pain. No painkiller, adrenaline, willpower or power lifts them. The story is told so.
 - **Pain** is different. A painkiller or adrenaline **masks** it: the card shows **Pain (masked)**. Pushing on a masked cut or sprain makes it worse. After adrenaline comes a crash.
@@ -558,7 +746,7 @@ It is made from how these games do it: Escape from Tarkov, Gray Zone Warfare, Pr
   - **The race's own organs** come first: a **Gate** (Re:Zero), the **horns** (an Oni), a **core** or heart stone (a slime, a dragon), a third eye. A broken Gate: you cannot cast through it. A broken horn: you cannot draw power through it. A cracked core: one more blow may end you.
   - Undead have no soft organs. A slime has only its core. A spirit has no flesh.
   - **Lost for good** lists limbs that are gone.
-- **Your measurements** (new in 2.7). Height, weight, bust, waist and hips. Press **Edit** and type them: `175`, `1.75 m`, `5 ft 9`, `62 kg` or `154 lb` all work. A `Height:`, `Weight:` or `Measurements:` line on the HUD wins. Pick cm and kg or feet and pounds in Settings. The story is only told them if you turn on **Tell the story your measurements**.
+- **Your measurements** (new in 2.7). Height, weight, bust, waist and hips. Press **Edit** and type them: `175`, `1.75 m`, `5 ft 9`, `62 kg` or `154 lb` all work. A `Height:`, `Weight:`, `Measurements:` or `Hair:` line on the HUD wins. **Hair** (new), such as `long, silver`, is drawn on the figure by its length and colour. Pick cm and kg or feet and pounds in Settings. The story is only told them if you turn on **Tell the story your measurements**.
   - Bust, waist and hips are **not kept for a character under 18** (an `Age:` line under 18, a Hogwarts student, a Classroom of the Elite student).
 - **Your race counts.** Undead do not bleed, tire, eat or feel pain, but their bones still break. A slime has no bones. A spirit does not bleed. A dragon or a beast stands on four legs: one broken leg leaves a hobble on three, and its hands are **Jaws and claws**.
 - **Treat with what you carry.** Bandages, a splint, a tourniquet, painkillers, water or food from your Carried list or the HUD's inventory. Press a body part first, then a button. It goes into your next message as what you did. The story decides how well it goes. **Undo the last** takes it back.
@@ -581,7 +769,7 @@ It is made from how these games do it: Escape from Tarkov, Gray Zone Warfare, Pr
   - **Medium** (default): adds blood, **water and food**, dressings and infection, painkillers, sleep, **sanity**, **cold and heat**, and **sickness**.
   - **Heavy**: adds arm and leg stamina, next-day muscle strain, and stress.
   - **Custom** (2.9): you set each part. Changing one part picks Custom by itself, and keeps the rest as they were.
-- Each world's preset sets its own: Re:Zero, Classroom of the Elite, Mushoku Tensei and Harry Potter **Medium**; SCP-4666 **Heavy**; Overlord, Undertale, Dark Souls and Skyrim **Light** (they keep their HP).
+- Each world's preset sets its own: Re:Zero, Classroom of the Elite, Mushoku Tensei and Harry Potter **Medium**; SCP-4666 **Heavy**; Overlord, Undertale, Dark Souls and Skyrim **Light** (they keep their HP). Tensura **Medium**: the bot keeps its wounds, and the card reads them.
 
 ### Injuries
 Only for bots that keep no wounds on their HUD (Classroom of the Elite, Overlord).
@@ -605,7 +793,7 @@ Magic pools, traditions, cooldowns, and a spellbook that learns your spells.
 - **🔒 Locked**: further up, or a school or element you do not have.
 - **✦ Special**: unique, forbidden or lost. Rank does not open these.
 
-The HUD decides. In Mushoku Tensei it reads `Magic School: Water: Saint, …`. In Re:Zero it reads `Magic: Fire | Gate: C-Rank`: your elements, and the Gate as the cap. In Overlord it reads `System: Arcane (Evocation) LV 7`: your tradition, and the tier you can cast up to (LV 11 is Super-Tier). A melded spell needs its parts. `Casting Method: Voiceless` marks chants as optional.
+The HUD decides. In Mushoku Tensei it reads `Magic School: Water: Saint, …`. In Re:Zero it reads `Magic: Fire | Gate: C-Rank`: your elements, and the Gate as the cap. In Overlord it reads `System: Arcane (Evocation) LV 7`: your tradition, and the tier you can cast up to (LV 11 is Super-Tier). In Tensura it reads `Magic: Aspectual (Fire): Advanced`: each school with its own rank. A melded spell needs its parts. `Casting Method: Voiceless` marks chants as optional.
 
 **Spirits (Re:Zero).** The Magic card also shows your **spirit affinity** and what it allows, and every **contract** from the HUD: the spirit, its element, its rank on the ladder (Lesser, Quasi, Spirit, Great), and the spirit arts it opens. A group code like `LIVING-GATE` or `SEVEN-STARS` opens into its spirits. A contract's own clauses from the lorebook show only for the one who made it. **Spirits you may meet** lists the ones you have not contracted yet.
 
@@ -630,10 +818,25 @@ A **Veiled** power shows only **what is seen**, never its true name, its rule or
 
 The world's own rules still decide what you can learn. The list only reads the lorebook and the HUD.
 
+### Power Forge
+New. It makes a skill, a spell or a power from your idea, in the world's own ranks. It is on the **Magic & Skills** page, once the HUD shows a skill, a stat, magic or a power.
+
+1. Pick **what it is**: a **Skill**, a **Spell**, a **Gift**, or a **Power in stages** that sleeps first and that two events in the story wake. Tensura has skills and spells only.
+2. Pick who it is for and how strong it may be **at most**. Write your idea, or leave it empty. Press **Make it**. That is one model call.
+3. Read it. **Save to the lorebook** keeps it, **Make it again** asks once more, **Throw away** drops it.
+4. Once for each chat, attach the lorebook in Lumiverse, as with the Character Forge. Both use the same book.
+
+- **The story still has to give it to you.** Nothing is put on your HUD. **Work toward it** reminds the story that you train for it, as with a spell you study. The world's own rules decide when you have it.
+- **Copy for a new game** copies a line you can put into the start of a new game.
+- Every power gets a limit and a price. The card says it when one is missing or says too little. One stronger than you asked for, or with a name that is taken, is not kept.
+- In Tensura a skill of your own is one line of at most twelve words, as that bot wants it. It stays on your list and has no lorebook page. Ultimate Skills are never made here: the story grants those.
+- It never touches the bot's lorebooks. It writes nothing intimate, and no romance for someone under 18.
+- Switch it off in Settings → **Magic & Skills** → **Power Forge**.
+
 ### The look
 - **The wide window**: pick **Wide window** under Where the panel lives (top bar). The panel opens big, over the chat, with a menu on the left: **World**, **People**, **You**, **Map**, **Magic & Skills**, **Story**, **Letters**, then Guide, Test zone and Settings. Each page shows its cards in two columns. Close it with ×, **Esc**, or by clicking outside it. The round button in the corner brings it back. The **⇥** button beside × puts the panel back in the drawer (the normal view), from any page.
 - **The day dial** at the top shows the time, the day or date, and how long the last reply took in the story. The HUD card in the chat has a small one too, before the time.
-- **The clock face** is different in every world. Classroom of the Elite: a classroom **wall clock** with an hour hand and a minute hand. Re:Zero: a **time crystal** that glows a new colour through the day. Mushoku Tensei: a stone **sundial**. Overlord: the **YGGDRASIL ring**. Harry Potter: an **astrolabe**. SCP-4666: a **digital** clock. Skyrim: a carved **rune stone** with the northern lights at night. Dark Souls: a **bonfire** that burns low at night. Undertale: a **pixel box** with your SOUL on the hour. Any other bot: a round 24-hour dial. Pick one yourself: Settings → Look → **Clock face**.
+- **The clock face** is different in every world. Classroom of the Elite: a classroom **wall clock** with an hour hand and a minute hand. Re:Zero: a **time crystal** that glows a new colour through the day. Mushoku Tensei: a stone **sundial**. Overlord: the **YGGDRASIL ring**. Harry Potter: an **astrolabe**. SCP-4666: a **digital** clock. Skyrim: a carved **rune stone** with the northern lights at night. Dark Souls: a **bonfire** that burns low at night. Undertale: a **pixel box** with your SOUL on the hour. Tensura: a **slime** that fills up with the day. Any other bot: a round 24-hour dial. Pick one yourself: Settings → Look → **Clock face**.
 - **The weather report** sits next to the clock: an icon, the word, and the temperature in **°C**. It reads a `Weather:` or `Temperature:` line on the HUD. A temperature in °F is turned into °C. With **Sky above the clock** set to **Time, weather and season**, the model is also asked for the temperature.
 - **The weather in detail**: press the weather report. It opens: the temperature in °C and °F, what it feels like, the wind, rain or snow, what comes later, what it does to the scene, and what changed since the last reply. Then **the day**: sunrise, sunset and hours of daylight for the world's own latitude (polar night and midnight sun in the far north), how long until the next sunset or sunrise, the moon's phase and the weekday when the date has a year, and the season. Feels like, wind, later and the scene need **Sky → Time, weather and season** and **More weather detail** (on at first).
 - **Page shortcuts**: in the drawer, the floating window and the own window, a row of buttons at the top (World, People, You, Map, Magic, Story, Letters) jumps to that page's cards. Switch it off in Settings → Look.
@@ -643,7 +846,7 @@ The world's own rules still decide what you can learn. The list only reads the l
 - Under a reply, each person has a card and their thought sits in a **thought cloud**. In **Minds**, each feeling that moved is a small pill with its name: green is good news, red is bad news.
 - **Easy reading** also changes the cards in the chat: more space, no slanted type.
 - **Perch** is the mascot: a small fish in a top hat. He has left the top bar. He opens the guide. The round button that brings the wide window back carries the Primordia seal.
-- **Move the round button**: drag it anywhere on the screen. It stays there, even after a reload or a smaller window. The arrow keys move it too (Shift for big steps). Settings → Look → **The round button on the screen**: **Wide window only**, or **Always** (then it also opens the drawer, the floating window or the own window). **Put it back in the corner** resets it. Pick **Never** to hide it: then open the panel from its drawer tab (new in 2.8).
+- **Move the round button**: drag it anywhere on the screen. It stays there, even after a reload or a smaller window. The arrow keys move it too (Shift for big steps). Settings → Look → **The round button on the screen**: **Only when the wide window is closed**, or **Always** (then it also opens the drawer, the floating window or the own window). **Put it back in the corner** resets it. Pick **Never** to hide it: then open the panel from its drawer tab (new in 2.8).
 - **On a phone** (new in 2.8): the wide window fills the screen, its menu shows icons only, and every page and Settings stack in one column.
 
 ### Skills & traits
@@ -655,6 +858,7 @@ Your skills, traits and attributes, read from the HUD. It is on the **Magic & Sk
 ### Quests
 - **The plot**: where the story stands, and its open threads.
 - **🔫 Planted details** (Chekhov's gun): small things the story planted that should pay off later. **Ripe** ones are free to pay off. A 🔒 one waits for a time, a person or a condition. Press ✕ to drop one that does not fit.
+- **🌒 Hidden from you** (3.0): things the story has set in motion that you do not know about, such as an attack or a visitor. You see only how many there are. Press **Reveal one** if you want to look: it then becomes a normal planted detail and cannot be hidden again. Otherwise it shows under **Paid off** once it has happened. At most 3 are open at once (Settings → Limits). Off at first: Settings → Living world, or the Heavy and Max levels.
 - **Objectives**: what you are trying to do now. You can add your own. Yours are never sent to the model.
 - **Quests** from the HUD, with the goal, who gave it, where, the reward, and the time left.
 - **Your notes** are never sent to the model.
@@ -703,13 +907,13 @@ During an immersive fight: everyone's HP, MP and Stamina, effects, what each fig
 A practice chat inside the extension. It runs the same code as a real chat and touches none of your chats.
 **Demo** plays scripted turns for each world and costs nothing. **Live** uses your model.
 
-- **Worlds**: Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim, and a classic chat with no HUD.
+- **Worlds**: Re:Zero, Overlord, Classroom of the Elite, Mushoku Tensei, Harry Potter, SCP-4666, Undertale, Dark Souls, Skyrim, Tensura (new), and a classic chat with no HUD.
 - **The demo shows the new things**: the weather and °C on the clock, a letter, a note, a sign or a notice in the Letters card, and in Re:Zero a spirit contract. Re:Zero, Overlord and Mushoku Tensei come with a small demo lorebook, so the Magic card has a spell list. Your own lorebooks are not read here.
-- **2.5 in the demo**: Re:Zero shows **Powers** in the Magic card (Return by Death, Soul of Language, a Veiled condition, the Wolgarm Curse, the Gate row) and the **Race** card with **Try a race**. Classroom of the Elite has a slice of the CotE location book, so the **Atlas** and the **room map** show in the Delta classroom, and **Honami's gate** fires (The Fallen, Phase 1). Harry Potter has **Draconia Malfoy** at eleven: the Thaw, phases 0 to 3 only, and its first gate at the Owlery.
+- **2.5 in the demo**: Re:Zero shows **Powers** in the Magic card (Return by Death, Soul of Language, a Veiled condition, the Wolgarm Curse, the Gate row) and the **Race** card with **Try a race**. Classroom of the Elite has a slice of the CotE location book, so the **Map** shows the campus and the Delta classroom, and **Honami's gate** fires (The Fallen, Phase 1). Harry Potter has **Draconia Malfoy** at eleven: the Thaw, phases 0 to 3 only, and its first gate at the Owlery.
 - **2.6 in the demo**: Classroom of the Elite has two new turns. Turn 4: you fall on the stairs (a broken shin, a deep cut that bleeds hard, a stubbed toe). Turn 5: the infirmary (a splint, a bandage, two pills). Open the **You** page to see the **Body & health** card. In Re:Zero the card reads the HUD's own wounds. **Try a race** has dragons, serpents, a slime and a spirit, and the Body card follows the race you try.
 - **2.7 in the demo**: in Re:Zero, open **You → Race**. Try **Oni** and press **Out** on the horns. Try **True Dragon** and press **Human form**: the Body card stands up on two legs. Try **Slime** for the new look and its core. In Classroom of the Elite, turn 4 shows **Sanity 72% · Shaken**.
 - **2.9 in the demo**: in Re:Zero, the Forbidden Library on the **Map** has its shelves, rug, table, ladder and lamp; the Great Hall has pillars and windows (try **3D**). In **Letters**: Roswaal's note with his violet seal, and two contracts (Beatrice's and Puck's). In **People**, star Rem and open her **History**. In Classroom of the Elite, **Letters** has a marked midterm paper, and the **You** page shows the broken shin as a crack, then splinted.
-- **2.8 in the demo**: in Re:Zero, open **Map → Floor plan** in Roswaal's mansion (the library and the upstairs hall) and try **Floor plan** and **3D**. Beatrice's card in **People** shows her **Body**. In SCP-4666, the last turn has the cold, an opened artery with its clock, the **female chart**, and three **Statuses**: Mari asleep, Lars missing, Henrik dead (beheaded). Open **People → 💀 Deceased** to see his chart. Undertale has a **RESET**: the whole run starts over. Skyrim has a vampire turn: the Race card lists it as an evolution.
+- **2.8 in the demo**: in Re:Zero, open the **Map** in Roswaal's mansion (the library and the upstairs hall) and try **Plan** and **3D**. Beatrice's card in **People** shows her **Body**. In SCP-4666, the last turn has the cold, an opened artery with its clock, the **female chart**, and three **Statuses**: Mari asleep, Lars missing, Henrik dead (beheaded). Open **People → 💀 Deceased** to see his chart. Undertale has a **RESET**: the whole run starts over. Skyrim has a vampire turn: the Race card lists it as an evolution.
 - **In the wide window** the test zone has the same page menu as a real chat. Each page has a strip at the top with **Next turn** and **Back to the test zone**.
 - **In the other windows** the page shortcuts sit under the controls.
 
@@ -770,7 +974,7 @@ Twelve feelings, each from 1 to 20:
 | **Minors and family** | Never desire, never a romantic mode, whatever the model says. |
 | **Return by Death** | When time goes back, everyone forgets the undone loop: its feelings, what they learned there, and their plans. Planted details stay, because you saw them. |
 
-You can change the step size and the fading speed in Settings → **Minds**.
+You can change the step size in Settings → **Limits**, and the fading speed in Settings → **Minds**.
 
 ### Agendas, knowledge and planted details
 
@@ -808,8 +1012,9 @@ You can name another guide in the **Guide** box, if the bot allows it.
 
 ### What happens on an OOC turn
 
-- No HUD, no story, and no time passes.
-- The extension adds nothing to that turn and does not read the answer as story.
+- No story, and no time passes. The HUD stays as it was last turn, or is left out where the bot wants it so. A correction or a command the bot takes out of character (such as Hard Mode) still works.
+- The extension asks nothing of that turn and does not read the answer as story, as long as nothing on the HUD moved.
+- If you ask out of character for something that changes the HUD (more coins, another hour), the extension reads the new HUD like any other.
 - Your next normal message picks the story up again.
 
 ---
@@ -852,18 +1057,20 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | **Modules** | Every feature in one list. Switch off what you do not use: it leaves the panel and the prompt, and costs no tokens. These are the same switches as in the sections below. The small arrow next to one opens its section. |
 | **HMS engine** | HMS mode (automatic, always, off), the hidden block, fetching a forgotten block, the guard for dropped lines, the pin reminder. |
 | **HMS systems** | How the HUD is read: pools and meters, wounds and conditions, abilities and attributes, people and their bars, the phone, the party, the survival clock, injuries, experience. |
-| **Minds (from FrankenSIM)** | Feelings (twelve feelings or the classic bars), between the others too, the step size, the fading speed, handing the state back, agendas, who knows what, Chekhov's gun, building maps, and the credits. |
+| **Minds (from FrankenSIM)** | Feelings (twelve feelings or the classic bars), between the others too, the fading speed, handing the state back, agendas, who knows what, Chekhov's gun, building maps, and the credits. |
+| **Living world** | New in 3.0. Hidden events, Reputation, the Family tree, Relationships, Rivals, the Character Forge and Ask Perch, each with its own switch. |
 | **Characters** | The tracking level (None, Light, Standard, Full, Custom), every switch about people in one place, profiles for people without a card, your party's **bodies**, the **Statuses** switches, and undoing your profile changes. |
 | **Gates (card progression)** | Keeping each character's phase from their card's gated block, moving by itself or asking you first, handing the positions back, the list of cards it read, and undoing your own changes. |
 | **Body & health** | On or off, **How much it tracks** (None, Light, Medium, Heavy, Custom), each part on its own (locks, dressings, blood, sleep, water and food, stamina, strain, stress, **cold and heat**, **sickness**, sanity), the **Body chart** (from the HUD, male or female), **arteries**, **vitality**, using the Race card, **asking the model about your shape**, **Units** (cm and kg, or feet and pounds), **telling the story your measurements**, telling the story, asking the model for the body note, and where **HP** shows. |
-| **Maps** | New in 2.8. Everything that draws a map: **Floor plans** (how much to keep, who stands where, asking the model for new rooms), the **Atlas**, the **room map** and map bank, and **building maps**. |
-| **Magic & Skills** | New in 2.8. The Magic card, the spell list, studying, powers, and the skills and traits card. |
+| **Maps** | New in 2.8. Everything that draws a map: **Floor plans** (how much to keep, who stands where, asking the model for new rooms), the **drawn map** of the location book, the **room map** and map bank, and **building maps**. |
+| **Magic & Skills** | New in 2.8. The Magic card, the spell list, studying, powers, the Power Forge, and the skills and traits card. |
 | **Quests** | The Quests card, quest details, the plot, objectives, the quest journal, quest labels and states. |
 | **Chapters** | Automatic chapters for loops, arcs, days or months; summaries; whether they go with every message and with fights. |
 | **Chronicle** | On or off, asking the story for key moments (and, 2.9, **milestones in other people's lives**), and how much goes into the Memory Cortex. |
 | **Lorebook context** | Whether the extension's own calls get your lorebooks, which ones (fight calls, tracker and companion calls, portrait calls), how lore is found, and what the last call sent. |
-| **Engine core & memory** | Whether fights run on the bot's engine, and how much long-term memory they recall. |
-| **General** | The master switch, Together or Separate mode, the connection for the extension's own calls, and time limits. |
+| **Engine core & memory** | Whether fights run on the bot's engine, and whether long-term memory goes with the extension's calls. |
+| **Limits** | New in 3.0. The numbers that cap what is sent to the model and what the panel keeps: lorebook, memory, chapter and chronicle sizes, how many people, plot threads and objectives are asked for, how far a feeling or a relation bar may move, how many messages the side calls read, and the tracker's time limit. Larger numbers send more text and cost more. |
+| **General** | The master switch, Together or Separate mode, and the connection for the extension's own calls. |
 | **Panels** | Which classic panels show, and bar colours. |
 | **Chat display** | Internal states under each reply, the map and map bank, the HUD card (**Card colours**, **HUD style**: Rows or **Pills**), **Letters, notes and books** (2.9: **Remind the story of contracts in force**), dialogue emoji, **Let the model add its own emoji**, colours and names, lock and plot buttons, weather effects, portraits. (Called Chat and panel extras before 2.4.) |
 | **Present characters setup** | What is asked about each character in the scene: details, thoughts, character bars. (Called Characters setup before 2.4.) |
@@ -890,7 +1097,7 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | The reply has no HUD at all. | Press **Put the last HUD back**, or swipe for a new reply. |
 | The HUD header shows twice. | The extension keeps one by itself. If it keeps happening, set the preset's HUD header slider to **Never**. |
 | "The Arc line loads no arc entry." | Press **Use** to put in the book's spelling. |
-| An OOC answer came back with a HUD or a story. | Check the trigger is at the very start of your message, like `[OOC: ...]`. |
+| An OOC answer came back with a story. | Check the trigger is at the very start of your message, like `[OOC: ...]`. The same HUD above the answer is right. |
 | No emoji or dialogue colours. | They are off at first: Settings → Chat display → Dialogue. |
 | A letter shows as plain text with [LETTER] around it. | The block was not closed with [/LETTER], or Letters, notes and books is off. With a preset that is not HMS Reporter 1.4, switch on Ask the model for them. |
 | The wide window is gone. | Press the round button in the bottom right corner. Or pick Drawer under Where the panel lives. |
@@ -913,7 +1120,9 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | A character with a gated card has no 🗝️ line. | The card must be an entry in a lorebook this chat uses, with a line like `[THE THAW] — gated progression` and `PHASE 1 — NAME` headers. Settings → Gates (card progression) lists the cards it read. |
 | Someone's feelings look wrong. | They move at most 2 per reply, so give the story a few replies. If the relationship itself is wrong, use **Set the bond**. |
 | Too many tokens. | Settings → Play style → **How much: Light**, then Apply. Or switch off parts of Minds in Settings → Modules. |
-| The Atlas is missing in my chat. | Fixed in 2.7.1: one odd line in the location book no longer hides the whole map. If it is still missing, check **Atlas** is on in Settings → Modules and that the HUD has a `◆` location line. |
+| The map shows no world, only my room. | Check **Drawn map** is on in Settings → Modules, and that the HUD has a `◆` location line. In any world but the five with a standard map, the bot's location book must be attached to this chat too. |
+| A place stands in the wrong spot. | Press **Move places** on the map and drag it. It stays there in every chat of that world. |
+| The map looks different from the official one. | Only five worlds follow a known map: Re:Zero, Mushoku Tensei, Overlord, Tensura and Classroom of the Elite. Any other is laid out from the words of the book. Where the known map says nothing about a place, its spot is our choice. You can move it, or use your own picture with **My picture**. |
 | Someone who is not here shows up in People. | From 2.7.1 they fold away under **Elsewhere**, or their card says **not in this scene**. The story still follows what they do. Turn **Agendas** off in Settings → Modules to stop that. |
 | I cannot get out of the wide window. | Press **Esc**, or **⇥** beside the × at the top right. Or pick **Drawer** under Where the panel lives. |
 | I cannot get out of the test zone. | Press **Leave test zone** in the menu, or **Leave** in the strip at the top of a page. |
@@ -934,11 +1143,14 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | A contract the story ended is still told. | In **Letters**, open it and press **Mark this contract as ended**. |
 | Something else. | Settings → **Help & bug report** → **Generate report**, then **Copy**, and paste it in the Discord. |
 
+### Ask Perch
+New in 3.0. The box at the top of the guide. Ask Perch about the panel, for example "Is this a bug?". Each question is one model call. Perch gets the fitting parts of this guide, a list of known problems and how your panel is set. Your chat is not sent unless you tick **Also send the latest reply**. If it looks like a bug, **Make a bug report** opens the report with your question in it.
+
 ### What it costs
 
 **The cost chip** (⚙ ~N tokens, top bar) shows what the extension added to the last reply, measured, not guessed. Press it for the parts: the side-panel request (in the preset's slot or as its own message), notes, Minds, Gates, the people and the fight, each with its tokens, and the hidden block the model writes back. Your bot's own tokens (card, lorebook, history) are not in it. Fights, the OOC guide and chapter summaries are their own calls and are listed under it. The numbers are estimates (about 4 letters a token).
 
-- The hidden-block request is about 1,000 to 1,700 tokens per reply, depending on what is switched on.
+- What the panel asks for is about 1,300 to 4,000 tokens, depending on the level. It stands before the chat and is the same every reply, so many providers charge much less for it after the first time. After the chat come only 100 to 800 tokens that change.
 - Minds adds about 1,000 tokens of instructions and 300 to 600 tokens of state per reply. Switch parts off to save.
 - The character blocks in the preset add about 2,300 tokens. The preset's **Mode** decides: **Light** swaps them for one short paragraph, **Potato** for the short rules.
 - **Floor plans** (2.8): about 60 tokens for a new room, about 150 for a new floor plan, only when you reach a room the plan does not know. Off costs nothing.
@@ -958,9 +1170,9 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 - Powers in the Magic card and the Race card cost nothing: they read the lorebook the chat already loads.
 - **Body & health** costs nothing while you are fine. Hurt, the body note is about 60 to 150 tokens before a reply. Where the extension keeps the body, it asks for about 90 tokens more and the model writes back 10 to 40. Where the bot keeps its own wounds, nothing is asked.
 - **Your shape** (2.7) is asked only for a race that can hide parts or change form, and only when the HUD does not already say it: about 40 tokens. **Tell the story your measurements** is off by default; on, it is one line of about 15 tokens.
-- **How much** in Play style: **Potato** is about 150 to 300 tokens a reply, **Light** about 300 to 500, **Medium** about 700 to 1,100, **Heavy** about 1,300 to 2,000, **Max** about 2,000 to 3,000. **None** changes nothing.
+- **How much** in Play style: **Potato** is about 1,400 to 2,000 tokens a reply, **Light** about 1,800 to 2,400, **Medium** about 2,800 to 3,500, **Heavy** about 3,600 to 4,500, **Max** about 3,800 to 4,500. Most of it is the same text every time. **None** changes nothing.
 - Modules you switch off cost nothing.
-- Fights, the OOC guide and chapter summaries each make their own call when you use them.
+- Fights, the OOC guide, chapter summaries, the Character Forge, the Power Forge and Ask Perch each make their own call when you use them.
 
 ---
 
@@ -1011,6 +1223,8 @@ Each heading has a small picture in your theme's colours. The box at the top fin
 | **Vitality** | How alive you are: Hurt, Badly hurt, Critical, Dying. |
 | **Status** | A badge for someone not as usual: asleep, out cold, dead, tied up, missing, charmed. |
 | **Floor plan** | The rooms of a place drawn from above, or in 3D. |
+| **Location book** | The lorebook in which a bot lists its places. The map takes its texts from it, and in most worlds also the places. |
+| **Standard map** | The fixed map of a known world, the same for every player. Re:Zero, Mushoku Tensei, Overlord, Tensura and Classroom of the Elite have one. |
 | **Prosthetic** | A peg leg, a hook, a metal or magic limb, or a glass eye in place of a lost one. |
 | **Star** | A mark on a person's card: they live their own life off screen, and the story keeps up with them. |
 | **Milestone** | A turning point in a character's own life: a promotion, an oath, a loss, a new rank. |
@@ -1034,9 +1248,11 @@ Built on the work of others, with thanks:
 
 - **RPG Companion** by **Marinara** (Marysia, marinara_spaghetti), licensed AGPL-3.0. Panels, presets, dice, deception tags, immersive HTML, portraits and the prompt editor are hers.
 - **Minds** (feelings, agendas, who knows what, Chekhov's gun, building maps, tone tags) is from **FrankenSIM 4 Mini** by **Wireless (Ryah)**, with permission. Ideas from **Vexa**, its successor, are used with its author's permission.
+- **Vexa 1.5** by **Ryan**: the Vexa style, Bolder people, Stricter knowledge, Big fights and the model habits in HMS Reporter, and a part of its Ultimate style, with permission.
 - **Floor plans** follow the room atlas of **Ryah | Wireless**, with permission.
+- **The Re:Zero map** is drawn by the panel; where its places lie follows the map by **Witch Cult Translations**.
 - **TFDY** (Tenderness, Fury, Dread, Yearning) is by **Pyropia**.
-- **Radiant's R. Prompt** (Core Engine v3.1.7 and Writing Style v3.1.5, made for **Megumin Suite**) is used in HMS Reporter's **Max** mode, with **Radiant's** permission. Ideas from it also improved the Reporter, Voices and Written things blocks. Its intimacy section is left out.
+- **Radiant's R. Prompt** (Core Engine 3.2.9 and Writing Style 3.2.9, made for **Megumin Suite**) is used in HMS Reporter: **Max** mode, Radiant's style, Living places and a part of the Ultimate style, with **Radiant's** permission. Ideas from it also improved the Report, Voices and Written things blocks. Its intimacy section is left out.
 - **Megumin Suite** gave ideas for the wide window, the cost chip and the round button on the screen. No code from it is used.
 - **Body & health** takes its ideas from **Escape from Tarkov**, **Gray Zone Warfare**, **Project Zomboid**, **Barotrauma**, **Kenshi** and **RimWorld**. No code or text from them is used.
 - **Lumiverse** is the app this all runs in.

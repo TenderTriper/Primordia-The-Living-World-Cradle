@@ -318,6 +318,38 @@
             if (c.patronus) out.push(wRow('Patronus', c.patronus));
             if (c.casting) out.push(wRow('Casting', c.casting));
             if (c.blood) out.push(wRow('Blood status', c.blood));
+        } else if (w.id === 'tensura' && w.tensura) {
+            const c = w.tensura, ep = c.ep;
+            const chip = (x, cls = '') => h('span', { class: 'rpgc-chip' + cls }, x), said = (x) => h('span', { class: 'rpgc-note' }, x);
+            const row = (label, ...bits) => wRow(label, h('div', { class: 'rpgc-chips' }, ...bits));
+            if (ep) {
+                out.push(h('div', { class: 'rpgc-wgrid' },
+                    h('div', { class: 'rpgc-wstat' }, h('b', null, fmtNum(ep.n)), h('span', null, 'existence value')),
+                    h('div', { class: 'rpgc-wstat' }, h('b', null, ep.rank), h('span', null, 'rank'))));
+                if (ep.next) out.push(h('div', { class: 'rpgc-wrow' }, h('span', { class: 'lbl' }, 'Next rank'), levelBar(ep.pct, 'ok'), h('span', { class: 'val' }, `${fmtNum(ep.next.left)} EP to ${ep.next.rank}`)));
+                if (ep.magicules) out.push(row('Magicules', chip(ep.magicules, /spent/i.test(ep.magicules) ? ' hot' : ' warn'),
+                    said(/spent/i.test(ep.magicules) ? 'Out cold until you have rested.' : 'Skills and magic strain; no naming.')));
+            }
+            if (c.klass) out.push(row('Class', h('b', null, c.klass), ...c.titles.map(x => chip(x))));
+            if (c.named) out.push(row('Named', h('b', null, c.named.name), c.named.by ? said(`by ${c.named.by}`) : null));
+            if (c.followers) out.push(row('Followers', h('b', null, `${fmtNum(c.followers.n)} named`), ...c.followers.groups.map(x => chip(x))));
+            if (c.nation) out.push(row('Nation', h('b', null, c.nation.name), ...[c.nation.role, c.nation.size].filter(Boolean).map(x => chip(x)),
+                c.nation.allies.length ? said(`allied with ${c.nation.allies.join(', ')}`) : null));
+            if (c.guild) out.push(row('Free Guild', h('b', null, `${c.guild.rank} Rank`), c.guild.division ? chip(c.guild.division) : null));
+            if (c.spirits.length) out.push(h('div', { class: 'rpgc-set' }, h('h4', null, 'Spirits'),
+                ...c.spirits.map(x => h('div', { class: 'rpgc-wability' }, h('div', { class: 'rpgc-wrow' }, h('span', { class: 'lbl' }, x.name), x.step ? ladderBar(x.step - 1, 4) : null, h('span', { class: 'val' }, x.grade)),
+                    x.cap ? h('p', { class: 'rpgc-note' }, `Lends its element up to ${x.cap}.`) : null))));
+            if (c.perch) {
+                const p = c.perch;
+                out.push(h('div', { class: 'rpgc-set' }, h('h4', null, 'Perch\u2019s system'),
+                    row('Level', h('b', null, String(p.level)), p.band ? chip(p.band) : null, p.title ? chip(p.title) : null),
+                    p.xp ? h('div', { class: 'rpgc-wrow' }, h('span', { class: 'lbl' }, 'XP'), levelBar(Math.min(100, p.xp.cur / Math.max(1, p.xp.max) * 100), 'ok'), h('span', { class: 'val' }, `${p.xp.cur} / ${p.xp.max}`)) : null,
+                    row('Points', [['Body', p.body], ['Magic', p.magic], ['Stamina', p.stamina]].filter(([, v]) => v !== null).map(([k, v]) => `${k} ${v}`).join(' \u00B7 ') || null, p.spend ? chip(`${p.spend} to spend`, ' ok') : null,
+                        p.banked ? said(`${p.banked} banked`) : null),
+                    p.quest ? wRow('Main quest', p.quest) : null));
+            }
+            if (c.slots.length) out.push(row('Slots', ...c.slots.map(x => chip([x.name, x.state].filter(Boolean).join(' \u00B7 ')))));
+            if (c.divergence.length) out.push(wDetails('ts-divergence', h('span', null, `Changed from the story as written (${c.divergence.length})`), ...c.divergence.map(x => h('p', { class: 'rpgc-note' }, x))));
         } else if (w.id === 'undertale') {
             const UT_HEX = { red: '#ff2020', cyan: '#42fcff', orange: '#fca600', blue: '#2d6bff', purple: '#d535d9', green: '#1fd11f', yellow: '#ffe600' };
             out.push(h('div', { class: 'rpgc-wgrid' },
@@ -373,6 +405,7 @@
             : w.id === 'cote' ? (w.godmother && w.godmother.decree && w.godmother.decree.minutesLeft !== null ? fmtLeft(w.godmother.decree.minutesLeft) : w.pp ? `${fmtNum(w.pp.value)} PP` : null)
             : w.id === 'scp' ? (w.scp && w.scp.night !== null ? `Night ${w.scp.night}` : null)
             : w.id === 'potter' ? (w.potter && w.potter.year ? `Year ${w.potter.year}` : null)
+            : w.id === 'tensura' ? (w.tensura && w.tensura.ep ? `${w.tensura.ep.rank} Rank` : null)
             : w.id === 'undertale' ? (w.lv !== null ? `LV ${w.lv}` : null)
             : w.id === 'darksouls' ? (w.souls !== null ? `${fmtNum(w.souls)} souls` : null)
             : w.id === 'skyrim' ? (w.level !== null ? `Level ${w.level}` : null)

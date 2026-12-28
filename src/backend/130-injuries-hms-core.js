@@ -50,6 +50,8 @@ const injOwnedChats = new Set();
 function injNoteCore(chatId, text) {
     if (chatId && !injOwnedChats.has(chatId) && INJ_CORE_RE.test(String(text || ''))) injOwnedChats.add(chatId);
 }
+// a line that may hold wounds; a "Condition:" only with a wound's state behind a dash (hmsCondWounds), or every "Condition: Fever" would be parsed
+const INJ_LINE_RE = /\b(?:Injuries|Injury|Wounds|Wound)\s*:|\bConditions?\s*:.*\s[—–-]\s+(?:raw|treated|regenerating|permanent)\b/i;
 /** Whether this chat's bot keeps injuries itself: its card says so, its lore does, or any of its HUDs has printed them. */
 function injBotOwns(chat, chatId = chatIdOf(chat)) {
     if (chatId && injOwnedChats.has(chatId)) return true;
@@ -57,10 +59,10 @@ function injBotOwns(chat, chatId = chatIdOf(chat)) {
     for (const m of chat || []) {
         if (!m || m.role !== 'assistant') continue;
         const t = textOf(m.content);
-        if (!/\b(?:Injuries|Injury|Wounds|Wound)\s*:/i.test(t)) continue;
+        if (!INJ_LINE_RE.test(t)) continue;
         if (injHudOwns(parseHud(t))) { owns = true; break; }
     }
-    // FT-4: Re:Zero and Mushoku Tensei keep wounds on their HUD (printed only while something hurts): known from the first reply
+    // FT-4: Re:Zero, Mushoku Tensei and Tensura keep wounds on their HUD (printed only while something hurts): known from the first reply
     if (!owns) {
         for (let i = (chat || []).length - 1; i >= 0; i--) {
             const m = chat[i];
@@ -68,7 +70,7 @@ function injBotOwns(chat, chatId = chatIdOf(chat)) {
             const t = textOf(m.content);
             if (!textHasHud(t)) continue;
             const hud = parseHud(t);
-            if (hud) { const w = worldOf(worldLines(hud)); owns = w === 'rezero' || w === 'mushoku'; }
+            if (hud) { const w = hudWorld(hud); owns = w === 'rezero' || w === 'mushoku' || w === 'tensura'; }
             break;
         }
     }
@@ -85,7 +87,7 @@ function injRequest(userName) {
     const hb = (() => { try { const c = hlCfg(); return c.on && c.blood; } catch { return false; } })();
     return {
         json: `"injuries": [{"where": "body part", "what": "the injury, a few words", "kind": "wound|fracture|sprain|burn|internal|other", "severity": "minor|moderate|severe|critical", "status": "raw|treated|permanent|scar"${hb ? ', "bleed": "none|light|medium|heavy|arterial"' : ''}}]`,
-        rules: `"injuries" lists every injury ${userName} carries at the end of this reply, old ones still healing included, worded the same way each time; empty when unhurt. Status follows the body's law: raw until tended; any basic field care (bandage, splint, stitches) makes it treated that turn; treated is not healed; leave an injury out once it has healed, or at once when healing magic closes it. Severed limbs, destroyed eyes and tissue that died are permanent. A healed moderate-or-worse wound may stay as a scar (cosmetic, no penalty).${hb ? ' "bleed" is how hard it bleeds right now: none once it is bandaged or has clotted.' : ''}`
+        rules: `"injuries": every injury ${userName} has at the end of the reply, healing ones too, worded the same way each time. Status follows the body's law: raw until tended; basic care (bandage, splint, stitches) makes it treated that turn; treated is not healed. Drop it once healed, at once if magic heals it. Severed limbs, lost eyes and dead tissue are permanent; a healed moderate-or-worse wound may stay as a scar (cosmetic).${hb ? ' "bleed": how hard it bleeds now, "none" once bandaged or clotted.' : ''}`
     };
 }
 function injNormalize(list) {
@@ -247,7 +249,7 @@ function stripCompanion(text) {
     return out.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 }
 
-function parseCompanion(text, roster = [], relSt = null, immSt = null, minorSeen = null) {
+function parseCompanion(text, roster = [], relSt = null, immSt = null, minorSeen = null, scrub = null) {
     const res = { characters: null, weather: null, tempC: null, you: null, party: null, fight: null, found: false };
     if (!text) return res;
     const vis = dropThinking(text);                              // a block drafted in the model's thinking is not the block
@@ -261,6 +263,8 @@ function parseCompanion(text, roster = [], relSt = null, immSt = null, minorSeen
     }
     if (!obj) return res;
     res.keys = Object.keys(obj).filter(k => obj[k] !== undefined && (m || obj[k] !== null));       // the keys the reply's block carries (H2B-28); a fallback block's empty ones do not count
+    const written = obj;
+    if (scrub) obj = scrub(obj);                                 // the living world's say on the block, before any reader (126 livingScrub)
     const chars = normalizeCharacters(obj.characters || obj.presentCharacters || (Array.isArray(obj) ? obj : null));
     if (chars) { res.characters = chars; res.found = true; }
     if (obj.weather && typeof obj.weather === 'string') { res.weather = obj.weather.trim().slice(0, 40); res.found = true; }
@@ -287,13 +291,6 @@ function parseCompanion(text, roster = [], relSt = null, immSt = null, minorSeen
         if (res.party) res.found = true;
     }
     if (Array.isArray(obj.relations)) { res.relations = relNormalize(obj.relations, null, relSt); if (res.relations) res.found = true; }
-    // The minor guard covers character stats too: no arousal-type stat survives on a minor.
-    if (res.characters) {
-        // flagged in this reading, or in any earlier one (minorSeen: relMinorKeys of the chat so far, pins included); a pin to "not a minor" clears it (H2B-8)
-        const minors = new Set([...(minorSeen || []), ...(res.relations || []).filter(r => r.minor).map(r => r.key), ...Object.entries(relPins(relSt)).filter(([, v]) => v && v.minor).map(([k]) => k)]);
-        for (const [k, v] of Object.entries(relPins(relSt))) if (v && v.minor === false) minors.delete(k);
-        if (minors.size) for (const c of res.characters) if (c && minors.has(lockKey(c.name || '')) && Array.isArray(c.stats)) c.stats = c.stats.filter(x => !/arous|desire|lust|attraction|libido/i.test(x && x.name || ''));
-    }
     if (Array.isArray(obj.contacts)) { res.contacts = commsNormalize(obj.contacts); if (res.contacts) res.found = true; }
     if (Array.isArray(obj.inbox)) { res.inbox = inboxNormalize(obj.inbox) || []; res.found = true; }
     if (Array.isArray(obj.quests)) { res.quests = questNormalize(obj.quests); if (res.quests) res.found = true; }
@@ -345,6 +342,16 @@ function parseCompanion(text, roster = [], relSt = null, immSt = null, minorSeen
         const lv = { calm: 0, uneasy: 1, agitated: 2, frightened: 3, panicked: 4, broken: 4 }[res.you.mind];
         if (lv !== undefined) res.you.stress = lv;
     }
+    livingRead(obj, res);
+    if (obj !== written && res.keys.length) res.found = true;    // the block was there, whatever was taken out of it
+    // The minor guard covers character stats too: no arousal-type stat survives on a minor. Asked last, of all this reading says
+    // (flags, profiles, births) and of the chat so far (minorSeen: (reading) => relKnow with it); a player under 18 guards them all.
+    if (res.characters) {
+        const K = minorSeen ? minorSeen({ ...res, hud: parseHud(text) }) : null;
+        const flagged = K ? null : new Set([...(res.relations || []).filter(r => r.minor).map(r => r.key), ...Object.entries(relPins(relSt)).filter(([, v]) => v && v.minor).map(([k]) => k)]);
+        const guarded = (name) => (K ? K.minor(name) || K.you(REL_NOW) : flagged.has(lockKey(name)));
+        for (const c of res.characters) if (c && Array.isArray(c.stats) && c.stats.length !== relCalm(c.stats).length && guarded(c.name || '')) c.stats = relCalm(c.stats);
+    }
     return res;
 }
 
@@ -381,17 +388,47 @@ function classicBlockKeys(text) {
  * the set of keys it holds. Only then is the call skipped; a partial block is read and still gets the call (which merges as today).
  */
 async function replyBlockComplete(chatId, chat, msg, carried) {
+    return [...await hmsAskedKeys(chatId, chat, msg)].every(k => carried.has(k));
+}
+
+/**
+ * The keys the request for reply `msg` asked (H2B-28), by the settings and state before that reply: the set replyBlockComplete compares with the block, and
+ * the one saved in the reply's record as `asked` (Q91-2), which hmsLeftOut and companionUsed read. `own`: asked in the reply's own prompt, which saw the
+ * chat before that reply (hmsPromptParts leaves it out); without it, the separate call's request, which reads the reply too (hmsCompanionCall).
+ */
+async function hmsAskedKeys(chatId, chat, msg, own = false) {
     const asked = new Set();
     const st = await getChatState(chatId);
     const userName = await getUserName(chatId);
     if (isHmsChat(chatId, null, chat)) {
         const { data: committed } = await collectCommitted(chatId, chat, msg.id);
-        buildCompanionInstruction(committed, userName, st.locks, immStView(st, msg.id), chat, true, { excludeId: msg.id, asked });
+        const at = own ? chat.findIndex(m => m.id === msg.id) : -1;
+        buildCompanionInstruction(committed, userName, st.locks, immStView(st, msg.id), at >= 0 ? chat.slice(0, at) : chat, true, { excludeId: msg.id, chatId, asked });
     } else {
         for (const k of enabledTrackerKeys()) asked.add(k);
         classicExtrasRequest(immStView(st, msg.id), chat, userName, asked);
     }
-    return [...asked].every(k => carried.has(k));
+    return asked;
+}
+
+/**
+ * PRM-17: did the last reply's block leave out "characters" or "minds"? Left out means the key was asked and is missing from the block: a key the
+ * block holds empty is stored as [] (nobody there, the reading before is replaced), one it left out as null (the reading before stays, which is
+ * what the note says). Read when the panel is built from the newest story reply's own record: `block: true` (its block was found: hmsHandleReplyInner,
+ * or the Separate call, 090) and the keys that reply was asked (its `asked`, Q91-2; an older record without it reads by the settings that ask the keys:
+ * "characters" with the character thoughts switch, "minds" with Minds on). Nothing else is stored, and no model call is made. An HMS chat only. A reply
+ * with no block at all is not this (the catch-up call, hmsCatchUp, and its status line cover it).
+ */
+function hmsLeftOut(chatId, chat) {
+    const out = { characters: false, minds: false };
+    if (!settings.hmsCompanion || chatId === SANDBOX_ID || !isHmsChat(chatId, null, chat)) return out;
+    const last = ledgerAnchor(chat), d = last && last.rec;
+    if (!isPlainObject(d) || d.block !== true) return out;
+    // a key counts only if that reply was asked it (`asked`, Q91-2); an older record has none and reads by today's switches
+    const asks = (key, on) => Array.isArray(d.asked) ? d.asked.includes(key) : on;
+    out.characters = asks('characters', isPresentCharactersEnabled()) && (d.characters === null || d.characters === undefined);
+    out.minds = asks('minds', simCfg().on) && (d.minds === null || d.minds === undefined);
+    return out;
 }
 
 /**
@@ -402,9 +439,9 @@ function companionWanted(st, chat = null) {
     if (immReadbackWanted(st)) return true;             // a fight's numbers only move through this block
     if (!settings.hmsCompanion) return false;
     if (chat && posWanted(chat, st)) return true;
-    if (Array.isArray(chat) && planCfg().tier !== 'off') { try { if (planRequest(chat, '')) return true; } catch { /* the plan is a bonus */ } }
+    if (Array.isArray(chat) && planCfg().tier !== 'off') { try { if (planRequest(chat, '', st)) return true; } catch { /* the plan is a bonus */ } }
     const sv = hmsCfg().survival;
-    return isPresentCharactersEnabled() || partyActive(st) || !!(sv.enabled && sv.askCompanion) || relCfg().on || commsCfg().on || simWanted() || gateWanted(chatIdOf(chat)) || !!(isPlainObject(st && st.spells) && st.spells.study && spellCfg().on && spellCfg().study);
+    return isPresentCharactersEnabled() || partyActive(st) || !!(sv.enabled && sv.askCompanion) || relCfg().on || commsCfg().on || simWanted() || gateWanted(chatIdOf(chat)) || !!(isPlainObject(st && st.spells) && st.spells.study && spellCfg().on && spellCfg().study) || livingWanted(st);
 }
 
 /** The extra keys a classic tracker JSON carries for the party, relationships and contacts. */
@@ -419,23 +456,23 @@ function plotRequest(userName) {
     const json = [], rules = [];
     if (c.plot) {
         json.push('"plot": {"now": "where the main story stands, one line", "threads": [{"name": "a few words", "state": "open|advanced|resolved", "note": "one line"}]}');
-        rules.push('"plot" is the story itself, not a quest: "now" says where the main story stands at the end of this reply, and "threads" are its open questions and conflicts that matter, up to six. Mark a thread advanced when this reply moved it and resolved when it closed, and keep each thread\u2019s name the same from reply to reply.');
+        rules.push(`"plot": the main story, not a quest: "now" is where it stands at the end of the reply; "threads" are its open questions and conflicts that matter, up to ${limitWord(limitOf('hmsSystems.quests.maxThreads'))}, each keeping its name across replies: "advanced" when this reply moved it, "resolved" when it closed.`);
     }
     if (c.objectives) {
         json.push('"objectives": [{"text": "one line", "state": "active|done|failed", "quest": "quest name or null"}]');
-        rules.push(`"objectives" are what ${userName} is trying to do right now, as the story stands \u2014 up to five, the nearest first; done when this reply achieved one, failed when it became impossible.`);
+        rules.push(`"objectives": what ${userName} is trying to do now, up to ${limitWord(limitOf('hmsSystems.quests.maxObjectives'))}, the nearest first; "done" when achieved, "failed" when it became impossible.`);
     }
     return json.length ? { json: json.join(', '), rules: rules.join(' ') } : null;
 }
 function plotNormalize(p) {
     if (!isPlainObject(p)) return null;
     const now = immText(p.now, 240);
-    const threads = Array.isArray(p.threads) ? p.threads.filter(isPlainObject).map(t => ({ name: immText(t.name, 60), state: ['open', 'advanced', 'resolved'].includes(t.state) ? t.state : 'open', note: immText(t.note, 200) })).filter(t => t.name).slice(0, 8) : [];
+    const threads = Array.isArray(p.threads) ? p.threads.filter(isPlainObject).map(t => ({ name: immText(t.name, 60), state: ['open', 'advanced', 'resolved'].includes(t.state) ? t.state : 'open', note: immText(t.note, 200) })).filter(t => t.name).slice(0, Math.max(8, limitOf('hmsSystems.quests.maxThreads'))) : [];
     return now || threads.length ? { now, threads } : null;
 }
 function objectivesNormalize(list) {
     if (!Array.isArray(list)) return null;
-    const out = list.filter(isPlainObject).map(o => ({ text: immText(o.text, 160), state: ['active', 'done', 'failed'].includes(o.state) ? o.state : 'active', quest: immText(o.quest, 60) })).filter(o => o.text).slice(0, 6);
+    const out = list.filter(isPlainObject).map(o => ({ text: immText(o.text, 160), state: ['active', 'done', 'failed'].includes(o.state) ? o.state : 'active', quest: immText(o.quest, 60) })).filter(o => o.text).slice(0, Math.max(6, limitOf('hmsSystems.quests.maxObjectives')));
     return out.length ? out : null;
 }
 /** The panel's view: the latest reading, the threads resolved along the way, and your own objectives. */
@@ -455,7 +492,12 @@ function plotPanel(chat, st) {
     return { on: c, now: plot ? plot.now : null, threads: plot ? plot.threads : [], resolved, objectives: objectives || [], mine: Array.isArray(st.myObjectives) ? st.myObjectives : [] };
 }
 
-function classicExtrasRequest(st, chat, userName, asked = null) {
+/**
+ * The extra keys a classic tracker JSON carries (party, relationships, contacts, the fight, the plot, injuries). Returns the fixed text that
+ * goes with the tracker instructions (Prompt 1: before the chat); this reply's facts (previous standing, the party, the fight) go into
+ * `opt.lines`, sent after the chat. Classic asks every key it lists, so a feature's keys are here only while it is on.
+ */
+function classicExtrasRequest(st, chat, userName, asked = null, opt = {}) {
     const parts = [], rules = [];
     const party = partyRequest(st, chat, userName, undefined, true);
     const rel = relRequest(chat, userName, null, st, true);
@@ -464,7 +506,11 @@ function classicExtrasRequest(st, chat, userName, asked = null) {
     const plot = plotRequest(userName);
     const inj = injActive(chat) ? injRequest(userName) : null;
     const hlq = inj ? hlRequest(userName) : null;
-    for (const x of [party, rel, com, fight, plot, inj, hlq]) if (x) { parts.push(x.json); rules.push(x.rules); if (asked) for (const k of topKeysOf(x.json)) asked.add(k); }
+    for (const x of [party, rel, com, fight, plot, inj, hlq]) if (x) {
+        parts.push(x.json); rules.push(x.rules);
+        if (asked) for (const k of topKeysOf(x.json)) asked.add(k);
+        if (Array.isArray(opt.lines) && Array.isArray(x.lines)) opt.lines.push(...x.lines);
+    }
     if (!parts.length) return '';
     return `\nIn the same JSON object, also include these keys:\n{${parts.join(',\n ')}}\n${rules.join('\n')}\n`;
 }
@@ -527,142 +573,192 @@ function leanPanelForPrompt(chars) {
     });
 }
 
-function buildCompanionInstruction(committed, userName, locks, st = null, chat = null, separate = false, opts = {}) {
-    // separate: its own call after the reply · 'slot': inside a preset that already sets the reply's shape · else: added to the chat prompt
-    const mode = separate === 'slot' ? 'slot' : separate ? 'separate' : 'inline';
+// ── Prompt 1 (P2): the side-panel rules (the same every turn of a chat, before the chat history) and this reply's request ──
+const COMPANION_RULES_HEAD = '[RPG Companion \u2014 side-panel rules]';
+const COMPANION_TURN_HEAD = '[RPG Companion \u2014 for this reply]';
+/** The frame of the side-panel rules: 'reply' when the block is written inside the reply (together mode), 'separate' for its own call. */
+function companionFrame(userName, how = 'reply') {
+    return how === 'separate'
+        ? `${COMPANION_RULES_HEAD}
+You write the data block for the player's side panel from the latest reply of the story. The block reports what the story shows; it never decides what happens.
+<rpg_companion>
+{"key": value, …}
+</rpg_companion>
+Write valid JSON with every placeholder replaced by real content. Every key the request names is there: with nothing new it holds [] or null. L means none|slight|moderate|high|extreme. ${userName} is the player.`
+        : `${COMPANION_RULES_HEAD}
+For the player's side panel. These rules apply only when "${COMPANION_TURN_HEAD}" asks for the block, and only to the keys it names.
+Write the reply first, whole and at its usual length, as your own instructions shape it; they and the WORLD STATE HUD win over anything here. Then, after the prose and before any closing block they require, add:
+<rpg_companion>
+{"key": value, …}
+</rpg_companion>
+The block reports what the story shows and never decides it; it never replaces, repeats or reorders the HUD. Valid JSON, with real content for every placeholder. Every key the request names is there, every reply: [] or null when nothing is new. L means none|slight|moderate|high|extreme. ${userName} is the player.`;
+}
+
+/**
+ * Option C (decisions.md 2026-12-15 "Prompt 1 approved"): a feature's rules join the side-panel rules from its first use in the chat and
+ * stay. "Used" is read from the chat's own records: the keys the shown replies' records carry (a fight, a party, a plan, the phases, a
+ * study, profiles, the Man-God's advice, positions), and the keys each reply was asked (`asked`, Q91-2: a feature is asked only while it
+ * is active, and its rules were in the block then, answered or not). A swipe or delete of the reply that used it takes the use back with it.
+ */
+const COMPANION_USE_KEYS = ['fight', 'fightStart', 'party', 'pos', 'room', 'plan', 'gates', 'study', 'profiles', 'advice', 'rivals', 'ties'];
+// the features whose key in the block is not the name of what the record keeps (`asked` lists the keys as asked)
+const COMPANION_ASKED_AS = { phases: 'gates', hitogami: 'advice' };
+function companionUsed(chat, excludeId = null) {
+    const used = new Set();
+    for (const m of chat || []) {
+        if (!m || m.role !== 'assistant' || (excludeId && m.id === excludeId)) continue;
+        const d = getSwipeData(m);
+        if (!d) continue;
+        const asked = (Array.isArray(d.asked) ? d.asked : []).map(k => COMPANION_ASKED_AS[k] || k);
+        for (const k of COMPANION_USE_KEYS) if ((d[k] !== null && d[k] !== undefined) || asked.includes(k)) used.add(k);
+    }
+    return used;
+}
+
+/**
+ * Every part of the side-panel block for this chat: { json, rules, lines, keys, ro, turnOnly }. `keys` are what this reply asks ([] for a
+ * part kept by option C only), `ro` the place of its rules and lines (today's order), `turnOnly` a part whose example holds this reply's
+ * values (the shape), which therefore goes with the request, not with the rules.
+ */
+function companionParts(committed, userName, locks, st, chat, mode, opts) {
     const wantWeather = !!settings.enableDynamicWeather || (settings.uiDial !== false && settings.uiDialSky === 'full');   // the clock's sky may ask for it too
-    let s = mode === 'slot' ? '' : '[RPG Companion: side-panel data]\n';      // a slot already has its head line
-    s += mode === 'separate'
-        ? 'Write this small data block for the player\'s side panel, describing the latest reply above. In it, L means none|slight|moderate|high|extreme.\n\n'
-        : mode === 'slot'
-            ? 'Side panel: after the prose, add this hidden block. In it, L means none|slight|moderate|high|extreme.\n\n'
-            : 'After the prose, add this small hidden block. It never replaces, repeats or reorders the WORLD STATE HUD, which stays first. Put it right after the prose (before any closing block your instructions require). In it, L means none|slight|moderate|high|extreme.\n\n';
     const wantChars = isPresentCharactersEnabled();
     const sv = hmsCfg().survival;
     const yc = youCfg(), mc = magicCfg();
     const tlNow = chat ? hmsTimeline(chat) : [];
+    const hudNow = tlNow.length ? tlNow[tlNow.length - 1].hud : null;
+    const used = companionUsed(chat, opts.excludeId || null);
+    const out = [];
+    const add = (x, ro, keys = null) => { if (x) out.push({ json: x.json || '', rules: x.rules || '', lines: x.lines || [], keys: keys || (x.asked === false ? [] : (x.keys || topKeysOf(x.json))), ro, turnOnly: !!x.turnOnly, study: x.study || null }); };
     // Experience is asked only where the world has levels: the HUD prints a level but no XP of its own.
     // A HUD with its own XP keeps it; a world with no levels at all (Re:Zero, CotE, Mushoku Tensei) gets none.
-    const hx0 = tlNow.length ? hudXp(tlNow[tlNow.length - 1].hud) : null;
+    const hx0 = hudNow ? hudXp(hudNow) : null;
     const askXp = !!(hx0 && hx0.level !== null && hx0.level !== undefined && (hx0.cur === null || hx0.cur === undefined));
     // Spells only where the world has magic: the HUD shows a pool, a magic meter or a magic art, or a spell is already known.
     let magicSeen = false;
-    if (mc.on) { try { magicSeen = !!hmsMagicPanel(chat || [], st, null, tlNow.length ? hmsReadSystems(tlNow[tlNow.length - 1].hud) : null); } catch { magicSeen = false; } }
+    if (mc.on) { try { magicSeen = !!hmsMagicPanel(chat || [], st, null, hudNow ? hmsReadSystems(hudNow) : null); } catch { magicSeen = false; } }
     const wantSurvival = sv.enabled && sv.askCompanion;
     const wantYou = wantSurvival || yc.on || magicSeen;
-    const party = partyRequest(st, chat, userName);
-    const parts = [];
-    if (wantChars) parts.push('"characters": ' + (mode === 'slot' ? buildCharactersJSONInstruction(true).replace(/\s*\n\s*/g, ' ') : indentNested(buildCharactersJSONInstruction(true))));
-    if (wantWeather) parts.push(`"weather": "one word for the current weather: ${WEATHER_WORDS}"`);
-    if (wantWeather && settings.uiDial !== false && settings.uiDialSky === 'full') parts.push('"tempC": the temperature where the player is, in degrees Celsius (a number)');
-    if (wantWeather && settings.uiDial !== false && settings.uiDialSky === 'full' && settings.uiWeatherDetail !== false) parts.push('"wx": {"feelsC": what it feels like in degrees Celsius (a number), "wind": "a few words", "fall": "rain, snow or nothing, a few words", "later": "what the weather does in the next hours, a few words", "effect": "what it does to the scene right now, a few words"}');
-    if (wantYou) {
-        const yf = [];
-        if (wantSurvival) yf.push('"slept": false, "ate": false, "drank": false, "rested": false', `"mind": "${HMS_MIND_SCALE.join('|')}"`);
-        if (yc.on) { yf.push(wantSurvival ? '"mood": "1-3 words", "sanity": 0..100' : '"mood": "1-3 words", "stress": "L", "sanity": 0..100'); if (askXp) yf.push('"xp": 0, "xpWhy": "or null"'); yf.push('"got": [], "lost": []'); }
-        if (magicSeen) yf.push('"spells": ["names learned or cast this reply"]');
-        parts.push(`"you": {${yf.join(', ')}}`);
+    if (wantChars) {
+        // a preset slot gets the example on one line, as before
+        const young = !!chat && relKnow(chat, st, opts.excludeId || null).you();
+        add({ json: '"characters": ' + (mode === 'slot' ? buildCharactersJSONInstruction(true, young).replace(/\s*\n\s*/g, ' ') : indentNested(buildCharactersJSONInstruction(true, young))), rules: `"characters": everyone physically present in the scene, never ${userName}, by the name the story uses now. The list is complete every reply, even when nothing changed: someone left out leaves the panel.` }, 0);
+        const prev = committed && Array.isArray(committed.characters) && committed.characters.length ? committed.characters : null;
+        if (prev) out.push({ json: '', rules: '', lines: [`Previous panel data: ${JSON.stringify(leanPanelForPrompt(applyLocksForPrompt({ characters: prev }, locks).characters))}`], keys: [], ro: 18.5, turnOnly: false });
     }
-    const wantQuests = questsDetailOn();
-    const plotReq = plotRequest(userName);
-    if (plotReq) parts.push(plotReq.json);
-    const momReq = chronMomentsRequest(userName);
-    if (momReq) parts.push(momReq.json);
+    if (wantWeather) add({ json: `"weather": "one word for the current weather: ${WEATHER_WORDS}"` }, 0.1, ['weather']);
+    if (wantWeather && settings.uiDial !== false && settings.uiDialSky === 'full') add({ json: '"tempC": the temperature where the player is, in degrees Celsius (a number)' }, 0.1, ['tempC']);
+    if (wantWeather && settings.uiDial !== false && settings.uiDialSky === 'full' && settings.uiWeatherDetail !== false) add({ json: '"wx": {"feelsC": what it feels like in degrees Celsius (a number), "wind": "a few words", "fall": "rain, snow or nothing, a few words", "later": "what the weather does in the next hours, a few words", "effect": "what it does to the scene right now, a few words"}' }, 0.1, ['wx']);
+    if (wantYou) {
+        const yf = [], yr = [];
+        if (wantSurvival) {
+            yf.push('"slept": false, "ate": false, "drank": false, "rested": false', `"mind": "${HMS_MIND_SCALE.join('|')}"`);
+            yr.push(`"you" flags: true only for what ${userName} did in this reply's events: "slept" a proper sleep, "rested" a short break or sitting down, "ate" a real meal, "drank". "mind": ${userName}'s state of mind at the end of the reply, one of the listed words.`);
+        }
+        if (yc.on) {
+            yf.push(wantSurvival ? '"mood": "1-3 words", "sanity": 0..100' : '"mood": "1-3 words", "stress": "L", "sanity": 0..100');
+            if (askXp) yf.push('"xp": 0, "xpWhy": "or null"');
+            yf.push('"got": [], "lost": []');
+            yr.push(`"you": ${userName}'s state at the end of the reply: mood, ${wantSurvival ? '' : 'stress (L), '}sanity (100 steady, 0 broken)${askXp ? ', and "xp" earned for a real accomplishment in this reply (0 if none) with "xpWhy"' : ''}. "got" and "lost": physical things ${userName} was handed, picked up, gave away, used up or lost on screen in this reply that the HUD does not list (a key, a note), a few words each; a message or news is not a thing.`);
+        }
+        if (magicSeen) yf.push('"spells": ["names learned or cast this reply"]');
+        add({ json: `"you": {${yf.join(', ')}}`, rules: yr.join('\n') }, 8);
+    }
+    add(plotRequest(userName), 10);
+    add(chronMomentsRequest(userName), 11);
     const injReq = injActive(chat) ? injRequest(userName) : null;
-    if (injReq) parts.push(injReq.json);
-    const hlReq = injReq ? hlRequest(userName) : null;      // body & health (only where the bot keeps no wounds)
-    if (hlReq) parts.push(hlReq.json);
-    let shReq = null;                                       // your shape, only for a race that hides parts or changes form
+    add(injReq, 12);
+    add(injReq ? hlRequest(userName) : null, 13);      // body & health (only where the bot keeps no wounds)
+    // your shape, only for a race that hides parts or changes form: its example holds this reply's values, so it goes with the request
+    let shReq = null;
     try { shReq = shapeRequest(chat, userName, st); } catch { shReq = null; }
-    if (shReq) parts.push(shReq.json);
-    if (wantQuests) parts.push('"quests": [{"name": "…", "objective": "current step", "progress": 0..100, "giver": "or null", "where": "or null", "deadline": "in-world time or null", "reward": "or null", "category": "main|side|personal|party"}]');
-    if (party) parts.push(party.json);
-    const rel = relRequest(chat, userName, null, st);
-    if (rel) parts.push(rel.json);
-    const com = commsRequest(chat, st, userName);
-    if (com) parts.push(com.json);
-    const fight = immCfg().askEachTurn ? immRequest(st, userName) : null;
-    if (fight) parts.push(fight.json);
-    const posReq = chat && st ? posRequest(chat, st, userName) : null;
-    if (posReq) parts.push(posReq.json);
-    let planReq = null;                                     // floor plans, only for a room the plan does not know yet
-    try { planReq = chat ? planRequest(chat, userName) : null; } catch { planReq = null; }
-    if (planReq) parts.push(planReq.json);
+    if (shReq) add({ ...shReq, turnOnly: true }, 14);
+    if (questsDetailOn()) add({ json: '"quests": [{"name": "…", "objective": "current step", "progress": 0..100, "giver": "or null", "where": "or null", "deadline": "in-world time or null", "reward": "or null", "category": "main|side|personal|party"}]', rules: '"quests": details of the quests active in the story, one entry each. The story decides which quests exist.' }, 9);
+    add(partyRequest(st, chat, userName, undefined, false, { keep: used.has('party') }), 1);
+    add(relRequest(chat, userName, null, st), 2);
+    add(commsRequest(chat, st, userName), 3);
+    if (immCfg().askEachTurn) {
+        let world = null;
+        try { world = hudNow ? hudWorld(hudNow) : null; } catch { world = null; }
+        add(immRequest(st, userName, { keep: used.has('fight') || used.has('fightStart'), world }), 4);
+    }
+    if (chat && st) add(posRequest(chat, st, userName, { keep: used.has('pos') || used.has('room') }), 5);
+    let planReq = null;                                     // floor plans, asked only for a room the plan does not know yet
+    try { planReq = chat ? planRequest(chat, userName, st, { keep: used.has('plan') }) : null; } catch { planReq = null; }
+    add(planReq, 6);
     // Minds (FrankenSIM): only what moved, against the state the extension keeps
     let simReq = null, simFoldNow = null;
     if (simWanted() && chat && st) {
         try { simFoldNow = opts.fold || simFold(chat, st, { excludeId: opts.excludeId || null, userName }); simReq = simRequest(simFoldNow, userName); }
         catch (e) { logW(`[RPG Companion HMS] Minds request failed: ${e?.message || e}`); }
     }
-    if (simReq) parts.push(simReq.json);
+    if (simReq) {
+        // the state itself: in its own message before the reply (or the preset's slot); here when this is the separate call, or when it
+        // is not handed back, so new people and pairs can still be told apart
+        const stTxt = simFoldNow ? (mode === 'separate' ? simStateText(simFoldNow, chat, userName, { chatId: opts.chatId || chatIdOf(chat), st }) : !simCfg().tell ? simKnownLine(simFoldNow) : '') : '';
+        add({ ...simReq, lines: [...simReq.lines, ...(stTxt ? [stTxt] : [])] }, 15);
+    }
     // statuses of the people around (asleep, out cold, dead, tied up…), only when one changes
     let npcReq = null;
     try { npcReq = chat && (simWanted() || relCfg().on || isPresentCharactersEnabled()) ? npcStatusRequest(userName) : null; } catch { npcReq = null; }
-    if (npcReq) parts.push(npcReq.json);
+    add(npcReq, 7);
     // Gates: asked only while a character with a gated card is around
-    let gateReq = null;
     if (chat && st && gateCfg().on) {
         try {
             const gid = opts.chatId || chatIdOf(chat);
             if (gid && gateCards(gid).length) {
                 const gFold = gateFold(gid, chat, st, { excludeId: opts.excludeId || null, userName, rep: simFoldNow ? simFoldNow.rep : null });
-                gateReq = gateRequest(gFold, chat, userName, mode === 'separate' || !gateCfg().tell);
+                add(gateRequest(gFold, chat, userName, mode === 'separate' || !gateCfg().tell, { keep: used.has('gates') }), 16);
             }
         } catch (e) { logW(`[RPG Companion HMS] Gates request failed: ${e?.message || e}`); }
     }
-    if (gateReq) parts.push(gateReq.json);
     // Spells: how the practice went, only while a spell is being studied
-    let studyReq = null;
-    if (chat && st && isPlainObject(st.spells) && st.spells.study) {
-        try { const sid = opts.chatId || chatIdOf(chat); studyReq = sid ? spellStudyRequest(sid, chat, st, tlNow.length ? tlNow[tlNow.length - 1].hud : null, userName, { excludeId: opts.excludeId || null, rep: simFoldNow ? simFoldNow.rep : null }) : null; }
+    if (chat && st) {
+        try { const sid = opts.chatId || chatIdOf(chat); if (sid) add(spellStudyRequest(sid, chat, st, hudNow, userName, { excludeId: opts.excludeId || null, rep: simFoldNow ? simFoldNow.rep : null, keep: used.has('study') }), 17); }
         catch (e) { logW(`[RPG Companion HMS] Study request failed: ${e?.message || e}`); }
     }
-    if (studyReq) parts.push(studyReq.json);
     // Characters: a profile for someone around who has neither a card nor a profile yet
-    let charReq = null;
     if (chat && st && charCfg().profiles) {
-        try { const cid = opts.chatId || chatIdOf(chat); if (cid) charReq = charRequest(charFold(cid, chat, st, { excludeId: opts.excludeId || null, userName, rep: simFoldNow ? simFoldNow.rep : null }), chat, userName); }
+        try { const cid = opts.chatId || chatIdOf(chat); if (cid) add(charRequest(charFold(cid, chat, st, { excludeId: opts.excludeId || null, userName, rep: simFoldNow ? simFoldNow.rep : null }), chat, userName, { keep: used.has('profiles') }), 18); }
         catch (e) { logW(`[RPG Companion HMS] Profile request failed: ${e?.message || e}`); }
     }
-    if (charReq) parts.push(charReq.json);
-    if (opts.asked) for (const x of parts) for (const k of topKeysOf(x)) opts.asked.add(k);      // H2B-28: the keys this request asks for
-    s += '<rpg_companion>\n{' + parts.join(',\n ') + '}\n</rpg_companion>\n\n';
-    if (wantChars) s += `List only characters physically present in the current scene, never ${userName}. Use each name as the story currently knows it. `;
-    s += 'Replace every placeholder with concrete content and output valid JSON.';
-    s += ` Write the block complete every reply: keep every key listed above${wantChars ? ', "characters" with everyone physically present in the scene' : ''}${simReq ? `${wantChars ? ' and ' : ', '}"minds" with one entry for each of them` : ''}. A key with nothing new gets its empty value ([] or null); never leave a key out.`;
-    if (party) s += '\n' + party.rules;
-    if (rel) s += '\n' + rel.rules;
-    if (com) s += '\n' + com.rules;
-    if (fight) s += '\n' + fight.rules;
-    if (posReq) s += '\n' + posReq.rules;
-    if (planReq) s += '\n' + planReq.rules;
-    if (npcReq) s += '\n' + npcReq.rules;
-    if (wantSurvival) s += `\nIn "you", set a flag to true only if ${userName} actually did it in this reply's events: a proper sleep counts as slept; a short break or sitting down counts as rested; a real meal counts as ate. Set "mind" to ${userName}'s state of mind at the end of this reply, as one of the listed words.`;
-    if (yc.on) s += `\n"you" also holds ${userName}'s own state at the end of this reply: mood, ${wantSurvival ? '' : 'stress (L), '}sanity (100 steady, 0 broken)${askXp ? ', and xp earned in this reply for a real accomplishment (0 if none) with why' : ''}. "got" and "lost": physical things ${userName} was handed, picked up, gave away, used up or lost on screen in this reply that the HUD does not list (a handout, a key, a note, a booklet), a few words each; [] when nothing changed hands. A message, a notice or news is not a thing.`;
-    if (wantQuests) s += '\n"quests": details of quests active in the story, one entry each — details only; the story decides which quests exist.';
-    if (plotReq) s += '\n' + plotReq.rules;
-    if (momReq) s += '\n' + momReq.rules;
-    if (injReq) s += '\n' + injReq.rules;
-    if (hlReq) s += '\n' + hlReq.rules;
-    if (shReq) s += '\n' + shReq.rules;
-    if (simReq) {
-        s += '\n' + simReq.rules;
-        // the state itself: in its own message before the reply (or the preset's slot) — here when this is the
-        // separate call, or when it is not handed back, so new people and pairs can still be told apart
-        const stTxt = simFoldNow ? (mode === 'separate' ? simStateText(simFoldNow, chat, userName, { chatId: opts.chatId || chatIdOf(chat), st }) : !simCfg().tell ? simKnownLine(simFoldNow) : '') : '';
-        if (stTxt) s += '\n\n' + stTxt;
-    }
-    if (gateReq) s += '\n' + gateReq.rules;
-    if (studyReq) s += '\n' + studyReq.rules;
-    if (charReq) s += '\n' + charReq.rules;
-    const prev = wantChars && committed && Array.isArray(committed.characters) && committed.characters.length ? committed.characters : null;
-    if (prev) s += `\nPrevious panel data: ${JSON.stringify(leanPanelForPrompt(applyLocksForPrompt({ characters: prev }, locks).characters))}`;
+    // the Man-God (Mushoku Tensei): the advice log lives on the world card
     const wHud = chat ? parseHud(textOf((latestHudMessage(chat) || {}).content)) : null;
-    if (settings.worldCard !== false && wHud && worldLines(wHud).some(l => /^\[HITOGAMI:/i.test(l))) {     // the advice log lives on the world card
-        if (opts.asked) opts.asked.add('hitogami');
-        s += `\nMan-God: in the same block, add "hitogami": his advice to ${userName} in this reply, one line in his own words \u2014 only if he appeared or spoke (a dream, a voice); otherwise null. Report it; never let this decide whether he appears.`;
+    const hitoNow = settings.worldCard !== false && !!wHud && worldLines(wHud).some(l => /^\[HITOGAMI:/i.test(l));
+    if (hitoNow || (settings.worldCard !== false && used.has('advice'))) out.push({ json: '', rules: `"hitogami": the Man-God's advice to ${userName} in this reply, one line in his own words, only if he appeared or spoke (a dream, a voice); otherwise null. Report it; never let this decide whether he appears.`, lines: [], keys: hitoNow ? ['hitogami'] : [], ro: 19, turnOnly: false });
+    const living = livingCtx({ chatId: opts.chatId || chatIdOf(chat), chat, st, userName, excludeId: opts.excludeId || null, mode, hud: hudNow, fold: simFoldNow || undefined });
+    for (const p of livingRequests(living)) add(p, p.order, p.keys);
+    return out;
+}
+
+/**
+ * The side-panel request (Prompt 1, P2). `separate`: false (added to the chat prompt), true (its own call after the reply) or 'slot' (a
+ * preset's slot). Returns the rules and this reply's request as one text, or with `opts.split` { rules, turn, keys, study }: `rules` the same every
+ * turn of the chat (before the chat history, or the separate call's system message), `turn` this reply's request head with the keys it
+ * asks and this reply's facts ('' when it asks nothing), `study` the spell it names as being studied, or null. `opts.asked` (H2B-28) gets the keys this reply asks.
+ */
+function buildCompanionInstruction(committed, userName, locks, st = null, chat = null, separate = false, opts = {}) {
+    const mode = separate === 'slot' ? 'slot' : separate ? 'separate' : 'inline';
+    const parts = companionParts(committed, userName, locks, st, chat, mode, opts);
+    const keys = [...new Set(parts.flatMap(p => p.keys))];
+    if (opts.asked) for (const k of keys) opts.asked.add(k);      // H2B-28: the keys this request asks for
+    const byRo = parts.map((p, i) => ({ p, i })).sort((a, b) => a.p.ro - b.p.ro || a.i - b.i).map(x => x.p);
+    let rules = companionFrame(userName, mode === 'separate' ? 'separate' : 'reply');
+    // each key's JSON example (unchanged) right above its rule (P2.3)
+    const fixed = byRo.filter(p => !p.turnOnly).flatMap(p => [p.json, p.rules]).filter(Boolean);
+    if (fixed.length) rules += '\n' + fixed.join('\n');
+    if (chat && relKnow(chat, st, opts.excludeId || null).you()) rules += '\n' + relYoungLine(userName);
+    let turn = '';
+    if (keys.length) {
+        turn = mode === 'separate'
+            ? `${COMPANION_TURN_HEAD}\nWrite the <rpg_companion> block by the side-panel rules for the latest reply above, with these keys: ${keys.join(', ')}. Reply with the block only.`
+            : `${COMPANION_TURN_HEAD}\nAfter your reply, add the <rpg_companion> block by the side-panel rules, with these keys: ${keys.join(', ')}.`;
+        const lines = byRo.flatMap(p => p.lines);
+        for (const p of byRo.filter(x => x.turnOnly)) lines.push(p.json, p.rules);
+        if (lines.length) turn += '\n' + lines.filter(Boolean).join('\n');
     }
-    return s;
+    if (opts.split) return { rules, turn, keys, study: (parts.find(p => p.study) || {}).study || null };
+    return turn ? `${rules}\n\n${turn}` : rules;
 }
 
 /**
@@ -688,7 +784,8 @@ async function hmsProcessContent(chatId, content, prevHud, generationType, commi
         }
     }
     if (!chat) { try { chat = await chatApi.getMessages(chatId); } catch { chat = []; } }
-    const comp = parseCompanion(out, partyRoster(st), st, immActive(st) ? st.immersive : null, relMinorKeys(chat, st, excludeId));
+    const comp = parseCompanion(out, partyRoster(st), st, immActive(st) ? st.immersive : null, (reply) => relKnow(chat, st, excludeId, reply),
+        (obj) => livingScrub(obj, livingCtx({ chatId, chat, st, excludeId })));
     if (generationType !== 'continue') costOut(chatId, out);
     if (comp.found && comp.characters) enforceLocks(comp, committedBefore || {}, st.locks);
     out = stripHiddenTags(stripCompanion(stripLeakedReasoning(out)));
@@ -815,6 +912,8 @@ async function hmsHandleReplyInner(chatId, chat, msg, generationType, mode = nul
     const res = await hmsProcessContent(chatId, content, prevHud, generationType, before, chat, msg.id);
     await immAfterReply(chatId, msg, generationType, { hud: res.hud, fight: res.comp.fight });
     const prev = getSwipeData(msg) || {};
+    // T85-1: this swipe measured again (a Continue, or a block read late) keeps what the player dismissed on it; a new swipe has none
+    if (prev.hudGuard) guardKeepDismissed(res.guard, prev.hudGuard);
     if (!res.hud && !res.comp.found && !res.guard.noHud && generationType === 'continue') return res;
     const patch = (res.content !== content || dedupChanged) ? { content: res.content } : {};
     // what the Injuries list, the World card, the spellbook, the song and the rooms keep from this reply: in its record, folded by the ledger (226)
@@ -822,18 +921,26 @@ async function hmsHandleReplyInner(chatId, chat, msg, generationType, mode = nul
     const song = settings.enableSpotifyMusic ? extractSong(content) : null;
     const roomHud = res.hud || prevHud, roomKey = !res.comp.room && res.comp.pos ? posRoomKey(roomHud) : null, banked = roomKey ? mapBankGet(roomHud) : null;
     const pm = previousHudMsg(chat, msg.id);
-    const eligible = hmsCatchUpWanted(chatId, generationType, mode);
+    const wasAsked = hmsBlockAsked(chatId, generationType, mode), eligible = hmsCatchUpWanted(chatId, generationType, mode);
+    // Q91-2: the keys this reply was asked, saved whether or not its block came (read again by hmsLeftOut, as the switches may change after the
+    // reply, and by the side-panel rules, which keep a feature's rules from its first use on)
+    let askedNow = null;
+    if (wasAsked) { try { askedNow = [...await hmsAskedKeys(chatId, chat, msg, true)]; } catch (e) { logW(`[RPG Companion HMS] The keys asked could not be saved: ${e?.message || e}`); } }
+    // the living world's last word on the block; its context reads the story before this reply
+    livingAfter(res.comp, livingCtx({ chatId, chat, st: await getChatState(chatId), userName: await getUserName(chatId), excludeId: msg.id, mode: mode || genMode(chatId), hud: res.hud || null }));
     const written = await writeRecord(chatId, msg, {
+        ...(askedNow ? { asked: askedNow } : {}),
         mode: mode || genMode(chatId),          // the mode this reply was asked in (H2B-28)
         userStats: null,
         infoBox: res.infoBox,
         characters: res.comp.characters || prev.characters || null,
         hudGuard: res.guard,
-        guardOf: pm ? `${pm.id}:${pm.swipe_id ?? 0}` : '',          // the reply the guard was measured against: it is measured again when that changes (H2J-3)
+        guardOf: guardKey(pm),          // the reply the guard was measured against: it is measured again when that changes (H2J-3)
         advice: typeof res.comp.hitogami === 'string' && res.comp.hitogami ? { text: res.comp.hitogami, dream: hg ? Number(hg[1]) : null } : (prev.advice || null),
         song: song || prev.song || null,
         roomBank: banked || prev.roomBank || null,
-        block: eligible ? !!res.comp.found : (prev.block ?? null),    // the side-panel block was there (true) or left out (false); null: not one that was asked for
+        // the side-panel block was there (true) or left out (false); null: not one that was asked for, or one left out with the catch-up off (not counted)
+        block: eligible ? !!res.comp.found : wasAsked && res.comp.found ? true : (prev.block ?? null),
         // A reply with no block keeps what this swipe already holds: it may have been processed before
         // (by the self-heal, or on an earlier pass). A new swipe starts empty, so nothing stale carries.
         survival: res.comp.you || prev.survival || null,
@@ -855,7 +962,8 @@ async function hmsHandleReplyInner(chatId, chat, msg, generationType, mode = nul
         shape: res.comp.shape || prev.shape || null,
         plan: res.comp.plan || prev.plan || null,
         statuses: Array.isArray(res.comp.statuses) ? res.comp.statuses : (prev.statuses || null),
-        ...simStoreKeys(res.comp, prev, chat, await getChatState(chatId), msg.id)
+        ...simStoreKeys(res.comp, prev, chat, await getChatState(chatId), msg.id),
+        ...livingStoreKeys(res.comp, prev)
     }, patch);
     if (!written) { await ledgerReplyGone(chatId, msg); res.gone = true; return res; }       // H2B-7: deleted while it was read
     const kind = res.guard.noHud || res.guard.missing.length ? 'warning' : 'ok';
@@ -865,10 +973,15 @@ async function hmsHandleReplyInner(chatId, chat, msg, generationType, mode = nul
     return res;
 }
 
-/** Whether a reply that left the side-panel block out is fetched with a catch-up call, and counts toward the "replies running" note; `mode` as for hmsHandleReplyInner (H2B-28). */
-function hmsCatchUpWanted(chatId, generationType, mode = null) {
-    return !!(settings.hmsCompanion && settings.catchUp !== false && (mode || settings.generationMode) === 'together' && chatId !== SANDBOX_ID && !rereading.has(chatId)
+/** Whether a reply was asked the side-panel block in its own prompt (Together mode, a new reply); `mode` as for hmsHandleReplyInner (H2B-28). */
+function hmsBlockAsked(chatId, generationType, mode = null) {
+    return !!(settings.hmsCompanion && (mode || settings.generationMode) === 'together' && chatId !== SANDBOX_ID && !rereading.has(chatId)
         && ['normal', 'swipe', 'regenerate', 'impersonate', undefined, null, ''].includes(generationType));
+}
+
+/** Whether a reply that left the side-panel block out is fetched with a catch-up call, and counts toward the "replies running" note. */
+function hmsCatchUpWanted(chatId, generationType, mode = null) {
+    return settings.catchUp !== false && hmsBlockAsked(chatId, generationType, mode);
 }
 
 /**
@@ -904,15 +1017,49 @@ async function hmsCatchUp(chatId, chat, msg, res, generationType, mode = null) {
     } catch (e) { logW(`[RPG Companion HMS] Catch-up check failed: ${e?.message || e}`); }
 }
 
+/** How a guard record names the HUD reply `pm` it was measured against (`guardOf`); '' when there is none. */
+function guardKey(pm) {
+    return pm ? `${pm.id}:${pm.swipe_id ?? 0}` : '';
+}
+
+/**
+ * T85-1: what the player dismissed on a reply's guard row, kept in the guard (`dismissed`: the line keys, and the "no HUD" and
+ * "template changed" notices), so a measure again (H2J-3, a Continue) leaves it out as the first measure's emptied row did.
+ */
+function guardDismissed(g) {
+    const d = g && isPlainObject(g.dismissed) ? g.dismissed : {};
+    return { lines: Array.isArray(d.lines) ? d.lines.filter(k => typeof k === 'string') : [], noHud: d.noHud === true, swapped: d.swapped === true };
+}
+/** A measured guard without what the player dismissed on the guard `g` it replaces; the dismissal goes on with it. */
+function guardKeepDismissed(out, g) {
+    const d = guardDismissed(g);
+    if (!d.lines.length && !d.noHud && !d.swapped) return out;
+    out.missing = (out.missing || []).filter(m => !d.lines.includes(m.key));
+    if (d.noHud) out.noHud = false;
+    if (d.swapped) out.swapped = false;
+    out.dismissed = d;
+    return out;
+}
+/** Dismiss on the guard `g`: these line keys, and with `notices` the "no HUD" and "template changed" notices it shows. */
+function guardDismiss(g, keys, notices = false) {
+    const d = guardDismissed(g);
+    const lines = [...d.lines];
+    for (const k of keys) if (typeof k === 'string' && k && !lines.includes(k)) lines.push(k);
+    g.dismissed = { lines: lines.slice(-200), noHud: d.noHud || (notices && !!g.noHud), swapped: d.swapped || (notices && !!g.swapped) };
+    g.missing = (g.missing || []).filter(x => !lines.includes(x.key));
+    if (notices) { g.noHud = false; g.swapped = false; }
+}
+
 /**
  * H2J-3: the dropped-lines guard of a reply as the chat stands now. The one saved with the reply holds while the HUD reply before it
- * is still the one it was measured against; when that reply was deleted or swiped, it is measured again against the one before it now.
+ * is still the one it was measured against; when that reply was deleted or swiped, it is measured again against the one before it now,
+ * without what the player dismissed (T85-1). `rec`: the reply's swipe record, when the caller holds a fresher one.
  */
-function hmsGuardNow(chat, msg) {
-    const rec = getSwipeData(msg), g = rec && rec.hudGuard;
+function hmsGuardNow(chat, msg, rec = getSwipeData(msg)) {
+    const g = rec && rec.hudGuard;
     if (!g || typeof rec.guardOf !== 'string') return g || null;           // none, or a record from before the key
     const pm = previousHudMsg(chat, msg.id);
-    if ((pm ? `${pm.id}:${pm.swipe_id ?? 0}` : '') === rec.guardOf) return g;
+    if (guardKey(pm) === rec.guardOf) return g;
     const hud = parseHud(textOf(msg.content)), prev = pm ? parseHud(textOf(pm.content)) : null;
     const out = { noHud: false, swapped: false, missing: [], restored: g.restored || [], at: g.at };
     if (!hud) out.noHud = !!prev;
@@ -920,7 +1067,7 @@ function hmsGuardNow(chat, msg) {
         if (isHudSwap(prev, hud)) out.swapped = true;
         else out.missing = diffHud(prev, hud).filter(m => !out.restored.includes(m.key));
     }
-    return out;
+    return guardKeepDismissed(out, g);
 }
 
 /** Panel payload for the latest HUD. Always read from message content, so user edits count. */
@@ -928,6 +1075,7 @@ function hmsPanelState(chatId, chat, st) {
     const msg = latestHudMessage(chat);
     const hud = msg ? parseHud(textOf(msg.content)) : null;
     const g = msg ? hmsGuardNow(chat, msg) : null;
+    const ground = (() => { try { return mapGround(chatId, chat); } catch (e) { logW(`[RPG Companion HMS] Atlas read failed: ${e?.message || e}`); return null; } })();
     let guard = null;
     if (g) {
         const curKeys = new Set(hud ? hud.lines.map(l => l.key) : []);
@@ -944,34 +1092,43 @@ function hmsPanelState(chatId, chat, st) {
             restored: g.restored || []
         };
     }
+    const chain = storyChain(chat);                          // the shown replies: the items' and spells' provenance, the hand moves (4C)
     const pins = {};
     for (const [k, v] of Object.entries(st.pins || {})) pins[k] = v.text;
     for (const [k, v] of Object.entries(st.pins || {})) { const nk = hudLabelKey(k); if (!(nk in pins)) pins[nk] = v.text; }   // old emoji-led keys mark their line too
-    return {
+    const out = {
         active: true,
         messageId: msg ? msg.id : null,
         hud: hud ? { lines: hud.lines, time: hud.time, location: hud.location, arc: hud.arc, quests: hud.quests, fromHtml: !!hud.find.fromHtml } : null,
         noHud: hud ? null : hudDiagnosis(msg),
         guard,
+        leftOut: (() => { try { return hmsLeftOut(chatId, chat); } catch { return { characters: false, minds: false }; } })(),   // PRM-17: the People card's notes
         pins,
         questNotes: st.questNotes || [],
         // people the latest reply reports who are not in the scene (the People page marks them)
         away: (() => { try { return [...sceneAway(chat).values()]; } catch { return []; } })(),
-        atlas: (() => { try { return atlasHereInfo(chatId, hud); } catch (e) { logW(`[RPG Companion HMS] Atlas read failed: ${e?.message || e}`); return null; } })(),
+        atlas: (() => { try { return atlasHereInfo(mapBook(ground), hud); } catch (e) { logW(`[RPG Companion HMS] Atlas read failed: ${e?.message || e}`); return null; } })(),
+        land: (() => { try { return mapMemory(chatId, st, ground); } catch (e) { logW(`[RPG Companion HMS] Map read failed: ${e?.message || e}`); return null; } })(),
         statuses: (() => { try { return npcStatusPanel(chat, st); } catch (e) { logW(`[RPG Companion HMS] Statuses read failed: ${e?.message || e}`); return null; } })(),
-        inventory: (() => { try { return invPanel(chat, st); } catch { return null; } })(),
+        inventory: (() => { try { return invPanel(chat, st, chain); } catch { return null; } })(),
         bodies: (() => { try { return npcBodyPanel(chat, st); } catch (e) { logW(`[RPG Companion HMS] Bodies read failed: ${e?.message || e}`); return null; } })(),
-        plans: (() => { try { return planPanel(chatId, chat); } catch (e) { logW(`[RPG Companion HMS] Floor plan read failed: ${e?.message || e}`); return null; } })(),
+        plans: (() => { try { return planPanel(chatId, chat, st); } catch (e) { logW(`[RPG Companion HMS] Floor plan read failed: ${e?.message || e}`); return null; } })(),
         arcCheck: (() => { try { return arcCheck(chatId, hud); } catch { return null; } })(),
         mapBank: (() => { try { if (!posCfg().bank || !hud) return null; const rooms = mapBankList(hud); const k = posRoomKey(hud); return { rooms, here: mapBankKey(hud), chatRoom: !!(k && isPlainObject(st.rooms) && st.rooms[k]) }; } catch { return null; } })(),
-        ...hmsPanelSections(chatId, chat, st, hud)
+        ...hmsPanelSections(chatId, chat, st, hud, chain)
     };
+    // Design 3 (4C, C1 and C2): the latest story reply's ordinal ("Reply 3, 1 reply ago"), and the cards' warnings, the dismissed left out (228)
+    out.replyN = chain.length;
+    out.warn = hmsWarn({ chatId, chat, st, chain, hms: out });
+    // a magic line that dropped with no cause is shown on the Magic card: the card is there to hold it, whatever else the HUD gives it
+    if (!out.magic && out.warn.magic.length && magicCfg().on) out.magic = { pools: [], meters: [], arts: [], cooldowns: [], spellbook: spellbookView(chat, st, chain) };
+    return out;
 }
 
 /** The page cards of the panel payload; each one is read on its own, so one failing card leaves the others whole. */
-function hmsPanelSections(chatId, chat, st, hud) {
+function hmsPanelSections(chatId, chat, st, hud, chain = null) {
     const userName = userNameCache.get(chatId) || null;
-    const emptyMagic = () => ({ pools: [], meters: [], arts: [], cooldowns: [], spellbook: Array.isArray(st.spellbook) ? st.spellbook.slice(-60) : [] });
+    const emptyMagic = () => ({ pools: [], meters: [], arts: [], cooldowns: [], spellbook: spellbookView(chat, st, chain) });
     let systems = null, party = null, relations = null, comms = null, you = null, magic = null, map = null, minds = null, buildings = null, gates = null, chars = null, now = null, papers = null, race = null, health = null;
     try { now = hmsNowPanel(chat); } catch { now = null; }
     try { papers = papersOf(chat, userName, st, chatId); } catch { papers = null; }
@@ -990,7 +1147,7 @@ function hmsPanelSections(chatId, chat, st, hud) {
     try { comms = hmsCommsPanel(chat, st); } catch (e) { logW(`[RPG Companion HMS] Phone read failed: ${e?.message || e}`); }
     try {
         const tl = hmsTimeline(chat), sysNow = tl.length ? hmsReadSystems(tl[tl.length - 1].hud) : null;
-        you = hmsYouPanel(chat, st, null, sysNow); magic = hmsMagicPanel(chat, st, null, sysNow);
+        you = hmsYouPanel(chat, st, null, sysNow); magic = hmsMagicPanel(chat, st, null, sysNow, chain);
         try {
             // the spell list from the lorebook rides in the Magic card, even where the HUD shows no pool
             const spl = spellPanel(chatId, chat, st, hud);
@@ -1038,7 +1195,9 @@ function hmsPanelSections(chatId, chat, st, hud) {
     } catch (e) { logW(`[RPG Companion HMS] You/Magic read failed: ${e?.message || e}`); }
     // A party member in agony or at the end of their strength is a danger, not a mood.
     if (systems && party) for (const m of party.members) for (const a of m.alerts) if (a.sev === 'high' && ['hunger', 'fatigue', 'pain'].includes(a.dim)) systems.danger.push(a.text);
-    return { systems, party, relations, comms, you, magic, map, minds, buildings, gates, chars, now, papers, race, health, history };
+    const living = livingPanel(livingCtx({ chatId, chat, st, userName, hud, fold: foldNow }));
+    if (you && living.purse?.text) you.balance = living.purse.text;          // money set by hand, where the HUD has no money line
+    return { systems, party, relations, comms, you, magic, map, minds, buildings, gates, chars, now, papers, race, health, history, ...living };
 }
 
 // ───────────────────────────── HMS systems ─────────────────────────────
@@ -1141,9 +1300,13 @@ function hmsMarkBlocks(lines) {
 
 // ── clock ──
 
+const hudClocks = new WeakMap();
 /** In-world minutes from the HUD's own clock. Null when the HUD carries no time. */
 function hmsClock(hud) {
-    if (!hud) return null;
+    const c = hud ? perHud(hudClocks, hud, () => hmsClockRead(hud)) : null;
+    return c && { ...c };                  // each caller its own
+}
+function hmsClockRead(hud) {
     const top = hud.lines.filter(l => !l.block).slice(0, 4).map(l => l.text).join(' | ');
     const tm = top.match(/\b(\d{1,2}):(\d{2})(?:\s*([AaPp])\.?[Mm]\.?)?/);
     if (!tm) return null;
@@ -1178,8 +1341,8 @@ function hmsClock(hud) {
         const days = Math.floor(Date.UTC(2001 + yr, mi, Number(mon[2])) / 86400000);
         return { minutes: days * 1440 + minuteOfDay, dated: true, yearKnown: !!y };
     }
-    const dm = top.match(/\bDay[:\s]+(\d+)/i);
-    if (dm) return { minutes: (Number(dm[1]) - 1) * 1440 + minuteOfDay, dated: true, yearKnown: true };
+    const day = hudDay(top);
+    if (day) return { minutes: (Number(day) - 1) * 1440 + minuteOfDay, dated: true, yearKnown: true };
     return { minutes: minuteOfDay, dated: false, yearKnown: false };
 }
 
@@ -1213,6 +1376,15 @@ function hmsFieldsOf(l) {
     });
 }
 
+/**
+ * T89-1: the words that name a magic pool, one list for the three readers of "the player's magic pool": this vitals reader (a pool
+ * named by one of them is read whatever the vitals settings list), the Magic card (220 hmsMagicParts) and the fight (100 immHudPools).
+ * SURE words are magic wherever they stand. SIGNED words (od, focus, slots, pool, qi, ki, essence) name a magic pool only in a world
+ * that shows a sure sign of magic (220 hmsMagicSign); the vitals settings still decide whether they are read as a pool at all.
+ */
+const HMS_MAGIC_POOL_SURE = ['mp', 'mana', 'magic points', 'magic point', 'magicka', 'fp', 'focus points', 'focus point', 'chakra', 'aether', 'prana'];
+const HMS_MAGIC_POOL_SIGNED = ['od', 'focus', 'slot', 'slots', 'pool', 'qi', 'ki', 'essence'];
+
 function hmsReadVitals(hud, cfg) {
     const pools = hmsList(cfg.vitals.pools);
     const health = hmsList(cfg.vitals.healthPools);
@@ -1224,7 +1396,7 @@ function hmsReadVitals(hud, cfg) {
         fields.forEach((f, i) => {
             if (!f.label) return;
             const fm = String(f.value).match(/^\s*(-?[\d,.]+)\s*\/\s*([\d,.]+)/);
-            if (fm && hmsLabelIn(f.label, pools)) {
+            if (fm && (hmsLabelIn(f.label, pools) || hmsLabelIn(f.label, HMS_MAGIC_POOL_SURE))) {
                 const cur = hmsNum(fm[1]), max = hmsNum(fm[2]);
                 if (cur === null || !max) return;
                 const pct = Math.max(0, Math.min(100, (cur / max) * 100));
@@ -1261,17 +1433,29 @@ function hmsWoundTag(tag) {
     if (/magic-?\s*healed|\bhealed\b|closed/.test(t)) return 'healed';
     if (/permanent|malunion|lost for good/.test(t)) return 'permanent';
     if (/cosmetic/.test(t)) return 'cosmetic';
-    if (/treated|bandaged|splinted|stitched|dressed|stable|set\b/.test(t)) return 'treated';
+    if (/treated|bandaged|splinted|stitched|dressed|stable|regenerating|set\b/.test(t)) return 'treated';
     if (/raw|untreated|open|fresh|bleeding/.test(t)) return 'raw';
     return 'other';
 }
 
 /** Words a HUD prints for "nothing": not a wound, not a condition. */
 const HMS_NOTHING_RE = /^(?:none|no(?:\s+(?:injur(?:y|ies)|wounds?|conditions?))?|nil|nothing|healthy|unharmed|unhurt|uninjured|n\/a|—|–|-)\.?$/i;
+// Tensura writes a wound on its Condition line, by a tag ("Condition: Broken arm — Raw, Summoning Binding"): a condition proper has a name alone.
+// In another world the words after the dash belong to the condition ("Curse of Hunger — Permanent").
+const HMS_COND_LINE_RE = /^\s*(?:[^\p{L}\p{N}\s]\s*)?conditions?\s*:/iu;
+const HMS_COND_WOUND_RE = /^(.*\S)\s+[—–-]\s+(raw|treated|regenerating|permanent)\.?$/i;
+const hmsCondWounds = (hud) => hud.lines.some(l => HMS_COND_LINE_RE.test(l.text)) && hudWorld(hud) === 'tensura';
 function hmsReadWounds(hud) {
-    const out = [];
+    const out = [], tagged = hmsCondWounds(hud);
     for (const l of hud.lines) {
         if (l.block === 'fence') continue;
+        if (tagged && HMS_COND_LINE_RE.test(l.text)) {
+            for (const part of hmsSplitTop(hmsAfterLabel(l.text, l.text.match(/conditions?/i)[0]).split(/\s+\|\s+(?=[^|:]{1,40}:)/)[0].replace(/[<>]/g, ''), /,\s*/g)) {
+                const m = part.match(HMS_COND_WOUND_RE);
+                if (m) out.push({ name: m[1].trim(), tag: m[2], cls: hmsWoundTag(m[2]), text: part, key: lockKey(m[1].trim()) });
+            }
+            continue;
+        }
         if (!/^\s*(?:[^\p{L}\p{N}\s]\s*)?(injuries|injury|wounds?)\s*:/iu.test(l.text)) continue;
         const label = l.text.match(/(injuries|injury|wounds?)/i)[1];
         let body = hmsAfterLabel(l.text, label);
@@ -1323,6 +1507,7 @@ function hmsStageOf(word, ladder) {
 
 const HMS_CONDITION_NONE_RE = /^(?:none|no|nil|n\/a|healthy|normal|unharmed|unhurt|uninjured|—|–|-)\.?$/i;
 function hmsReadConditions(hud, cfg) {
+    const tagged = hmsCondWounds(hud);
     const ladders = hmsParseLadders(cfg.body.ladders);
     const mindNames = hmsList(cfg.body.mindNames).map(x => x.toLowerCase());
     const isMind = (name) => { const n = name.toLowerCase(); return mindNames.some(m => n === m || n.startsWith(m + ' ') || n.endsWith(' ' + m)); };
@@ -1348,7 +1533,7 @@ function hmsReadConditions(hud, cfg) {
         for (const part of hmsSplitTop(body, /,\s*/g)) {
             const pm = part.match(/^(.*?)\s*\((.*)\)\s*$/);
             let name = (pm ? pm[1] : part).trim();
-            if (!name || HMS_CONDITION_NONE_RE.test(name)) continue;
+            if (!name || HMS_CONDITION_NONE_RE.test(name) || (tagged && HMS_COND_WOUND_RE.test(part))) continue;
             const inner = pm ? hmsSplitTop(pm[2], /,\s*/g) : [];
             let ladder = ladders[name.toLowerCase()] || null;
             let stage = null, recovering = false;
@@ -1456,8 +1641,32 @@ function hmsTitle(s) {
     return String(s).toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 }
 
+/**
+ * Tensura's skill and magic lines. Skills are joined by " · " alone, for a name can hold a comma ("Veldora, Lord of Storms"); a state follows a
+ * dash (— Sealed, — Copy) or stands as [WN], a designed skill's rule is in brackets. A school of magic keeps its brackets and its rank, and " | " parts two schools.
+ */
+function hmsTensuraAbilities(text) {
+    const m = String(text).match(/^(Ultimate Skills|Unique Skills|Skills|Resistances|Magic):\s*(.+)$/i);
+    if (!m) return null;
+    if (/^magic$/i.test(m[1])) return { label: m[1], items: m[2].split(/\s+\|\s+/).map(u => { const k = u.match(/^(.+?):\s*([^:]+)$/); return { name: (k ? k[1] : u).trim(), state: k ? k[2].trim() : null, level: null }; }).filter(i => i.name) };
+    return { label: m[1], items: hmsSplitTop(m[2], /\s+\u00B7\s+/g).map(raw => {
+        let name = raw.trim(), rule = null; const st = [];
+        for (let hit = true; hit;) {
+            hit = false;
+            let x = name.match(/^(.*\S)\s+[\u2014\u2013-]\s+(Sealed|Copy)$/i);
+            if (x) { name = x[1]; st.unshift(x[2]); hit = true; continue; }
+            x = name.match(/^(.*\S)\s*\[WN\]$/i);
+            if (x) { name = x[1]; st.push('web novel'); hit = true; continue; }
+            x = !rule && name.match(/^(.*\S)\s*\(([^()]*)\)$/);
+            if (x) { name = x[1]; rule = x[2].trim(); hit = true; }
+        }
+        return { name, state: [...st, rule].filter(Boolean).join(' \u00B7 ') || null, level: null };
+    }).filter(i => i.name) };
+}
+
 function hmsReadAbilities(hud, cfg) {
     const cats = hmsParseVocab(cfg.abilities.vocabulary);
+    const tensura = hudWorld(hud) === 'tensura';
     const groups = new Map();
     const add = (cat, item) => {
         if (!groups.has(cat)) groups.set(cat, []);
@@ -1467,6 +1676,12 @@ function hmsReadAbilities(hud, cfg) {
     for (const l of hud.lines) {
         if (l.block === 'fence') continue;
         const t = l.text.trim();
+        const own = tensura ? hmsTensuraAbilities(t) : null;
+        if (own) {
+            const cat = cats.find(c => hmsLabelIn(own.label, c.labels));
+            if (cat) for (const it of own.items) add(cat.name, { ...it, label: hmsSing(own.label) !== hmsSing(cat.name) ? own.label : null, lineKey: l.key, src: own.label.toUpperCase() });
+            continue;
+        }
         let m = t.match(/^\[([^\]:|]{1,40}?)\s*:\s*([^\]]*)\]\s*(?:\((.*)\))?\s*$/);
         if (m) {
             const tag = m[1].trim().toUpperCase();
